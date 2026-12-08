@@ -1,9 +1,12 @@
 import rateLimit from 'express-rate-limit';
+import { clientRateLimitKey } from '../utils/clientIp';
+
+// Keyed by the real client behind Cloudflare/Heroku, not the nearest proxy.
 
 // Polling must not consume the quota for starting expensive downloads. This
 // permits 16 active jobs at the advertised three-second interval per client IP.
 export const jobStatusLimiter = rateLimit({
-  windowMs: 60 * 1000, max: 360, standardHeaders: true, legacyHeaders: false,
+  windowMs: 60 * 1000, max: 360, standardHeaders: true, legacyHeaders: false, keyGenerator: clientRateLimitKey,
   message: { status: 'fail', message: 'Terlalu sering mengecek status job. Coba lagi nanti.' },
 });
 
@@ -15,6 +18,7 @@ export const jobStatusLimiter = rateLimit({
 export const apiLimiter = rateLimit({
   windowMs: 60 * 1000,
   max: 60,
+  keyGenerator: clientRateLimitKey,
   standardHeaders: true,
   legacyHeaders: false,
   message: {
@@ -31,6 +35,7 @@ export const apiLimiter = rateLimit({
 export const downloadLimiter = rateLimit({
   windowMs: 60 * 1000,
   max: 10,
+  keyGenerator: clientRateLimitKey,
   standardHeaders: true,
   legacyHeaders: false,
   message: {

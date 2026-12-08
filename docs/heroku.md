@@ -32,7 +32,7 @@ Hanya push ke `main` yang kemudian mengirim **image yang sama** ke
    | `YTDLP_POT_PROVIDER_URL` | Opsional: URL server PO token yang bisa diakses dari Heroku |
    | `YTDLP_STALL_RESTART_AFTER` | Opsional: jumlah download YouTube berturut-turut yang macet (timeout) sebelum Hararest restart sendiri. Default `3`, `0` untuk mematikan |
    | `BRAVE_SEARCH_API_KEY` | API key Brave bila memakai fitur pencarian |
-   | `TRUST_PROXY_HOPS` | `1`, untuk membaca IP client melalui router Heroku |
+   | `TRUST_PROXY_HOPS` | `1`, untuk membaca IP client melalui router Heroku. Jika domain diproksikan Cloudflare, tetap `1`: rate limit otomatis memakai `CF-Connecting-IP` hanya bila hop tersebut berasal dari rentang IP Cloudflare. Jangan pakai `2`, karena domain herokuapp.com masih bisa diakses langsung dan `X-Forwarded-For` dapat dipalsukan |
    | `PLAYER_PUBLIC_URL` | Opsional: origin HTTPS publik, misalnya `https://api.example.com` |
 
    Jangan salin seluruh `.env` lokal. Image sudah menentukan `YTDLP_PATH`,

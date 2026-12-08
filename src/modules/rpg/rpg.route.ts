@@ -2,6 +2,7 @@ import express, { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import path from 'node:path';
 import { config } from '../../config/default';
+import { clientRateLimitKey } from '../../utils/clientIp';
 
 type GatewayConfig = { upstream: string; secret: string };
 const routes = new Map([
@@ -29,7 +30,13 @@ export function createRpgRouter(settings: GatewayConfig): Router {
   // same-origin browser sessions are used; client-supplied gateway headers are ignored.
   router.use(
     '/api',
-    rateLimit({ windowMs: 60_000, limit: 900, standardHeaders: 'draft-7', legacyHeaders: false }),
+    rateLimit({
+      windowMs: 60_000,
+      limit: 900,
+      standardHeaders: 'draft-7',
+      legacyHeaders: false,
+      keyGenerator: clientRateLimitKey,
+    }),
     express.json({ limit: '16kb' }),
     async (req, res) => {
       if (!settings.upstream || !settings.secret) {
