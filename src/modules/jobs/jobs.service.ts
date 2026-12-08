@@ -27,8 +27,10 @@ interface Job {
   working: boolean;
 }
 
+// maxJobs bounds queued/running work. Finished jobs stay readable for ttlMs and
+// only count toward maxRetainedJobs; the oldest finished job is evicted first.
 export const JOB_LIMITS = {
-  concurrency: 2, maxJobs: 16, timeoutMs: 9 * 60_000, ttlMs: 30 * 60_000,
+  concurrency: 2, maxJobs: 16, maxRetainedJobs: 256, timeoutMs: 9 * 60_000, ttlMs: 30 * 60_000,
   maxFileBytes: 256 * 1024 * 1024, maxStoredBytes: 512 * 1024 * 1024,
 };
 
@@ -63,7 +65,7 @@ export class JobService {
       if (previous.fingerprint !== fingerprint) throw new AppError('Idempotency-Key sudah dipakai untuk permintaan berbeda.', 409);
       return this.snapshot(previous);
     }
-    if (this.jobs.size >= this.limits.maxJobs) throw new AppError('Antrean job penuh. Coba lagi nanti.', 503);
+    if (!this.hasCapacity()) throw new AppError('Antrean job penuh. Coba lagi nanti.', 503);
     const now = Date.now();
     const job: Job = {
       id: randomBytes(24).toString('hex'), key, fingerprint, work, state: 'queued',
@@ -118,6 +120,23 @@ export class JobService {
     await Promise.allSettled([...this.running]);
     await Promise.allSettled([...this.cleanups]);
     await Promise.allSettled([this.storageReady]);
+  }
+
+  // A timed-out job keeps its worker until the aborted work settles.
+  private isActive(job: Job) {
+    return job.state === 'queued' || job.state === 'processing' || job.working;
+  }
+
+  private hasCapacity() {
+    let active = 0;
+    for (const job of this.jobs.values()) if (this.isActive(job)) active++;
+    if (active >= this.limits.maxJobs) return false;
+    // Map order is creation order, so this evicts the oldest finished results.
+    for (const job of this.jobs.values()) {
+      if (this.jobs.size < this.limits.maxRetainedJobs) break;
+      if (!this.isActive(job)) this.remove(job);
+    }
+    return this.jobs.size < this.limits.maxRetainedJobs;
   }
 
   private snapshot(job: Job) {

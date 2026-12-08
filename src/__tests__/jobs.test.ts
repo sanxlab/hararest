@@ -146,6 +146,45 @@ it('enforces capacity and prevents idempotency-key reuse with different input', 
   await ready(two.id);
 });
 
+it('frees capacity when jobs finish while their results stay readable', async () => {
+  await jobs.close();
+  jobs = new JobService({ ...JOB_LIMITS, concurrency: 1, maxJobs: 2 });
+  const one = jobs.submit('one', async () => ({ kind: 'data', data: 1 }));
+  const two = jobs.submit('two', async () => ({ kind: 'data', data: 2 }));
+  await ready(one.id);
+  await ready(two.id);
+  // Finished jobs are retained for their TTL but are no longer queue work.
+  const three = jobs.submit('three', async () => ({ kind: 'data', data: 3 }));
+  expect(await ready(three.id)).toMatchObject({ state: 'ready' });
+  expect(jobs.get(one.id)).toMatchObject({ state: 'ready', result: { kind: 'data', data: 1 } });
+});
+
+it('evicts the oldest finished job when the retention cap is reached', async () => {
+  await jobs.close();
+  jobs = new JobService({ ...JOB_LIMITS, concurrency: 1, maxJobs: 2, maxRetainedJobs: 2 });
+  const one = jobs.submit('one', async () => ({ kind: 'data', data: 1 }));
+  await ready(one.id);
+  const two = jobs.submit('two', async () => ({ kind: 'data', data: 2 }));
+  await ready(two.id);
+  const three = jobs.submit('three', async () => ({ kind: 'data', data: 3 }));
+  expect(() => jobs.get(one.id)).toThrow('kedaluwarsa');
+  expect(jobs.get(two.id)).toMatchObject({ state: 'ready' });
+  await ready(three.id);
+});
+
+it('stays full when every retained job is still active', async () => {
+  await jobs.close();
+  jobs = new JobService({ ...JOB_LIMITS, concurrency: 1, maxJobs: 4, maxRetainedJobs: 2 });
+  const a = deferred<JobResult>(), b = deferred<JobResult>();
+  const one = jobs.submit('one', () => a.promise);
+  const two = jobs.submit('two', () => b.promise);
+  expect(() => jobs.submit('three', async () => ({ kind: 'data', data: 3 }))).toThrow('penuh');
+  a.resolve({ kind: 'data', data: 1 });
+  b.resolve({ kind: 'data', data: 2 });
+  await ready(one.id);
+  await ready(two.id);
+});
+
 it('exposes only the safe Google Lens verification message for a failed job', async () => {
   const job = jobs.submit('lens-verification', async () => {
     throw new AppError('Google Lens requires additional verification', 503);
