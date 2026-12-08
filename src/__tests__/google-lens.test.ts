@@ -14,6 +14,7 @@ const result: GoogleLensResult = {
 
 it('accepts Lens searches as background jobs and keeps them running after the POST response', async () => {
   const jobs = new JobService({ ...JOB_LIMITS, concurrency: 1 });
+  const submit = jest.spyOn(jobs, 'submit');
   const search = jest.fn(async (_image: Buffer, _mode: 'ai' | 'visual', signal?: AbortSignal) => {
     expect(signal?.aborted).toBe(false);
     return result;
@@ -31,6 +32,8 @@ it('accepts Lens searches as background jobs and keeps them running after the PO
       .set('Content-Type', 'image/png').set('Idempotency-Key', key).send(image);
     expect(response.status).toBe(202);
     expect(response.headers.location).toBe(`/api/jobs/${response.body.data.id}`);
+    // Lens runs in its own lane so it cannot occupy media download slots.
+    expect(submit).toHaveBeenCalledWith(expect.any(String), expect.any(Function), key, 'lens');
     const duplicate = await api.post('/api/google-lens?mode=visual')
       .set('Content-Type', 'image/png').set('Idempotency-Key', key).send(image);
     expect(duplicate.body.data.id).toBe(response.body.data.id);

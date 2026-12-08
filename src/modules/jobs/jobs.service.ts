@@ -10,10 +10,14 @@ export type JobResult =
   | { kind: 'data'; data: unknown };
 export type JobState = 'queued' | 'processing' | 'ready' | 'failed';
 type Work = (signal: AbortSignal) => Promise<JobResult>;
+// Lens waits on a single browser worker; its own lane keeps that wait from
+// holding the slots media downloads need.
+export type JobLane = 'media' | 'lens';
 interface Job {
   id: string;
   key?: string;
   fingerprint: string;
+  lane: JobLane;
   state: JobState;
   createdAt: number;
   expiresAt: number;
@@ -29,8 +33,10 @@ interface Job {
 
 // maxJobs bounds queued/running work. Finished jobs stay readable for ttlMs and
 // only count toward maxRetainedJobs; the oldest finished job is evicted first.
+// concurrency is the media lane; lensConcurrency/lensMaxJobs bound the Lens lane.
 export const JOB_LIMITS = {
-  concurrency: 2, maxJobs: 16, maxRetainedJobs: 256, timeoutMs: 9 * 60_000, ttlMs: 30 * 60_000,
+  concurrency: 2, lensConcurrency: 1, lensMaxJobs: 4,
+  maxJobs: 16, maxRetainedJobs: 256, timeoutMs: 9 * 60_000, ttlMs: 30 * 60_000,
   maxFileBytes: 256 * 1024 * 1024, maxStoredBytes: 512 * 1024 * 1024,
 };
 
@@ -40,6 +46,7 @@ export class JobService {
   private jobs = new Map<string, Job>();
   private keys = new Map<string, string>();
   private running = new Set<Promise<void>>();
+  private lanesRunning: Record<JobLane, number> = { media: 0, lens: 0 };
   private cleanups = new Set<Promise<void>>();
   private storedBytes = 0;
   private closed = false;
@@ -54,7 +61,7 @@ export class JobService {
     this.sweepTimer.unref();
   }
 
-  submit(fingerprint: string, work: Work, key?: string) {
+  submit(fingerprint: string, work: Work, key?: string, lane: JobLane = 'media') {
     this.sweep();
     if (this.closed) throw new AppError('Job service sedang dimatikan.', 503);
     if (key !== undefined && !/^[A-Za-z0-9_-]{16,128}$/.test(key)) {
@@ -65,10 +72,13 @@ export class JobService {
       if (previous.fingerprint !== fingerprint) throw new AppError('Idempotency-Key sudah dipakai untuk permintaan berbeda.', 409);
       return this.snapshot(previous);
     }
+    if (lane === 'lens' && this.activeCount('lens') >= this.limits.lensMaxJobs) {
+      throw new AppError('Antrean Google Lens penuh. Coba lagi nanti.', 503);
+    }
     if (!this.hasCapacity()) throw new AppError('Antrean job penuh. Coba lagi nanti.', 503);
     const now = Date.now();
     const job: Job = {
-      id: randomBytes(24).toString('hex'), key, fingerprint, work, state: 'queued',
+      id: randomBytes(24).toString('hex'), key, fingerprint, lane, work, state: 'queued',
       createdAt: now, expiresAt: now + this.limits.timeoutMs, controller: new AbortController(),
       timer: setTimeout(() => this.timeout(job), this.limits.timeoutMs), readers: 0, removed: false, working: false,
     };
@@ -127,10 +137,14 @@ export class JobService {
     return job.state === 'queued' || job.state === 'processing' || job.working;
   }
 
-  private hasCapacity() {
+  private activeCount(lane?: JobLane) {
     let active = 0;
-    for (const job of this.jobs.values()) if (this.isActive(job)) active++;
-    if (active >= this.limits.maxJobs) return false;
+    for (const job of this.jobs.values()) if (this.isActive(job) && (!lane || job.lane === lane)) active++;
+    return active;
+  }
+
+  private hasCapacity() {
+    if (this.activeCount() >= this.limits.maxJobs) return false;
     // Map order is creation order, so this evicts the oldest finished results.
     for (const job of this.jobs.values()) {
       if (this.jobs.size < this.limits.maxRetainedJobs) break;
@@ -167,13 +181,19 @@ export class JobService {
     if (this.closed) return;
     this.sweep();
     for (const job of this.jobs.values()) {
-      if (this.running.size >= this.limits.concurrency) break;
       if (job.state !== 'queued') continue;
+      const limit = job.lane === 'lens' ? this.limits.lensConcurrency : this.limits.concurrency;
+      if (this.lanesRunning[job.lane] >= limit) continue;
       job.state = 'processing';
       job.working = true;
+      this.lanesRunning[job.lane]++;
       const task = this.run(job);
       this.running.add(task);
-      void task.finally(() => { this.running.delete(task); this.pump(); });
+      void task.finally(() => {
+        this.running.delete(task);
+        this.lanesRunning[job.lane]--;
+        this.pump();
+      });
     }
   }
 

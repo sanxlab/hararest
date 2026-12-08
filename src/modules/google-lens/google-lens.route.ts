@@ -29,7 +29,7 @@ export function createGoogleLensRouter(
       const job = jobs.submit(fingerprint, async signal => ({
         kind: 'data' as const,
         data: await service.search(image, mode, signal),
-      }), req.get('Idempotency-Key'));
+      }), req.get('Idempotency-Key'), 'lens');
       res.set('Cache-Control', 'no-store')
         .set('Location', `/api/jobs/${job.id}`)
         .set('Retry-After', String(Math.ceil(job.pollAfterMs / 1000)))

@@ -185,6 +185,51 @@ it('stays full when every retained job is still active', async () => {
   await ready(two.id);
 });
 
+it('runs media downloads while a slow Lens job holds its own lane', async () => {
+  await jobs.close();
+  jobs = new JobService({ ...JOB_LIMITS, concurrency: 1, lensConcurrency: 1 });
+  const lens = deferred<JobResult>();
+  const lensWork = jest.fn().mockReturnValue(lens.promise);
+  const media = jest.fn().mockResolvedValue({ kind: 'data', data: 'media' });
+  const lensJob = jobs.submit('lens', lensWork, undefined, 'lens');
+  const mediaJob = jobs.submit('media', media);
+  expect(await ready(mediaJob.id)).toMatchObject({ state: 'ready' });
+  expect(jobs.get(lensJob.id).state).toBe('processing');
+  lens.resolve({ kind: 'data', data: 'lens' });
+  await ready(lensJob.id);
+});
+
+it('queues a second Lens job instead of taking a free media slot', async () => {
+  await jobs.close();
+  jobs = new JobService({ ...JOB_LIMITS, concurrency: 2, lensConcurrency: 1 });
+  const first = deferred<JobResult>();
+  const second = jest.fn().mockResolvedValue({ kind: 'data', data: 2 });
+  const media = jest.fn().mockResolvedValue({ kind: 'data', data: 'media' });
+  const one = jobs.submit('lens-1', () => first.promise, undefined, 'lens');
+  const two = jobs.submit('lens-2', second, undefined, 'lens');
+  const three = jobs.submit('media', media);
+  expect(await ready(three.id)).toMatchObject({ state: 'ready' });
+  expect(second).not.toHaveBeenCalled();
+  expect(jobs.get(two.id).state).toBe('queued');
+  first.resolve({ kind: 'data', data: 1 });
+  await ready(one.id);
+  expect(await ready(two.id)).toMatchObject({ state: 'ready' });
+});
+
+it('caps active Lens jobs without blocking media submissions', async () => {
+  await jobs.close();
+  jobs = new JobService({ ...JOB_LIMITS, concurrency: 1, lensConcurrency: 1, lensMaxJobs: 2 });
+  const gate = deferred<JobResult>();
+  const one = jobs.submit('lens-1', () => gate.promise, undefined, 'lens');
+  const two = jobs.submit('lens-2', () => gate.promise, undefined, 'lens');
+  expect(() => jobs.submit('lens-3', () => gate.promise, undefined, 'lens')).toThrow('Google Lens');
+  const media = jobs.submit('media', async () => ({ kind: 'data', data: 'media' }));
+  expect(await ready(media.id)).toMatchObject({ state: 'ready' });
+  gate.resolve({ kind: 'data', data: 'lens' });
+  await ready(one.id);
+  await ready(two.id);
+});
+
 it('exposes only the safe Google Lens verification message for a failed job', async () => {
   const job = jobs.submit('lens-verification', async () => {
     throw new AppError('Google Lens requires additional verification', 503);
