@@ -7,6 +7,7 @@ import { AppError } from '../../utils/AppError';
 import { InstagramMediaInfo, InstagramMedia } from './instagram.types';
 import { config } from '../../config/default';
 import { assertPublicUrl } from '../../middlewares/ssrf.middleware';
+import { scraperProcesses } from '../../utils/scraperProcesses';
 
 const execFilePromise = util.promisify(execFile);
 const allowedInstagramHosts = ['instagram.com', 'instagr.am'] as const;
@@ -76,13 +77,14 @@ export class InstagramService {
 
         let stdout = '';
         try {
-            const run = await execFilePromise(
+            const run = await scraperProcesses.run(() => execFilePromise(
                 this.pythonBin,
                 [scriptPath, url],
                 { maxBuffer: 4 * 1024 * 1024, timeout: 12000, killSignal: 'SIGKILL' }
-            );
+            ));
             stdout = run.stdout;
         } catch (error: unknown) {
+            if (error instanceof AppError) throw error;
             const err = error as { stderr?: string; message?: string };
             const extracted = this.extractScriptError(err.stderr || '', err.message || 'SnapInsta fallback failed');
             throw new AppError(extracted, 500);
@@ -138,10 +140,10 @@ export class InstagramService {
             throw new AppError('Instagram media unavailable.', 404);
         }
         const canonicalUrl = `https://www.instagram.com${parsed.pathname}`;
-        const { stdout } = await execFilePromise(config.youtube.binPath, [
+        const { stdout } = await scraperProcesses.run(() => execFilePromise(config.youtube.binPath, [
             '--ignore-config', '--skip-download', '--dump-single-json', '--no-playlist',
             '--socket-timeout', '5', '--retries', '0', '--no-warnings', '--', canonicalUrl,
-        ], { maxBuffer: 4 * 1024 * 1024, timeout: 12000, killSignal: 'SIGKILL' });
+        ], { maxBuffer: 4 * 1024 * 1024, timeout: 12000, killSignal: 'SIGKILL' }));
         interface Media {
             url?: string; ext?: string; filesize?: number; width?: number; height?: number;
             vcodec?: string; acodec?: string; protocol?: string; formats?: Media[]; entries?: Media[];
@@ -198,6 +200,8 @@ export class InstagramService {
                 try {
                     return await this.getMediaInfoFromYtDlp(url);
                 } catch (error) {
+                    // All scraper processes busy: say so instead of a generic failure.
+                    if (error instanceof AppError && error.statusCode === 503) throw error;
                     const detail = error as { stderr?: string };
                     if ((error instanceof AppError && error.statusCode === 404) || /private|login required|not available to everyone|can't be seen by certain audiences|content isn't available/i.test(detail.stderr || '')) {
                         throw new AppError('Media Instagram tidak tersedia untuk akses publik.', 404);

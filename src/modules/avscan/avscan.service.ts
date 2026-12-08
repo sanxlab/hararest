@@ -9,6 +9,7 @@ import { AppError } from '../../utils/AppError';
 import { assertPublicUrl } from '../../middlewares/ssrf.middleware';
 import { publicHttpAgent, publicHttpsAgent } from '../../utils/publicAgent';
 import { AvscanSearchResult } from './avscan.types';
+import { scraperProcesses } from '../../utils/scraperProcesses';
 
 const execFilePromise = util.promisify(execFile);
 
@@ -115,17 +116,18 @@ export class AvscanService {
     const targetArg = tempFilePath;
 
     try {
-      const { stdout } = await execFilePromise(
+      const { stdout } = await scraperProcesses.run(() => execFilePromise(
         this.pythonBin,
         [scriptPath, targetArg],
         { maxBuffer: 10 * 1024 * 1024, timeout: 60000 }
-      );
+      ));
 
       const parsed = JSON.parse(stdout) as AvscanSearchResult;
       return {
         results: Array.isArray(parsed.results) ? parsed.results : [],
       };
     } catch (error: unknown) {
+      if (error instanceof AppError) throw error;
       const err = error as { stderr?: string; message?: string; code?: string | number; killed?: boolean };
       const extracted = this.extractScriptError(err.stderr || '', err.message || 'AVScan service failed');
 

@@ -8,6 +8,7 @@ import { getMediaSize, bytesToSize } from '../../utils/mediaSize';
 import { AppError } from '../../utils/AppError';
 import { FacebookVideoInfo, FacebookVideo } from './facebook.types';
 import { getPublicPage } from '../../utils/http';
+import { scraperProcesses } from '../../utils/scraperProcesses';
 
 const execFilePromise = util.promisify(execFile);
 const allowedFacebookHosts = ['facebook.com', 'fb.watch', 'fb.gg'] as const;
@@ -124,12 +125,13 @@ export class FacebookService {
 
     let stdout = '';
     try {
-      const run = await execFilePromise(this.pythonBin, [scriptPath, url], {
+      const run = await scraperProcesses.run(() => execFilePromise(this.pythonBin, [scriptPath, url], {
         maxBuffer: 1024 * 1024 * 10,
         timeout: 120000,
-      });
+      }));
       stdout = typeof run === 'string' ? run : run.stdout || '';
     } catch (error: unknown) {
+      if (error instanceof AppError) throw error;
       const err = error as { stderr?: string; message?: string };
       const extracted = this.extractScriptError(
         err.stderr || '',
@@ -201,7 +203,7 @@ export class FacebookService {
 
   private async getVideoInfoFromYtDlp(url: string): Promise<FacebookVideoInfo> {
     try {
-      const run = await execFilePromise(
+      const run = await scraperProcesses.run(() => execFilePromise(
         config.youtube.binPath,
         [
           '--ignore-config',
@@ -216,7 +218,7 @@ export class FacebookService {
           url,
         ],
         { timeout: 90000, maxBuffer: 10 * 1024 * 1024 },
-      );
+      ));
       const stdout = typeof run === 'string' ? run : run.stdout;
       const data = JSON.parse(stdout) as { thumbnail?: string; formats?: FacebookYtDlpFormat[] };
       // DASH-only video/audio URLs cannot be played as a single downloaded file.
