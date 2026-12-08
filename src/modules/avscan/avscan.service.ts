@@ -10,6 +10,7 @@ import { assertPublicUrl } from '../../middlewares/ssrf.middleware';
 import { publicHttpAgent, publicHttpsAgent } from '../../utils/publicAgent';
 import { AvscanSearchResult } from './avscan.types';
 import { scraperProcesses } from '../../utils/scraperProcesses';
+import logger from '../../utils/logger';
 
 const execFilePromise = util.promisify(execFile);
 
@@ -87,6 +88,25 @@ export class AvscanService {
     }
   }
 
+  /**
+   * Scraper output can hold temp paths, command lines, tracebacks and raw
+   * network exceptions. Clients get a fixed message per category; the detail
+   * goes to the server log only.
+   */
+  private publicError(error: unknown): AppError {
+    const err = error as { stderr?: string; message?: string; code?: string | number; killed?: boolean };
+    const detail = this.extractScriptError(err.stderr || '', err.message || 'AVScan service failed');
+    const [reason, status, message]: [string, number, string] =
+      /rate limit/i.test(detail) ? ['rate_limited', 429, 'AVScan sedang membatasi permintaan. Coba lagi nanti.']
+      : err.killed || err.code === 'ETIMEDOUT' || /timed out/i.test(detail)
+        ? ['timeout', 504, 'AVScan tidak merespons tepat waktu. Coba lagi nanti.']
+      : /too small or corrupt|invalid image/i.test(detail) ? ['invalid_image', 400, 'Gambar tidak valid atau rusak.']
+      : /blocked by cloudflare/i.test(detail) ? ['blocked', 502, 'AVScan menolak akses sementara. Coba lagi nanti.']
+      : ['scraper_failed', 502, 'AVScan sedang tidak tersedia. Coba lagi nanti.'];
+    logger.warn('AVScan scraper failed', { reason, detail: detail.slice(0, 500) });
+    return new AppError(message, status);
+  }
+
   public async search(input: Buffer | string): Promise<AvscanSearchResult> {
     const scriptPath = this.resolveScriptPath();
 
@@ -128,19 +148,7 @@ export class AvscanService {
       };
     } catch (error: unknown) {
       if (error instanceof AppError) throw error;
-      const err = error as { stderr?: string; message?: string; code?: string | number; killed?: boolean };
-      const extracted = this.extractScriptError(err.stderr || '', err.message || 'AVScan service failed');
-
-      if (extracted.includes('rate limit')) {
-        throw new AppError(extracted, 429);
-      }
-      if (err.killed || extracted.includes('timed out') || err.code === 'ETIMEDOUT') {
-        throw new AppError('AVScan request timed out', 504);
-      }
-      if (extracted.includes('not found') || extracted.includes('too small') || extracted.includes('Invalid image')) {
-        throw new AppError(extracted, 400);
-      }
-      throw new AppError(extracted, 502);
+      throw this.publicError(error);
     } finally {
       await fs.promises.unlink(tempFilePath).catch(() => {});
     }
