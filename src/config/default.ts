@@ -1,6 +1,7 @@
 import dotenv from 'dotenv';
 import { z } from 'zod';
 import { privateCookiePath, restoreCookieFile } from './cookies';
+import { parseApiKeys } from '../middlewares/apikey.middleware';
 
 dotenv.config({ quiet: true });
 
@@ -34,6 +35,14 @@ const ConfigSchema = z.object({
       return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password && !url.search && !url.hash && url.pathname === '/';
     } catch { return false; }
   }, 'RPG_UPSTREAM_URL must be an HTTP(S) origin without credentials or path.'),
+  apiKeys: z.string().default('').transform((value, ctx) => {
+    try {
+      return parseApiKeys(value);
+    } catch (error) {
+      ctx.addIssue({ code: 'custom', message: (error as Error).message });
+      return z.NEVER;
+    }
+  }),
   rpgGatewaySecret: z.string().default('').refine(value => !value || (value.length >= 32 && !/\s/.test(value)), 'RPG_GATEWAY_SECRET needs at least 32 characters without whitespace.'),
   youtube: z.object({
     concurrency: z.coerce.number().int().min(1).max(8).default(4),
@@ -71,6 +80,7 @@ export const config = ConfigSchema.parse({
   playerPublicUrl: process.env.PLAYER_PUBLIC_URL?.trim(),
   rpgUpstreamUrl: process.env.RPG_UPSTREAM_URL?.trim(),
   rpgGatewaySecret: process.env.RPG_GATEWAY_SECRET?.trim(),
+  apiKeys: process.env.API_KEYS,
   youtube: {
     concurrency: process.env.YTDLP_CONCURRENCY,
     stallRestartAfter: process.env.YTDLP_STALL_RESTART_AFTER,

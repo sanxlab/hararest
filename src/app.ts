@@ -6,6 +6,7 @@ import { errorHandler } from "./middlewares/error.middleware";
 import { ssrfProtect } from "./middlewares/ssrf.middleware";
 import { apiLimiter, downloadLimiter, jobStatusLimiter } from "./middlewares/ratelimit.middleware";
 import { AppError } from "./utils/AppError";
+import { createApiKeyAuth } from './middlewares/apikey.middleware';
 
 import { validateQuery } from './middlewares/query.middleware';
 import { jobRoutes } from './modules/jobs/jobs.route';
@@ -19,6 +20,9 @@ import { rpgRouter } from './modules/rpg/rpg.route';
 app.use('/rpg', rpgRouter);
 
 app.use(cors());
+// Every /api route, including job polling and downloads, belongs to the bot.
+// The player page, its WebSocket, /rpg and /health stay public.
+app.use('/api', createApiKeyAuth(config.apiKeys));
 app.use(express.json());
 
 app.use('/api/jobs', jobStatusLimiter, jobRoutes.statusRouter);

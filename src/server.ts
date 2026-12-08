@@ -10,6 +10,9 @@ const port = config.port;
 
 const server = app.listen(port, () => {
   logger.info(`Server running in ${config.nodeEnv} mode on port ${port}`);
+  if (!config.apiKeys.length && config.nodeEnv === 'production') {
+    logger.warn('API_KEYS is not set; /api is open to anyone.');
+  }
 });
 const closePlayer = attachPlayerWebSocket(server, playerService);
 homeCookieSync.start();

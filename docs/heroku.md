@@ -34,6 +34,7 @@ Hanya push ke `main` yang kemudian mengirim **image yang sama** ke
    | `BRAVE_SEARCH_API_KEY` | API key Brave bila memakai fitur pencarian |
    | `TRUST_PROXY_HOPS` | `1`, untuk membaca IP client melalui router Heroku. Jika domain diproksikan Cloudflare, tetap `1`: rate limit otomatis memakai `CF-Connecting-IP` hanya bila hop tersebut berasal dari rentang IP Cloudflare. Jangan pakai `2`, karena domain herokuapp.com masih bisa diakses langsung dan `X-Forwarded-For` dapat dipalsukan |
    | `PLAYER_PUBLIC_URL` | Opsional: origin HTTPS publik, misalnya `https://api.example.com` |
+   | `API_KEYS` | Key acak (`openssl rand -hex 32`) yang wajib dikirim bot sebagai header `X-API-Key` ke `/api/*`. Isi nilai yang sama di `HARAREST_API_KEY` Kotonehara. Pisahkan dengan koma untuk rotasi. Kosong berarti `/api` terbuka |
 
    Jangan salin seluruh `.env` lokal. Image sudah menentukan `YTDLP_PATH`,
    `PYTHON_BIN`, lokasi skrip Python, dan `TMP_DIR=/tmp/hararest`. Jangan override
