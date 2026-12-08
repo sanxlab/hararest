@@ -30,9 +30,29 @@ const botDir = process.env.KOTONEHARA_DIR || path.resolve(__dirname, '../../koto
     app.use(helmet());
     let dropDrawResponses = 0;
     const drawRequests = [];
+    let dropExchangeResponses = 0;
+    let exchangeRequests = 0;
     app.use((req, res, next) => {
       const end = res.end;
       res.end = function (...args) {
+        if (req.method === 'POST' && req.originalUrl === '/rpg/api/session/exchange') {
+          exchangeRequests++;
+          if (res.statusCode === 200 && dropExchangeResponses > 0) {
+            dropExchangeResponses--;
+            // The ticket was consumed upstream, but neither the session cookie
+            // nor the body reaches the browser.
+            res.statusCode = 502;
+            res.removeHeader('Set-Cookie');
+            res.removeHeader('Content-Length');
+            res.removeHeader('ETag');
+            return end.call(
+              this,
+              JSON.stringify({
+                error: { code: 'test_lost_response', message: 'Gateway lost the login response.' },
+              }),
+            );
+          }
+        }
         if (
           req.method === 'POST' &&
           req.originalUrl === '/rpg/api/gacha/pulls' &&
@@ -400,10 +420,31 @@ const botDir = process.env.KOTONEHARA_DIR || path.resolve(__dirname, '../../koto
     // without altering first-clear/gacha balances validated above.
     await stopBackend();
     const upgradeReady = await startBackend();
+    // Shared browser: a rejected link must not fall back to the account whose
+    // session cookie is still stored here, nor change that account.
+    const signedIn = await profile();
+    await page.goto('about:blank');
+    await page.goto(origin + '/rpg/#ticket=' + ready.ticket);
+    await page.waitForFunction(() =>
+      document.querySelector('#login-message').textContent.includes('sudah dipakai'),
+    );
+    assert.equal(await page.$eval('#game-shell', (el) => el.hidden), true);
+    assert.equal(await page.$eval('#login-retry', (el) => el.hidden), true);
+    await wait(500);
+    const untouched = await profile();
+    assert.deepEqual(untouched.profile, signedIn.profile);
+    assert.deepEqual(untouched.battle, signedIn.battle);
+    console.log('PASS: a rejected login link never opens or changes the account already signed in');
     await page.setViewport({ width: 390, height: 844 });
+    dropExchangeResponses = 1;
+    exchangeRequests = 0;
     await page.goto('about:blank');
     await page.goto(origin + '/rpg/#ticket=' + upgradeReady.upgrade_ticket);
     await page.waitForFunction(() => !document.querySelector('#game-shell').hidden);
+    assert.equal(dropExchangeResponses, 0);
+    assert.equal(exchangeRequests, 2, 'lost login response retried once');
+    assert.notEqual((await profile()).profile.id, signedIn.profile.id, 'opened the link owner');
+    console.log('PASS: a lost login response is retried into the link owner, not the old session');
     await page.click('#retreat');
     await page.waitForFunction(() => !document.querySelector('#battle-overlay').hidden);
     await page.click('[data-tab="collection"]');

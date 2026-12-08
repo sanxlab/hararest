@@ -23,10 +23,11 @@
     pending = null;
   const pendingKey = 'hara-rpg-pending-v1';
   // getRandomValues also works on the HTTP origin used inside the tailnet.
-  const requestID = () =>
-    Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
+  const randomHex = (bytes) =>
+    Array.from(crypto.getRandomValues(new Uint8Array(bytes)), (byte) =>
       byte.toString(16).padStart(2, '0'),
     ).join('');
+  const requestID = () => randomHex(16);
   $('#login-retry').onclick = () => location.reload();
   async function request(path, method = 'GET', body) {
     for (let attempt = 0; attempt < 3; attempt++) {
@@ -63,19 +64,59 @@
       }
     }
   }
-  const ticket = new URLSearchParams(location.hash.slice(1)).get('ticket');
-  if (location.hash) history.replaceState(null, '', location.pathname);
-  if (ticket) {
+  // A login link is exchanged under a random key kept in this tab. If the
+  // response is lost, repeating the same ticket and key makes the server
+  // reissue that login, so a rejected link never falls back to whichever
+  // session cookie this browser already holds.
+  const exchangeKey = 'hara-rpg-exchange-v1';
+  const exchangeWindowMs = 9 * 60 * 1000;
+  const token = /^[a-f0-9]{64}$/;
+  function storeExchange(value) {
     try {
-      csrf = (await request('/session/exchange', 'POST', { ticket })).csrf;
+      if (value) sessionStorage.setItem(exchangeKey, JSON.stringify(value));
+      else sessionStorage.removeItem(exchangeKey);
+    } catch {
+      /* The in-page retries still use the same key. */
+    }
+  }
+  function storedExchange() {
+    try {
+      const value = JSON.parse(sessionStorage.getItem(exchangeKey) || 'null');
+      if (
+        token.test(value?.ticket) &&
+        token.test(value?.id) &&
+        Date.now() - value.at < exchangeWindowMs
+      )
+        return value;
+    } catch {
+      /* Treat unreadable storage as no pending login. */
+    }
+    storeExchange(null);
+    return null;
+  }
+  const linkTicket = new URLSearchParams(location.hash.slice(1)).get('ticket');
+  if (location.hash) history.replaceState(null, '', location.pathname);
+  const resumed = storedExchange();
+  const login =
+    linkTicket && resumed?.ticket !== linkTicket
+      ? { ticket: linkTicket, id: randomHex(32), at: Date.now() }
+      : resumed;
+  if (login) {
+    storeExchange(login);
+    try {
+      csrf = (
+        await request('/session/exchange', 'POST', { ticket: login.ticket, exchange_id: login.id })
+      ).csrf;
+      storeExchange(null);
     } catch (error) {
-      // A response can be lost after the cookie was set. Recover the existing
-      // session before asking for another one-use link.
-      try {
-        await request('/profile');
-      } catch {
-        throw error;
+      // 4xx is final: reloading would only open the session already stored in
+      // this browser, which may belong to someone else.
+      const final = error.status >= 400 && error.status < 500 && ![408, 429].includes(error.status);
+      if (final) {
+        storeExchange(null);
+        $('#login-retry').hidden = true;
       }
+      throw error;
     }
   }
   const initial = await request('/profile');
