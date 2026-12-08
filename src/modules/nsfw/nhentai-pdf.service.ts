@@ -1,5 +1,9 @@
 import axios from 'axios';
 import * as cheerio from 'cheerio';
+import { randomBytes } from 'node:crypto';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import sharp from 'sharp';
 import { AppError } from '../../utils/AppError';
 import { publicHttpAgent, publicHttpsAgent } from '../../utils/publicAgent';
@@ -78,198 +82,182 @@ export async function fetchGalleryData(id: string): Promise<GalleryData> {
   return gallery;
 }
 
-/** Download a single image and convert to JPEG buffer via sharp. */
-async function downloadImage(imgUrl: string): Promise<Buffer> {
+export const NHENTAI_PDF_LIMITS = {
+  maxPages: 300,
+  maxImageBytes: 20 * 1024 * 1024,
+  maxInputPixels: 50_000_000,
+  maxImageWidth: 1600,
+  maxPdfBytes: 200 * 1024 * 1024,
+  downloadConcurrency: 4,
+};
+type PdfLimits = typeof NHENTAI_PDF_LIMITS;
+
+// One PDF at a time: each holds up to downloadConcurrency source images.
+let building = false;
+
+/** Download one page and re-encode it as a bounded-width JPEG. */
+async function downloadImage(imgUrl: string, limits: PdfLimits, signal?: AbortSignal) {
   const resp = await axios.get(imgUrl, {
     adapter: 'http',
     responseType: 'arraybuffer',
     timeout: 30000,
-    maxContentLength: 20 * 1024 * 1024,
+    maxContentLength: limits.maxImageBytes,
     maxRedirects: 3,
     proxy: false,
     httpAgent: publicHttpAgent,
     httpsAgent: publicHttpsAgent,
+    signal,
     headers: {
       'User-Agent': UA,
       Accept: 'image/webp,image/*',
       Referer: CIN_GURU_BASE,
     },
   });
-  // Convert any format (webp, jpg, png) to JPEG for PDF compatibility
-  return sharp(Buffer.from(resp.data as ArrayBuffer))
+  // sharp outputs 3-channel sRGB JPEG, matching /DeviceRGB below.
+  const { data, info } = await sharp(Buffer.from(resp.data as ArrayBuffer), {
+    limitInputPixels: limits.maxInputPixels,
+    animated: false,
+  })
+    .resize({ width: limits.maxImageWidth, withoutEnlargement: true })
     .jpeg({ quality: 85 })
-    .toBuffer();
+    .toBuffer({ resolveWithObject: true });
+  return { jpeg: data, width: info.width, height: info.height };
 }
 
 // ────────────────────────────────────────────────────────────
-// Minimal PDF writer – no external dependency required.
-// Each page is sized to the image dimensions at 72 DPI.
+// Minimal PDF writer that appends each page to a file as it is ready, so
+// memory holds one batch of images instead of the whole gallery.
+// Object numbers: 1 catalog, 2 page tree, then image/content/page per page.
 // ────────────────────────────────────────────────────────────
+class PdfFileWriter {
+  private offsets: number[] = [];
+  private size = 0;
+  private pages = 0;
 
-function buildPdf(images: Buffer[]): Buffer {
-  // Collect objects as strings; track byte offsets for xref.
-  const objects: string[] = [];
-  const push = (obj: string) => {
-    objects.push(obj);
-    return objects.length; // 1-based object number
-  };
+  private constructor(private file: fs.FileHandle, private maxBytes: number) {}
 
-  // 1 – Catalog (placeholder, populated after pages)
-  push(''); // slot 1
-  // 2 – Pages (placeholder)
-  push(''); // slot 2
-
-  const pageObjNums: number[] = [];
-
-  for (const imgBuf of images) {
-    // Detect dimensions from JPEG SOF marker
-    const dims = jpegDimensions(imgBuf);
-    const w = dims.width;
-    const h = dims.height;
-
-    // Image XObject
-    const imgObjNum = push(
-      [
-        `<< /Type /XObject /Subtype /Image /Width ${w} /Height ${h}`,
-        `/ColorSpace /DeviceRGB /BitsPerComponent 8`,
-        `/Filter /DCTDecode /Length ${imgBuf.length} >>`,
-      ].join(' '),
-    );
-
-    // Page content stream: draw image full-page
-    const stream = `q ${w} 0 0 ${h} 0 0 cm /Img Do Q`;
-    const contentObjNum = push(
-      `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
-    );
-
-    // Page object
-    const pageObjNum = push(
-      [
-        `<< /Type /Page /Parent 2 0 R`,
-        `/MediaBox [0 0 ${w} ${h}]`,
-        `/Contents ${contentObjNum} 0 R`,
-        `/Resources << /XObject << /Img ${imgObjNum} 0 R >> >> >>`,
-      ].join(' '),
-    );
-    pageObjNums.push(pageObjNum);
+  static async create(filePath: string, maxBytes: number) {
+    const writer = new PdfFileWriter(await fs.open(filePath, 'wx', 0o600), maxBytes);
+    await writer.write(Buffer.from('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n', 'latin1'));
+    return writer;
   }
 
-  // Now fill in catalog and pages
-  const kids = pageObjNums.map((n) => `${n} 0 R`).join(' ');
-  objects[0] = `<< /Type /Catalog /Pages 2 0 R >>`;
-  objects[1] = `<< /Type /Pages /Kids [${kids}] /Count ${pageObjNums.length} >>`;
+  get bytes() {
+    return this.size;
+  }
 
-  // Serialize
-  const header = '%PDF-1.4\n';
-  const parts: Buffer[] = [Buffer.from(header)];
-  let offset = header.length;
-  const offsets: number[] = [];
-
-  for (let i = 0; i < objects.length; i++) {
-    const obj = objects[i];
-    const num = i + 1;
-    // Check if this object contains a JPEG stream (image XObject)
-    const isImage = obj.includes('/DCTDecode');
-
-    if (isImage) {
-      // Find the corresponding image buffer index.  Image objects are
-      // pushed in order for each image, so we can derive the index.
-      const imgIndex = pageObjNums.indexOf(num + 2); // page is +2 after image
-      const imgBuf = images[imgIndex];
-
-      const beforeStream = obj; // already ends with >>
-      // Re-construct to embed binary data
-      const pre = `${num} 0 obj\n`;
-      const headerPart = beforeStream.replace(/ >>$/, '');
-      const objBytes = Buffer.concat([
-        Buffer.from(`${pre}${headerPart} >>\nstream\n`),
-        imgBuf,
-        Buffer.from('\nendstream\nendobj\n'),
-      ]);
-      offsets.push(offset);
-      parts.push(objBytes);
-      offset += objBytes.length;
-    } else {
-      const line = `${num} 0 obj\n${obj}\nendobj\n`;
-      offsets.push(offset);
-      parts.push(Buffer.from(line));
-      offset += Buffer.byteLength(line);
+  private async write(chunk: Buffer) {
+    if (this.size + chunk.length > this.maxBytes) {
+      throw new AppError('PDF melebihi batas ukuran. Coba galeri yang lebih kecil.', 413);
     }
+    await this.file.write(chunk);
+    this.size += chunk.length;
   }
 
-  // xref
-  const xrefOffset = offset;
-  const xrefLines = ['xref', `0 ${objects.length + 1}`, '0000000000 65535 f \r'];
-  for (const off of offsets) {
-    xrefLines.push(`${String(off).padStart(10, '0')} 00000 n \r`);
+  private async object(num: number, body: Buffer | string) {
+    this.offsets[num - 1] = this.size;
+    await this.write(Buffer.concat([
+      Buffer.from(`${num} 0 obj\n`),
+      typeof body === 'string' ? Buffer.from(body) : body,
+      Buffer.from('\nendobj\n'),
+    ]));
   }
-  const trailer = [
-    'trailer',
-    `<< /Size ${objects.length + 1} /Root 1 0 R >>`,
-    'startxref',
-    String(xrefOffset),
-    '%%EOF',
-    '',
-  ].join('\n');
 
-  parts.push(Buffer.from(xrefLines.join('\n') + '\n' + trailer));
+  async addPage(jpeg: Buffer, width: number, height: number) {
+    const base = 3 + this.pages * 3;
+    await this.object(base, Buffer.concat([
+      Buffer.from(
+        `<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} ` +
+        `/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`,
+      ),
+      jpeg,
+      Buffer.from('\nendstream'),
+    ]));
+    const stream = `q ${width} 0 0 ${height} 0 0 cm /Img Do Q`;
+    await this.object(base + 1, `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
+    await this.object(
+      base + 2,
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${width} ${height}] ` +
+      `/Contents ${base + 1} 0 R /Resources << /XObject << /Img ${base} 0 R >> >> >>`,
+    );
+    this.pages++;
+  }
 
-  return Buffer.concat(parts);
+  async finish() {
+    const kids = Array.from({ length: this.pages }, (_, i) => `${5 + i * 3} 0 R`).join(' ');
+    await this.object(1, '<< /Type /Catalog /Pages 2 0 R >>');
+    await this.object(2, `<< /Type /Pages /Kids [${kids}] /Count ${this.pages} >>`);
+    const xrefOffset = this.size;
+    const entries = this.offsets.map((offset) => `${String(offset).padStart(10, '0')} 00000 n \n`).join('');
+    await this.write(Buffer.from(
+      `xref\n0 ${this.offsets.length + 1}\n0000000000 65535 f \n${entries}` +
+      `trailer\n<< /Size ${this.offsets.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`,
+    ));
+  }
+
+  close() {
+    return this.file.close();
+  }
 }
 
-function jpegDimensions(buf: Buffer): { width: number; height: number } {
-  // Scan for SOFn markers (0xFF 0xC0..0xCF except 0xC4 and 0xC8)
-  let i = 2; // skip SOI
-  while (i < buf.length - 8) {
-    if (buf[i] !== 0xff) {
-      i++;
-      continue;
-    }
-    const marker = buf[i + 1];
-    if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8) {
-      const height = buf.readUInt16BE(i + 5);
-      const width = buf.readUInt16BE(i + 7);
-      return { width, height };
-    }
-    // Skip segment
-    const segLen = buf.readUInt16BE(i + 2);
-    i += 2 + segLen;
-  }
-  // Fallback
-  return { width: 1280, height: 1791 };
+export interface NhentaiPdfFile {
+  /** Temporary file; the caller must delete it. */
+  path: string;
+  size: number;
+  title: string;
+  pageCount: number;
 }
 
 /**
- * Fetch gallery from cin.guru, download all pages, and return a PDF buffer.
- * Downloads images with concurrency limit to avoid overwhelming the server.
+ * Fetch a gallery from cin.guru and write it as a PDF to a temporary file.
+ * Pages are downloaded in small batches and appended in order.
  */
 export async function generateNhentaiPdf(
   id: string,
-): Promise<{ pdf: Buffer; title: string; pageCount: number }> {
-  const gallery = await fetchGalleryData(id);
-  const pages = gallery.images.pages;
-
-  logger.info(`nhentai-pdf: downloading ${pages.length} pages for id=${id}`);
-
-  // Download images with concurrency = 4
-  const CONCURRENCY = 4;
-  const imageBuffers: Buffer[] = new Array(pages.length);
-  for (let batch = 0; batch < pages.length; batch += CONCURRENCY) {
-    const slice = pages.slice(batch, batch + CONCURRENCY);
-    const results = await Promise.all(
-      slice.map((p) => downloadImage(p.t)),
-    );
-    for (let j = 0; j < results.length; j++) {
-      imageBuffers[batch + j] = results[j];
+  options: { signal?: AbortSignal; tmpDir?: string; limits?: PdfLimits } = {},
+): Promise<NhentaiPdfFile> {
+  const limits = options.limits ?? NHENTAI_PDF_LIMITS;
+  if (building) throw new AppError('Pembuat PDF sedang dipakai. Coba lagi sebentar lagi.', 503);
+  building = true;
+  let filePath: string | undefined;
+  let writer: PdfFileWriter | undefined;
+  try {
+    const gallery = await fetchGalleryData(id);
+    const pages = gallery.images.pages;
+    if (pages.length > limits.maxPages) {
+      throw new AppError(`Galeri berisi ${pages.length} halaman; batas PDF ${limits.maxPages} halaman.`, 422);
     }
+    options.signal?.throwIfAborted();
+
+    filePath = path.join(options.tmpDir ?? os.tmpdir(), `nhentai-${id}-${randomBytes(6).toString('hex')}.pdf`);
+    writer = await PdfFileWriter.create(filePath, limits.maxPdfBytes);
+    logger.info(`nhentai-pdf: building ${pages.length} pages for id=${id}`);
+    for (let batch = 0; batch < pages.length; batch += limits.downloadConcurrency) {
+      options.signal?.throwIfAborted();
+      const slice = pages.slice(batch, batch + limits.downloadConcurrency);
+      const images = await Promise.all(slice.map((page) => downloadImage(page.t, limits, options.signal)));
+      for (const page of images) await writer.addPage(page.jpeg, page.width, page.height);
+    }
+    await writer.finish();
+    const size = writer.bytes;
+    await writer.close();
+    writer = undefined;
+    const result = {
+      path: filePath,
+      size,
+      title: gallery.title.pretty || gallery.title.english || `nhentai-${id}`,
+      pageCount: pages.length,
+    };
+    filePath = undefined;
+    return result;
+  } catch (error) {
+    if (error instanceof AppError) throw error;
+    if (options.signal?.aborted) throw new AppError('Pembuatan PDF dibatalkan.', 499);
+    logger.error(`nhentai-pdf: page download or conversion failed for id=${id}`);
+    throw new AppError('Gagal mengunduh atau mengonversi halaman galeri.', 502);
+  } finally {
+    await writer?.close().catch(() => undefined);
+    if (filePath) await fs.rm(filePath, { force: true }).catch(() => undefined);
+    building = false;
   }
-
-  logger.info(`nhentai-pdf: building PDF for id=${id}`);
-  const pdf = buildPdf(imageBuffers);
-
-  return {
-    pdf,
-    title: gallery.title.pretty || gallery.title.english || `nhentai-${id}`,
-    pageCount: pages.length,
-  };
 }

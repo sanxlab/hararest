@@ -2,6 +2,7 @@ import { queryInteger } from '../../utils/query';
 import { Request, Response, NextFunction } from "express";
 import { NsfwService } from "./nsfw.service";
 import { AppError } from "../../utils/AppError";
+import fs from "node:fs/promises";
 import { generateNhentaiPdf } from "./nhentai-pdf.service";
 
 const nsfwService = new NsfwService();
@@ -106,21 +107,35 @@ export const purrbotHandler = async (req: Request, res: Response, next: NextFunc
 };
 
 export const nhentaiPdfHandler = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-  try {
-    const { id } = req.params;
-    if (typeof id !== "string" || !/^[1-9]\d*$/.test(id)) {
-      return next(new AppError("Path parameter \"id\" harus berupa angka positif.", 400));
-    }
-    const { pdf, title, pageCount } = await generateNhentaiPdf(id);
-    const safeTitle = title.replace(/[^\w\s.-]/g, '').trim().slice(0, 100) || `nhentai-${id}`;
-    const filename = `${safeTitle}.pdf`;
-
-    res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(filename)}"`);
-    res.setHeader('Content-Length', pdf.length);
-    res.setHeader('X-Page-Count', pageCount);
-    res.status(200).end(pdf);
-  } catch (error) {
-    next(error);
+  const { id } = req.params;
+  if (typeof id !== "string" || !/^[1-9]\d*$/.test(id)) {
+    return next(new AppError("Path parameter \"id\" harus berupa angka positif.", 400));
   }
+  // Stop downloading pages as soon as the client goes away.
+  const abort = new AbortController();
+  const onClose = () => { if (!res.writableEnded) abort.abort(); };
+  res.once('close', onClose);
+  req.setTimeout(10 * 60_000);
+  res.setTimeout(10 * 60_000);
+  let file: Awaited<ReturnType<typeof generateNhentaiPdf>>;
+  try {
+    file = await generateNhentaiPdf(id, { signal: abort.signal });
+  } catch (error) {
+    res.off('close', onClose);
+    if (!res.destroyed) next(error);
+    return;
+  }
+  res.off('close', onClose);
+  const remove = () => fs.rm(file.path, { force: true }).catch(() => undefined);
+  if (res.destroyed) {
+    await remove();
+    return;
+  }
+  const safeTitle = file.title.replace(/[^\w\s.-]/g, '').trim().slice(0, 100) || `nhentai-${id}`;
+  res.setHeader('X-Page-Count', file.pageCount);
+  // download() sets Content-Type, Content-Length and an RFC 6266 filename.
+  res.download(file.path, `${safeTitle}.pdf`, (error) => {
+    void remove();
+    if (error && !res.headersSent) next(error);
+  });
 };
