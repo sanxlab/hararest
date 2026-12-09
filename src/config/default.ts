@@ -44,6 +44,8 @@ const ConfigSchema = z.object({
     }
   }),
   rpgGatewaySecret: z.string().default('').refine(value => !value || (value.length >= 32 && !/\s/.test(value)), 'RPG_GATEWAY_SECRET needs at least 32 characters without whitespace.'),
+  // Character.AI session token. Empty disables /api/cai (503).
+  caiToken: z.string().default(''),
   // Concurrent scraper subprocesses (AVScan, Facebook, Instagram).
   scraperConcurrency: z.coerce.number().int().min(1).max(8).default(2),
   youtube: z.object({
@@ -84,6 +86,7 @@ export const config = ConfigSchema.parse({
   rpgGatewaySecret: process.env.RPG_GATEWAY_SECRET?.trim(),
   apiKeys: process.env.API_KEYS,
   scraperConcurrency: process.env.SCRAPER_CONCURRENCY,
+  caiToken: process.env.CAI_TOKEN?.trim(),
   youtube: {
     concurrency: process.env.YTDLP_CONCURRENCY,
     stallRestartAfter: process.env.YTDLP_STALL_RESTART_AFTER,

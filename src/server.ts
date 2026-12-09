@@ -4,6 +4,7 @@ import logger from './utils/logger';
 import { playerService } from './modules/player/player.route';
 import { attachPlayerWebSocket } from './modules/player/player.websocket';
 import { jobService } from './modules/jobs/jobs.route';
+import { caiService } from './modules/cai/cai.route';
 import { homeCookieSync } from './modules/youtube/youtube.cookie-sync';
 import { createShutdown } from './utils/shutdown';
 
@@ -22,7 +23,11 @@ homeCookieSync.start();
 const shutdown = createShutdown({
   server,
   closePlayer,
-  closeJobs: () => jobService.close(),
+  closeJobs: () => {
+    // Fails waiting chats at once instead of holding shutdown until they time out.
+    caiService?.close();
+    return jobService.close();
+  },
   flushCookies: () => homeCookieSync.flush(),
   stopCookies: () => homeCookieSync.stop(),
   exit: (code) => process.exit(code),

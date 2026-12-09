@@ -10,6 +10,13 @@ export const jobStatusLimiter = rateLimit({
   message: { status: 'fail', message: 'Terlalu sering mengecek status job. Coba lagi nanti.' },
 });
 
+// Character.AI chat requests from the bot share one client address, so they get
+// their own budget instead of the 60/min shared by every other /api route.
+export const caiLimiter = rateLimit({
+  windowMs: 60 * 1000, max: 240, standardHeaders: true, legacyHeaders: false, keyGenerator: clientRateLimitKey,
+  message: { status: 'fail', message: 'Terlalu banyak permintaan c.ai. Coba lagi sebentar lagi.' },
+});
+
 /**
  * General API rate limiter.
  * Allows 60 requests per minute per IP for lightweight endpoints

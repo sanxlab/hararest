@@ -4,12 +4,13 @@ import cors from "cors";
 import helmet from "helmet";
 import { errorHandler } from "./middlewares/error.middleware";
 import { ssrfProtect } from "./middlewares/ssrf.middleware";
-import { apiLimiter, downloadLimiter, jobStatusLimiter } from "./middlewares/ratelimit.middleware";
+import { apiLimiter, caiLimiter, downloadLimiter, jobStatusLimiter } from "./middlewares/ratelimit.middleware";
 import { AppError } from "./utils/AppError";
 import { createApiKeyAuth } from './middlewares/apikey.middleware';
 
 import { validateQuery } from './middlewares/query.middleware';
 import { jobRoutes } from './modules/jobs/jobs.route';
+import caiRouter from './modules/cai/cai.route';
 
 const app = express();
 app.set('trust proxy', config.trustProxyHops);
@@ -29,6 +30,8 @@ app.use('/api/jobs', jobStatusLimiter, jobRoutes.statusRouter);
 app.post('/api/youtube/jobs', apiLimiter, downloadLimiter, jobRoutes.createDownload);
 app.post('/api/player/jobs', apiLimiter, downloadLimiter, jobRoutes.createPlayer);
 
+// Mounted before the shared apiLimiter so chats use caiLimiter's budget only.
+app.use('/api/cai', caiLimiter, caiRouter);
 app.use("/api", apiLimiter, validateQuery);
 
 import healthRouter from "./modules/health/health.route";
