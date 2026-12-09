@@ -39,6 +39,9 @@ interface Connection {
   socket: WebSocket;
   pending: Map<number, { resolve: (frame: Frame) => void; reject: (error: CaiError) => void }>;
   seq: number;
+  /** When the last frame of any kind (pings included) arrived. */
+  lastSeen: number;
+  watchdog?: NodeJS.Timeout;
 }
 
 interface Waiter {
@@ -60,6 +63,11 @@ export interface CaiRealtimeOptions {
   url?: string;
   replyTimeoutMs?: number;
   requestTimeoutMs?: number;
+  /**
+   * A socket that receives nothing (not even the server's ~25 s pings) for this
+   * long is treated as dead: a half-open TCP link never reports a close.
+   */
+  idleTimeoutMs?: number;
 }
 
 export class CaiRealtime {
@@ -70,11 +78,13 @@ export class CaiRealtime {
   private readonly url: string;
   private readonly replyTimeoutMs: number;
   private readonly requestTimeoutMs: number;
+  private readonly idleTimeoutMs: number;
 
   constructor(private readonly options: CaiRealtimeOptions) {
     this.url = options.url ?? WS_URL;
     this.replyTimeoutMs = options.replyTimeoutMs ?? 90_000;
     this.requestTimeoutMs = options.requestTimeoutMs ?? 15_000;
+    this.idleTimeoutMs = options.idleTimeoutMs ?? 60_000;
   }
 
   createChat(characterId: string, signal?: AbortSignal): Promise<{ chatId: string; greeting: string }> {
@@ -233,7 +243,7 @@ export class CaiRealtime {
       },
       handshakeTimeout: this.requestTimeoutMs,
     });
-    const connection: Connection = { socket, pending: new Map(), seq: 0 };
+    const connection: Connection = { socket, pending: new Map(), seq: 0, lastSeen: Date.now() };
     socket.on('error', () => undefined);
     await new Promise<void>((resolve, reject) => {
       socket.once('open', () => resolve());
@@ -259,6 +269,12 @@ export class CaiRealtime {
       throw new CaiError('unavailable', 'client closed');
     }
     this.current = connection;
+    connection.watchdog = setInterval(() => {
+      if (Date.now() - connection.lastSeen > this.idleTimeoutMs) {
+        this.kill(connection, `socket silent for ${this.idleTimeoutMs}ms`);
+      }
+    }, Math.max(50, Math.floor(this.idleTimeoutMs / 3)));
+    connection.watchdog.unref();
     return connection;
   }
 
@@ -268,6 +284,9 @@ export class CaiRealtime {
       const timer = setTimeout(() => {
         connection.pending.delete(id);
         reject(new CaiError('timeout', `no response to frame ${id}`));
+        // A frame the server never answered means the link is gone; keeping it
+        // would make every later request time out the same way.
+        this.kill(connection, `no response to frame ${id}`);
       }, this.requestTimeoutMs);
       connection.pending.set(id, {
         resolve: value => { clearTimeout(timer); connection.pending.delete(id); resolve(value); },
@@ -282,6 +301,7 @@ export class CaiRealtime {
   }
 
   private receive(connection: Connection, text: string) {
+    connection.lastSeen = Date.now();
     let frame: Frame;
     try {
       frame = JSON.parse(text) as Frame;
@@ -311,7 +331,17 @@ export class CaiRealtime {
   }
 
   private dropped(connection: Connection, code: number) {
-    const error = new CaiError('unavailable', `socket closed (${code})`);
+    this.discard(connection, new CaiError('unavailable', `socket closed (${code})`));
+  }
+
+  /** Closes a connection that stopped answering and fails everything waiting on it now. */
+  private kill(connection: Connection, reason: string) {
+    connection.socket.terminate();
+    this.discard(connection, new CaiError('unavailable', reason));
+  }
+
+  private discard(connection: Connection, error: CaiError) {
+    clearInterval(connection.watchdog);
     for (const pending of [...connection.pending.values()]) pending.reject(error);
     if (this.current !== connection) return;
     this.current = undefined;

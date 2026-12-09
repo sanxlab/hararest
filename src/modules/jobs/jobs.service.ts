@@ -33,7 +33,8 @@ interface Job {
 }
 
 // maxJobs bounds queued/running work. Finished jobs stay readable for ttlMs and
-// only count toward maxRetainedJobs; the oldest finished job is evicted first.
+// only count toward maxRetainedJobs; the oldest finished c.ai job is evicted
+// first, then the oldest finished job of any lane.
 // concurrency is the media lane; lensConcurrency/lensMaxJobs bound the Lens lane;
 // caiConcurrency/caiMaxJobs bound the c.ai lane, which does not count toward maxJobs.
 export const JOB_LIMITS = {
@@ -154,9 +155,13 @@ export class JobService {
   private hasCapacity(lane: JobLane) {
     if (lane !== 'cai' && this.activeCount() >= this.limits.maxJobs) return false;
     // Map order is creation order, so this evicts the oldest finished results.
-    for (const job of this.jobs.values()) {
-      if (this.jobs.size < this.limits.maxRetainedJobs) break;
-      if (!this.isActive(job)) this.remove(job);
+    // Finished c.ai replies go first: the bot reads them within seconds, while a
+    // finished download may still be waiting to be fetched.
+    for (const evictable of [(job: Job) => job.lane === 'cai', () => true]) {
+      for (const job of this.jobs.values()) {
+        if (this.jobs.size < this.limits.maxRetainedJobs) break;
+        if (!this.isActive(job) && evictable(job)) this.remove(job);
+      }
     }
     return this.jobs.size < this.limits.maxRetainedJobs;
   }

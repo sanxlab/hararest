@@ -24,6 +24,8 @@ interface FakeServer {
   connections: () => number;
   onRpc: (handler: RpcHandler) => void;
   closeClients: () => void;
+  /** Keeps current sockets open but stops sending anything on them, like a half-open TCP link. */
+  mute: () => void;
   stop: () => Promise<void>;
 }
 
@@ -32,6 +34,7 @@ async function fakeServer(options: { reject?: number } = {}): Promise<FakeServer
   const cookies: string[] = [];
   let connections = 0;
   let handler: RpcHandler = () => undefined;
+  const muted = new Set<WebSocket>();
   const server = new WebSocketServer({
     host: '127.0.0.1',
     port: 0,
@@ -40,8 +43,9 @@ async function fakeServer(options: { reject?: number } = {}): Promise<FakeServer
   server.on('connection', (socket: WebSocket, request: IncomingMessage) => {
     connections++;
     cookies.push(String(request.headers.cookie ?? ''));
-    const push = (event: object) => socket.send(JSON.stringify({ push: { channel: 'user#42', pub: { data: event } } }));
+    const push = (event: object) => muted.has(socket) || socket.send(JSON.stringify({ push: { channel: 'user#42', pub: { data: event } } }));
     socket.on('message', raw => {
+      if (muted.has(socket)) return;
       const text = raw.toString();
       frames.push(text);
       const frame = JSON.parse(text);
@@ -62,6 +66,7 @@ async function fakeServer(options: { reject?: number } = {}): Promise<FakeServer
     connections: () => connections,
     onRpc: next => { handler = next; },
     closeClients: () => { for (const client of server.clients) client.close(1011, 'test'); },
+    mute: () => { for (const client of server.clients) muted.add(client); },
     stop: () => new Promise(resolve => {
       for (const client of server.clients) client.terminate();
       server.close(() => resolve());
@@ -217,4 +222,24 @@ it('never sends the token in a frame', async () => {
   expect(server.cookies[0]).toBe(`HTTP_AUTHORIZATION="Token ${TOKEN}"`);
   expect(server.frames.length).toBeGreaterThan(0);
   for (const frame of server.frames) expect(frame).not.toContain(TOKEN);
+});
+
+it('reconnects when a frame gets no answer on a silent socket', async () => {
+  server = await fakeServer();
+  server.onRpc((data, push) => push(turn(chatOf(data), 'Balasan', true)));
+  realtime = new CaiRealtime({ token: TOKEN, account, url: server.url, requestTimeoutMs: 200 });
+  await expect(realtime.sendMessage('chat-1', 'character-1', 'halo')).resolves.toBe('Balasan');
+  server.mute();
+  await expectCaiError(realtime.sendMessage('chat-1', 'character-1', 'lagi'), 'unavailable');
+  await expect(realtime.sendMessage('chat-1', 'character-1', 'sekali lagi')).resolves.toBe('Balasan');
+  expect(server.connections()).toBe(2);
+});
+
+it('fails waiters soon after the socket goes silent', async () => {
+  server = await fakeServer();
+  server.onRpc(() => server.mute());
+  realtime = new CaiRealtime({ token: TOKEN, account, url: server.url, replyTimeoutMs: 10_000, idleTimeoutMs: 300 });
+  const started = Date.now();
+  await expectCaiError(realtime.sendMessage('chat-1', 'character-1', 'halo'), 'unavailable');
+  expect(Date.now() - started).toBeLessThan(3_000);
 });

@@ -364,6 +364,22 @@ describe('cai lane', () => {
     expect(jobs.get(third.id).state).toBe('ready');
   });
 
+  it('evicts finished cai jobs before older finished media jobs', async () => {
+    await jobs.close();
+    jobs = new JobService({ ...JOB_LIMITS, maxRetainedJobs: 3 });
+    const media = jobs.submit('media', async () => ({ kind: 'data', data: 'video' }));
+    await ready(media.id);
+    const first = jobs.submit('cai-1', async () => ({ kind: 'data', data: 1 }), undefined, 'cai');
+    await ready(first.id);
+    const second = jobs.submit('cai-2', async () => ({ kind: 'data', data: 2 }), undefined, 'cai');
+    await ready(second.id);
+    const third = jobs.submit('cai-3', async () => ({ kind: 'data', data: 3 }), undefined, 'cai');
+    await ready(third.id);
+    expect(jobs.get(media.id).state).toBe('ready');
+    expect(() => jobs.get(first.id)).toThrow('Job tidak ditemukan');
+    expect(jobs.get(second.id).state).toBe('ready');
+  });
+
   it('advertises pollAfterMs 1500 for processing cai jobs', async () => {
     await jobs.close();
     jobs = new JobService({ ...JOB_LIMITS });
