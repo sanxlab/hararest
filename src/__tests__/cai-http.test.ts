@@ -41,9 +41,26 @@ it('normalizes search results and caps them at limit', async () => {
   const url = new URL(calls[0].url);
   expect(url.pathname).toBe('/search/v1/character');
   expect(url.searchParams.get('query')).toBe('gojo');
+});
 
-  await http.search('', 10);
-  expect(new URL(calls[1].url).searchParams.has('query')).toBe(false);
+it('lists recommended characters from the feed when the query is empty', async () => {
+  // c.ai's search returns nothing without a query; the home feed is the trending list.
+  const { calls, fetchImpl } = fakeFetch(() => json({
+    contents: [
+      { character_item: { external_id: 'f-1', participant__name: 'Wayne West', user__username: 'w', participant__num_interactions: 5, title: 'Hi' } },
+      { banner: {} },
+      { character_item: { external_id: 'f-2', name: 'Mel' } },
+      { character_item: { external_id: 'f-3', name: 'Extra' } },
+    ],
+  }));
+  const http = new CaiHttp({ token: TOKEN, fetchImpl, base: 'https://cai.test', feedBase: 'https://feed.test' });
+  await expect(http.search('', 2)).resolves.toEqual([
+    { id: 'f-1', name: 'Wayne West', title: 'Hi', author: 'w', interactions: 5 },
+    { id: 'f-2', name: 'Mel', title: '', author: '', interactions: 0 },
+  ]);
+  expect(calls[0].url).toBe('https://feed.test/api/feed/recommended');
+  expect(calls[0].init.method).toBe('POST');
+  expect(JSON.parse(String(calls[0].init.body)).page_size).toBeGreaterThanOrEqual(2);
 });
 
 it('sends the token only in the Authorization header', async () => {

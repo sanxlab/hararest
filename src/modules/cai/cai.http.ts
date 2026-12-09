@@ -2,6 +2,8 @@ import { CaiAccount, CaiCharacter, CaiError } from './cai.types';
 
 // REST side of Character.AI (neo.character.ai), as verified in Scrape/lib/http.mjs.
 const BASE = 'https://neo.character.ai';
+// The site's home feed; search with no query returns nothing, so this is the trending list.
+const FEED_BASE = 'https://feed.api.character.ai';
 const USER_AGENT = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
 const REQUEST_TIMEOUT_MS = 15_000;
 
@@ -11,16 +13,19 @@ export interface CaiHttpOptions {
   token: string;
   fetchImpl?: typeof fetch;
   base?: string;
+  feedBase?: string;
 }
 
 export class CaiHttp {
   private readonly fetchImpl: typeof fetch;
   private readonly base: string;
+  private readonly feedBase: string;
   private cachedAccount?: Promise<CaiAccount>;
 
   constructor(private readonly options: CaiHttpOptions) {
     this.fetchImpl = options.fetchImpl ?? fetch;
     this.base = options.base ?? BASE;
+    this.feedBase = options.feedBase ?? FEED_BASE;
   }
 
   account(): Promise<CaiAccount> {
@@ -41,10 +46,17 @@ export class CaiHttp {
   }
 
   async search(query: string, limit: number): Promise<CaiCharacter[]> {
-    const params = new URLSearchParams();
-    if (query) params.set('query', query);
-    const body = await this.get(`/search/v1/character${params.size ? `?${params}` : ''}`);
-    const characters = Array.isArray(body.characters) ? body.characters : [];
+    let characters: unknown[];
+    if (query) {
+      const body = await this.get(`/search/v1/character?${new URLSearchParams({ query })}`);
+      characters = Array.isArray(body.characters) ? body.characters : [];
+    } else {
+      const body = await this.request('POST', '/api/feed/recommended', {
+        page_size: Math.max(limit, 10), options: { component_types: [3, 7, 8, 9, 10, 11] },
+      }, this.feedBase);
+      const contents = Array.isArray(body.contents) ? body.contents : [];
+      characters = contents.map(item => asFields(item).character_item).filter(item => item !== undefined);
+    }
     return characters.slice(0, limit).map(raw => {
       const character = asFields(raw);
       return {
@@ -69,11 +81,11 @@ export class CaiHttp {
     return this.request('GET', path);
   }
 
-  private async request(method: 'GET' | 'POST', path: string, payload?: unknown): Promise<Fields> {
+  private async request(method: 'GET' | 'POST', path: string, payload?: unknown, base = this.base): Promise<Fields> {
     for (let attempt = 0; ; attempt++) {
       let response: Response;
       try {
-        response = await this.fetchImpl(this.base + path, {
+        response = await this.fetchImpl(base + path, {
           method,
           headers: {
             accept: 'application/json',

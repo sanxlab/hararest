@@ -29,7 +29,8 @@ interface FakeServer {
   stop: () => Promise<void>;
 }
 
-async function fakeServer(options: { reject?: number } = {}): Promise<FakeServer> {
+// rpcError: answer the rpc frame itself with this error instead of accepting it, as c.ai does for a missing chat.
+async function fakeServer(options: { reject?: number; rpcError?: (data: RpcData) => object | undefined } = {}): Promise<FakeServer> {
   const frames: string[] = [];
   const cookies: string[] = [];
   let connections = 0;
@@ -51,7 +52,9 @@ async function fakeServer(options: { reject?: number } = {}): Promise<FakeServer
       const frame = JSON.parse(text);
       if (frame.connect) socket.send(JSON.stringify({ id: frame.id, connect: { client: 'test', ping: 25, pong: true } }));
       else if (frame.subscribe) socket.send(JSON.stringify({ id: frame.id, subscribe: {} }));
-      else if (frame.rpc) {
+      else if (frame.rpc && options.rpcError?.(frame.rpc.data)) {
+        socket.send(JSON.stringify({ id: frame.id, error: { code: 100, message: JSON.stringify(options.rpcError(frame.rpc.data)) } }));
+      } else if (frame.rpc) {
         socket.send(JSON.stringify({ id: frame.id, rpc: { data: { command: 'accepted', request_id: frame.rpc.data.request_id } } }));
         handler(frame.rpc.data, push, socket);
       }
@@ -192,6 +195,22 @@ it('maps neo_error for a missing chat to chat_not_found', async () => {
   server.onRpc((data, push) => push({ command: 'neo_error', request_id: data.request_id, comment: 'chat does not exist' }));
   realtime = new CaiRealtime({ token: TOKEN, account, url: server.url });
   await expectCaiError(realtime.sendMessage('chat-a', 'character-1', 'halo'), 'chat_not_found');
+});
+
+it('maps a missing chat reported in the rpc reply to chat_not_found', async () => {
+  // Shape observed from c.ai in production for an unknown chat_id.
+  server = await fakeServer({ rpcError: data => ({
+    command: 'neo_error', request_id: data.request_id,
+    comment: `not found: '${chatOf(data)}': no such chat`, error_code: 404, sub_code: null, retry_after_seconds: null,
+  }) });
+  realtime = new CaiRealtime({ token: TOKEN, account, url: server.url });
+  await expectCaiError(realtime.sendMessage('chat-a', 'character-1', 'halo'), 'chat_not_found');
+});
+
+it('maps other rpc reply errors to unavailable', async () => {
+  server = await fakeServer({ rpcError: data => ({ command: 'neo_error', request_id: data.request_id, comment: 'internal', error_code: 500 }) });
+  realtime = new CaiRealtime({ token: TOKEN, account, url: server.url });
+  await expectCaiError(realtime.sendMessage('chat-a', 'character-1', 'halo'), 'unavailable');
 });
 
 it('maps other neo_error events to unavailable', async () => {

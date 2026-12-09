@@ -316,7 +316,7 @@ export class CaiRealtime {
     }
     if (typeof frame.id === 'number' && connection.pending.has(frame.id)) {
       const pending = connection.pending.get(frame.id)!;
-      if (frame.error) pending.reject(new CaiError('unavailable', `protocol error: ${String(frame.error.message ?? frame.error.code)}`));
+      if (frame.error) pending.reject(rpcFailure(frame.error));
       else pending.resolve(frame);
       return;
     }
@@ -370,6 +370,22 @@ function eventFailure(event: Event): CaiError | undefined {
   if (event.command !== 'neo_error') return undefined;
   const detail = String(event.comment ?? event.error?.message ?? event.message ?? 'neo_error');
   return new CaiError(/not.?found|does not exist/i.test(detail) ? 'chat_not_found' : 'unavailable', `neo_error: ${detail}`);
+}
+
+// c.ai answers a rejected rpc (e.g. an unknown chat_id) with the neo_error event
+// serialised into error.message, so it gets the same mapping as a pushed one.
+function rpcFailure(error: NonNullable<Frame['error']>): CaiError {
+  const message = String(error.message ?? error.code);
+  try {
+    const parsed: unknown = JSON.parse(message);
+    if (parsed !== null && typeof parsed === 'object') {
+      const failure = eventFailure(parsed as Event);
+      if (failure) return failure;
+    }
+  } catch {
+    // Not JSON: a plain protocol error.
+  }
+  return new CaiError('unavailable', `protocol error: ${message}`);
 }
 
 function toCaiError(error: unknown): CaiError {
