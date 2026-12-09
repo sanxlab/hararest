@@ -306,3 +306,75 @@ it('cleans owned orphan files at startup and retained files at shutdown', async 
   await jobs.close();
   expect(await fs.readdir(spool)).toEqual(['keep.txt']);
 });
+
+describe('cai lane', () => {
+  it('runs at most caiConcurrency cai jobs at once', async () => {
+    await jobs.close();
+    jobs = new JobService({ ...JOB_LIMITS, caiConcurrency: 2 });
+    const gate = deferred<JobResult>();
+    const submitted = [1, 2, 3].map(n => jobs.submit(`cai-${n}`, () => gate.promise, undefined, 'cai'));
+    await tick();
+    const states = submitted.map(job => jobs.get(job.id).state);
+    expect(states.filter(state => state === 'processing')).toHaveLength(2);
+    expect(states.filter(state => state === 'queued')).toHaveLength(1);
+    gate.resolve({ kind: 'data', data: 'cai' });
+    for (const job of submitted) await ready(job.id);
+  });
+
+  it('rejects cai jobs beyond caiMaxJobs with 503 "Antrean c.ai penuh. Coba lagi nanti."', async () => {
+    await jobs.close();
+    jobs = new JobService({ ...JOB_LIMITS, caiMaxJobs: 2 });
+    const gate = deferred<JobResult>();
+    const one = jobs.submit('cai-1', () => gate.promise, undefined, 'cai');
+    const two = jobs.submit('cai-2', () => gate.promise, undefined, 'cai');
+    let error: unknown;
+    try {
+      jobs.submit('cai-3', () => gate.promise, undefined, 'cai');
+    } catch (caught) {
+      error = caught;
+    }
+    expect(error).toBeInstanceOf(AppError);
+    expect(error).toMatchObject({ statusCode: 503, message: 'Antrean c.ai penuh. Coba lagi nanti.' });
+    gate.resolve({ kind: 'data', data: 'cai' });
+    await ready(one.id);
+    await ready(two.id);
+  });
+
+  it('cai jobs do not consume maxJobs', async () => {
+    await jobs.close();
+    jobs = new JobService({ ...JOB_LIMITS, maxJobs: 1, caiMaxJobs: 4 });
+    const gate = deferred<JobResult>();
+    const chats = [1, 2, 3].map(n => jobs.submit(`cai-${n}`, () => gate.promise, undefined, 'cai'));
+    const media = jobs.submit('media', async () => ({ kind: 'data', data: 'media' }));
+    expect(await ready(media.id)).toMatchObject({ state: 'ready' });
+    gate.resolve({ kind: 'data', data: 'cai' });
+    for (const job of chats) await ready(job.id);
+  });
+
+  it('evicts old finished jobs when cai jobs reach maxRetainedJobs', async () => {
+    await jobs.close();
+    jobs = new JobService({ ...JOB_LIMITS, maxRetainedJobs: 2 });
+    const first = jobs.submit('cai-1', async () => ({ kind: 'data', data: 1 }), undefined, 'cai');
+    await ready(first.id);
+    const second = jobs.submit('cai-2', async () => ({ kind: 'data', data: 2 }), undefined, 'cai');
+    await ready(second.id);
+    const third = jobs.submit('cai-3', async () => ({ kind: 'data', data: 3 }), undefined, 'cai');
+    await ready(third.id);
+    expect(() => jobs.get(first.id)).toThrow('Job tidak ditemukan');
+    expect(jobs.get(third.id).state).toBe('ready');
+  });
+
+  it('advertises pollAfterMs 1500 for processing cai jobs', async () => {
+    await jobs.close();
+    jobs = new JobService({ ...JOB_LIMITS });
+    const gate = deferred<JobResult>();
+    const chat = jobs.submit('cai', () => gate.promise, undefined, 'cai');
+    const media = jobs.submit('media', () => gate.promise);
+    await tick();
+    expect(jobs.get(chat.id)).toMatchObject({ state: 'processing', pollAfterMs: 1500 });
+    expect(jobs.get(media.id)).toMatchObject({ state: 'processing', pollAfterMs: 3000 });
+    gate.resolve({ kind: 'data', data: 'done' });
+    await ready(chat.id);
+    await ready(media.id);
+  });
+});

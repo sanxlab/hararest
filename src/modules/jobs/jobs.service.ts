@@ -11,8 +11,9 @@ export type JobResult =
 export type JobState = 'queued' | 'processing' | 'ready' | 'failed';
 type Work = (signal: AbortSignal) => Promise<JobResult>;
 // Lens waits on a single browser worker; its own lane keeps that wait from
-// holding the slots media downloads need.
-export type JobLane = 'media' | 'lens';
+// holding the slots media downloads need. Character.AI chats are short, many
+// and interactive, so their lane is bounded separately from maxJobs.
+export type JobLane = 'media' | 'lens' | 'cai';
 interface Job {
   id: string;
   key?: string;
@@ -33,9 +34,10 @@ interface Job {
 
 // maxJobs bounds queued/running work. Finished jobs stay readable for ttlMs and
 // only count toward maxRetainedJobs; the oldest finished job is evicted first.
-// concurrency is the media lane; lensConcurrency/lensMaxJobs bound the Lens lane.
+// concurrency is the media lane; lensConcurrency/lensMaxJobs bound the Lens lane;
+// caiConcurrency/caiMaxJobs bound the c.ai lane, which does not count toward maxJobs.
 export const JOB_LIMITS = {
-  concurrency: 2, lensConcurrency: 1, lensMaxJobs: 4,
+  concurrency: 2, lensConcurrency: 1, lensMaxJobs: 4, caiConcurrency: 3, caiMaxJobs: 12,
   maxJobs: 16, maxRetainedJobs: 256, timeoutMs: 9 * 60_000, ttlMs: 30 * 60_000,
   maxFileBytes: 256 * 1024 * 1024, maxStoredBytes: 512 * 1024 * 1024,
 };
@@ -46,7 +48,7 @@ export class JobService {
   private jobs = new Map<string, Job>();
   private keys = new Map<string, string>();
   private running = new Set<Promise<void>>();
-  private lanesRunning: Record<JobLane, number> = { media: 0, lens: 0 };
+  private lanesRunning: Record<JobLane, number> = { media: 0, lens: 0, cai: 0 };
   private cleanups = new Set<Promise<void>>();
   private storedBytes = 0;
   private closed = false;
@@ -75,7 +77,10 @@ export class JobService {
     if (lane === 'lens' && this.activeCount('lens') >= this.limits.lensMaxJobs) {
       throw new AppError('Antrean Google Lens penuh. Coba lagi nanti.', 503);
     }
-    if (!this.hasCapacity()) throw new AppError('Antrean job penuh. Coba lagi nanti.', 503);
+    if (lane === 'cai' && this.activeCount('cai') >= this.limits.caiMaxJobs) {
+      throw new AppError('Antrean c.ai penuh. Coba lagi nanti.', 503);
+    }
+    if (!this.hasCapacity(lane)) throw new AppError('Antrean job penuh. Coba lagi nanti.', 503);
     const now = Date.now();
     const job: Job = {
       id: randomBytes(24).toString('hex'), key, fingerprint, lane, work, state: 'queued',
@@ -137,14 +142,17 @@ export class JobService {
     return job.state === 'queued' || job.state === 'processing' || job.working;
   }
 
+  // Without a lane this counts the lanes bounded by maxJobs, which excludes cai.
   private activeCount(lane?: JobLane) {
     let active = 0;
-    for (const job of this.jobs.values()) if (this.isActive(job) && (!lane || job.lane === lane)) active++;
+    for (const job of this.jobs.values()) {
+      if (this.isActive(job) && (lane ? job.lane === lane : job.lane !== 'cai')) active++;
+    }
     return active;
   }
 
-  private hasCapacity() {
-    if (this.activeCount() >= this.limits.maxJobs) return false;
+  private hasCapacity(lane: JobLane) {
+    if (lane !== 'cai' && this.activeCount() >= this.limits.maxJobs) return false;
     // Map order is creation order, so this evicts the oldest finished results.
     for (const job of this.jobs.values()) {
       if (this.jobs.size < this.limits.maxRetainedJobs) break;
@@ -163,7 +171,7 @@ export class JobService {
       : undefined;
     return {
       id: job.id, state: job.state, createdAt: new Date(job.createdAt).toISOString(),
-      expiresAt: new Date(job.expiresAt).toISOString(), pollAfterMs: job.state === 'queued' ? 5000 : 3000, result, error: job.error,
+      expiresAt: new Date(job.expiresAt).toISOString(), pollAfterMs: job.state === 'queued' ? 5000 : job.lane === 'cai' ? 1500 : 3000, result, error: job.error,
     };
   }
 
@@ -182,7 +190,9 @@ export class JobService {
     this.sweep();
     for (const job of this.jobs.values()) {
       if (job.state !== 'queued') continue;
-      const limit = job.lane === 'lens' ? this.limits.lensConcurrency : this.limits.concurrency;
+      const limit = job.lane === 'lens' ? this.limits.lensConcurrency
+        : job.lane === 'cai' ? this.limits.caiConcurrency
+          : this.limits.concurrency;
       if (this.lanesRunning[job.lane] >= limit) continue;
       job.state = 'processing';
       job.working = true;
