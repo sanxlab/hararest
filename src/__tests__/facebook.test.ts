@@ -31,47 +31,6 @@ describe('Facebook Module', () => {
     });
 
     describe('GET /api/facebook', () => {
-        it('should return video info from FDown extractor', async () => {
-            mockedExecFile.mockImplementation((...args: unknown[]) => {
-                const callback = args[args.length - 1];
-                if (typeof callback === 'function') {
-                    (callback as ExecFileCallback)(
-                        null,
-                        JSON.stringify({
-                            status: 'ok',
-                            media_links: [
-                                {
-                                    quality: 'hd',
-                                    label: 'Download HD',
-                                    url: 'https://video.example.com/file.mp4'
-                                }
-                            ]
-                        }),
-                        ''
-                    );
-                }
-
-                return {} as never;
-            });
-
-            mockedFetch.mockResolvedValueOnce({
-                ok: true,
-                headers: { get: () => '1024' }
-            });
-
-            const response = await supertest(app).get('/api/facebook?url=https://facebook.com/watch?v=123');
-
-            expect(response.status).toBe(200);
-            expect(response.body.status).toBe('success');
-            expect(response.body.data.thumbnail).toBe('');
-            expect(response.body.data.videos[0]).toEqual({
-                quality: 'hd',
-                url: 'https://video.example.com/file.mp4',
-                size: 1024,
-                fSize: '1.0 KB'
-            });
-        });
-
         it('should return 400 if url is missing', async () => {
             const response = await supertest(app).get('/api/facebook');
             expect(response.status).toBe(400);
@@ -84,7 +43,7 @@ describe('Facebook Module', () => {
     });
 });
 
-it('falls back to yt-dlp when FDown is blocked and excludes silent DASH streams', async () => {
+it('falls back to yt-dlp when the page has no video and excludes silent DASH streams', async () => {
     mockedExecFile.mockReset();
     mockedGetPublicPage.mockReset();
     mockedGetPublicPage.mockResolvedValue(noVideoPage);
@@ -98,7 +57,7 @@ it('falls back to yt-dlp when FDown is blocked and excludes silent DASH streams'
                 { format_id: 'dash', ext: 'mp4', url: 'https://cdn.example.com/silent.mp4', acodec: 'none' },
                 { format_id: 'audio', ext: 'm4a', url: 'https://cdn.example.com/audio.m4a', vcodec: 'none' },
             ] }), '');
-        } else callback(Object.assign(new Error('FDown failed'), { stderr: '{"message":"Robot Check"}' }), '', '{"message":"Robot Check"}');
+        } else callback(new Error(`unexpected process: ${commandArgs.join(' ')}`), '', '');
         return {} as never;
     });
     const response = await supertest(app).get('/api/facebook').query({ url: 'https://facebook.com/watch?v=123' });
@@ -107,7 +66,22 @@ it('falls back to yt-dlp when FDown is blocked and excludes silent DASH streams'
         { quality: 'sd', url: 'https://cdn.example.com/sd.mp4', size: 1024, fSize: '1.0 KB' },
         { quality: 'hd', url: 'https://cdn.example.com/hd.mp4', size: 2048, fSize: '2.0 KB' },
     ]);
-    expect(mockedExecFile).toHaveBeenCalledTimes(2);
+    // Only yt-dlp runs: FDown is gone (fdown.net now demands a captcha).
+    expect(mockedExecFile).toHaveBeenCalledTimes(1);
+});
+
+it('explains an age-restricted or login-only video instead of failing generically', async () => {
+    mockedExecFile.mockReset();
+    mockedGetPublicPage.mockReset();
+    mockedGetPublicPage.mockResolvedValue(noVideoPage);
+    const stderr = 'WARNING: [facebook] impersonation unavailable\nERROR: [facebook] 959282120454830: This video is age-restricted and requires authentication. Use --cookies-from-browser or --cookies for the authentication.';
+    mockedExecFile.mockImplementation((...args: unknown[]) => {
+        (args[args.length - 1] as ExecFileCallback)(Object.assign(new Error('Command failed'), { stderr }), '', stderr);
+        return {} as never;
+    });
+    const response = await supertest(app).get('/api/facebook').query({ url: 'https://www.facebook.com/reel/959282120454830/' });
+    expect(response.status).toBe(403);
+    expect(response.body.message).toBe('Video ini dibatasi umur atau privat di Facebook, jadi tidak bisa diunduh.');
 });
 
 const pageHtml = [
@@ -132,14 +106,10 @@ describe('Facebook page extractor', () => {
         expect(extractFacebookPageVideos('"browser_native_hd_url":null')).toEqual([]);
     });
 
-    it('serves a /share/ post from the page when FDown fails, without calling yt-dlp', async () => {
+    it('serves a /share/ post from the page without starting any process', async () => {
         mockedExecFile.mockReset();
         mockedGetPublicPage.mockReset();
         mockedFetch.mockReset();
-        mockedExecFile.mockImplementation((...args: unknown[]) => {
-            (args[args.length - 1] as ExecFileCallback)(new Error('FDown failed'), '', '{"message":"FDown returned an unexpected redirect."}');
-            return {} as never;
-        });
         mockedGetPublicPage.mockResolvedValue({ data: pageHtml, config: { url: 'https://www.facebook.com/1/posts/2/' } });
         mockedFetch.mockResolvedValue({ ok: true, headers: { get: () => '2048' } });
 
@@ -148,7 +118,7 @@ describe('Facebook page extractor', () => {
         expect(response.status).toBe(200);
         expect(response.body.data.thumbnail).toBe('https://scontent.xx.fbcdn.net/t.jpg?a=1&b=2');
         expect(response.body.data.videos.map((video: { quality: string }) => video.quality)).toEqual(['hd', 'sd']);
-        expect(mockedExecFile).toHaveBeenCalledTimes(1);
+        expect(mockedExecFile).not.toHaveBeenCalled();
         // The resolved post URL, not the share link, is what gets scraped.
         expect(mockedGetPublicPage.mock.calls.at(-1)?.[0]).toBe('https://www.facebook.com/1/posts/2/');
     });

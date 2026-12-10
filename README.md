@@ -26,7 +26,7 @@ Sebelum melakukan instalasi, pastikan sistem Anda telah terpasang perangkat luna
    ```
 
 3. **Persiapkan dependensi Python:**
-   Aplikasi membutuhkan library Python tertentu untuk fungsi *scraper* fallback (Instagram & Facebook). Anda disarankan untuk membuat *virtual environment*:
+   Aplikasi membutuhkan library Python tertentu untuk fungsi *scraper* fallback (Instagram dan AVScan). Anda disarankan untuk membuat *virtual environment*:
    ```bash
    python -m venv venv
    source venv/bin/activate  # Untuk Linux/macOS

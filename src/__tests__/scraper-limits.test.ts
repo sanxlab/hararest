@@ -36,9 +36,8 @@ it('reports a busy limiter as 503 from Instagram after both extractors are refus
   });
 });
 
-it('keeps the 503 from the Facebook extractors', async () => {
+it('keeps the 503 from the Facebook yt-dlp extractor', async () => {
   jest.spyOn(scraperProcesses, 'run').mockRejectedValue(busy());
   const service = new FacebookService();
-  await expect(service['getVideoInfoFromFDown']('https://www.facebook.com/watch/?v=1')).rejects.toMatchObject({ statusCode: 503 });
   await expect(service['getVideoInfoFromYtDlp']('https://www.facebook.com/watch/?v=1')).rejects.toMatchObject({ statusCode: 503 });
 });
