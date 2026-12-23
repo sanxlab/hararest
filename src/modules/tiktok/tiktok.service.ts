@@ -66,6 +66,10 @@ const upstreamError = (operation: string, error: unknown): AppError => {
     return new AppError(`TikTok ${operation} request failed${suffix}.`, 502);
 };
 
+// TikWM lets only browsers through to some endpoints. We do not try to pass that check.
+const isChallenge = (error: unknown): boolean =>
+    (error as { response?: { headers?: Record<string, unknown> } } | null)?.response?.headers?.['cf-mitigated'] === 'challenge';
+
 const mapVideo = (video: TikwmVideo): TiktokDownload => ({
     id: video.id || video.video_id || '',
     region: video.region,
@@ -133,26 +137,6 @@ export class TiktokService {
         }
     }
 
-    public async userFeed(user: string, nextId?: string): Promise<TiktokUserFeed> {
-        try {
-            const cursor = nextId ? `&cursor=${encodeURIComponent(nextId)}` : '';
-            const { data } = await axios.post<TikwmResponse<TikwmFeedData>>(
-                `${this.baseUrl}/user/posts`,
-                `unique_id=${encodeURIComponent(user)}&count=15${cursor}`,
-                this.requestOptions
-            );
-            const feed = assertSuccessfulResponse(data, 'Failed to fetch user feed');
-
-            return {
-                lists: feed.videos.map(mapVideo),
-                nextId: feed.cursor,
-                next: feed.hasMore
-            };
-        } catch (error) {
-            throw upstreamError('user feed', error);
-        }
-    }
-
     public async search(query: string, nextId?: string): Promise<TiktokUserFeed> {
         try {
             const cursor = nextId ? `&cursor=${encodeURIComponent(nextId)}` : '';
@@ -169,6 +153,9 @@ export class TiktokService {
                 next: feed.hasMore
             };
         } catch (error) {
+            if (isChallenge(error)) {
+                throw new AppError('Pencarian TikTok sedang tidak tersedia karena penyedia datanya menolak akses otomatis.', 503);
+            }
             throw upstreamError('search', error);
         }
     }
