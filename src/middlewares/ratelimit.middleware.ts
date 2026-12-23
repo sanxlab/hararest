@@ -35,13 +35,15 @@ export const apiLimiter = rateLimit({
 });
 
 /**
- * Strict rate limiter for heavy download/scraping operations.
- * Allows 10 requests per minute per IP to protect against abuse,
- * prevent IP bans from upstream platforms, and limit resource usage.
+ * Limit for downloads and scraping, on top of the general one.
+ * Only the bot reaches these routes and all its users share one address, so 30
+ * requests per minute is the budget of the whole bot; a YouTube command takes
+ * two. It keeps platforms from banning us. How many heavy processes run at
+ * once is limited separately, by each module.
  */
 export const downloadLimiter = rateLimit({
   windowMs: 60 * 1000,
-  max: 10,
+  max: 30,
   keyGenerator: clientRateLimitKey,
   standardHeaders: true,
   legacyHeaders: false,
