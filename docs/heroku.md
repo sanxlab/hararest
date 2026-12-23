@@ -77,16 +77,21 @@ Untuk mengganti cookie cukup unggah ke home server, tanpa restart dyno:
 deploy/home-helper/push-cookies.sh cookies/yt-dlp_cookies.txt
 ```
 
-### Video Facebook yang butuh login
+### Video dan foto Facebook yang butuh login
 
-Video yang dibatasi umur tidak bisa dibuka tanpa akun. Untuk video seperti itu
-saja, Hararest meminta home helper (`POST /facebook`) mengulang pencarian dengan
-akun Facebook yang cookies-nya **hanya tersimpan di home server**. Yang kembali ke
-Heroku hanya link video. Tidak ada Config Var tambahan; `HOME_HELPER_URL` dan
+Video yang dibatasi umur dan sebagian postingan tidak bisa dibuka tanpa akun.
+Hararest membaca halaman publik dulu. Kalau itu tidak cukup (termasuk album lebih
+dari lima foto), home helper (`POST /facebook`) mengulang pencarian dengan akun
+Facebook yang cookies-nya **hanya tersimpan di home server**. Yang kembali ke
+Heroku hanya link media. Tidak ada Config Var tambahan; `HOME_HELPER_URL` dan
 `HOME_HELPER_TOKEN` cukup. Jika helper mati, user mendapat pesan bahwa video
-dibatasi, dan video publik tetap berjalan.
+dibatasi, dan media publik tetap berjalan.
 
-Pakai akun **terpisah** yang sudah terverifikasi dewasa: semua video yang bisa
+Halaman Facebook juga memuat postingan lain dan komentar. Hanya media milik
+postingan pada link yang dikembalikan; aturannya ada di `facebook.page.ts` dan
+`server.py`, dan keduanya harus tetap sama.
+
+Pakai akun **terpisah** yang sudah terverifikasi dewasa: semua video dan foto yang bisa
 dilihat akun itu bisa diunduh lewat bot. Pasang sekali di home server:
 
 ```bash

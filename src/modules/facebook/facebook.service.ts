@@ -4,7 +4,8 @@ import { execFile } from 'child_process';
 import util from 'util';
 import { getMediaSize, bytesToSize } from '../../utils/mediaSize';
 import { AppError } from '../../utils/AppError';
-import { FacebookVideoInfo, FacebookVideo } from './facebook.types';
+import { FacebookImage, FacebookVideoInfo, FacebookVideo } from './facebook.types';
+import { facebookCdnUrl, FacebookPost, isFacebookPost, readFacebookPost } from './facebook.page';
 import { getPublicPage } from '../../utils/http';
 import { scraperProcesses } from '../../utils/scraperProcesses';
 import { homeHelperConfigured, homeHelperRequest } from '../../utils/homeHelper';
@@ -20,9 +21,12 @@ const FACEBOOK_NO_VIDEO = /No video (?:formats )?found/i;
 const FACEBOOK_SEEN_AS_VISITOR = /without being logged-in/i;
 const loginOnly = () =>
   new AppError('Video ini dibatasi umur atau privat di Facebook, jadi tidak bisa diunduh.', 403);
-const noVideo = () => new AppError('Tidak ada video yang bisa diunduh di postingan ini.', 404);
-const maybeNoVideo = () =>
-  new AppError('Video tidak ditemukan. Postingan ini mungkin tidak berisi video atau hanya bisa dilihat setelah login.', 404);
+const nothingFound = () =>
+  new AppError('Tidak ada video atau foto yang bisa diunduh di postingan ini.', 404);
+const maybeHidden = () =>
+  new AppError('Video atau foto tidak ditemukan. Postingan ini mungkin hanya bisa dilihat setelah login.', 404);
+// A post can need two or three pages before the helper is asked.
+const PAGE_TIMEOUT_MS = 8_000;
 // Covers the helper's own limits (4 s queue + 16 s yt-dlp + reading the page) and, with the
 // anonymous attempt before it, still answers within Heroku's 30 s.
 const HOME_LOOKUP_TIMEOUT_MS = 22_000;
@@ -74,6 +78,11 @@ function withoutLoginPage(url: URL): URL {
   }
 }
 
+function pageThumbnail(html: string): string {
+  const thumbnail = html.match(/<meta[^>]+property="og:image"[^>]+content="([^"]+)"/i)?.[1];
+  return thumbnail ? thumbnail.replace(/&amp;/g, '&') : '';
+}
+
 interface FacebookYtDlpFormat {
   url?: string;
   ext?: string;
@@ -87,48 +96,86 @@ interface FacebookYtDlpFormat {
 interface FacebookYtDlpDump {
   thumbnail?: string | null;
   formats?: FacebookYtDlpFormat[];
+  // Only the home helper adds these.
+  images?: FacebookImage[];
+  photoCount?: number;
 }
 
 export class FacebookService {
-  private async resolveShareUrl(url: string): Promise<string> {
-    const target = new URL(url);
-    if (!target.pathname.toLowerCase().startsWith('/share/')) return url;
-
+  /** Opens a page as a visitor; returns the address it really stands for. */
+  private async openPage(url: string): Promise<{ address: string; html: string }> {
     const response = await getPublicPage<string>(url, allowedFacebookHosts, {
       headers: { 'User-Agent': 'Mozilla/5.0', Accept: 'text/html,application/xhtml+xml' },
       responseType: 'text',
+      timeout: PAGE_TIMEOUT_MS,
     });
-    const resolved = response.config.url || url;
-    const finalUrl = withoutLoginPage(new URL(resolved));
-    const allowed = ['http:', 'https:'].includes(finalUrl.protocol) && allowedFacebookHosts.some(
+    const final = new URL(response.config.url || url);
+    const target = withoutLoginPage(final);
+    const allowed = ['http:', 'https:'].includes(target.protocol) && allowedFacebookHosts.some(
       (host) =>
-        finalUrl.hostname.toLowerCase() === host ||
-        finalUrl.hostname.toLowerCase().endsWith(`.${host}`),
+        target.hostname.toLowerCase() === host || target.hostname.toLowerCase().endsWith(`.${host}`),
     );
-    if (!allowed) throw new AppError('Facebook share URL redirected to an unsupported host.', 502);
-    return finalUrl.toString();
+    if (!allowed) throw new AppError('Facebook URL redirected to an unsupported host.', 502);
+    return {
+      address: target.toString(),
+      // The login page says nothing about the post behind it.
+      html: target === final && typeof response.data === 'string' ? response.data : '',
+    };
   }
 
-  /**
-   * Public posts embed progressive MP4 links in the page itself. This covers
-   * /posts/ and /share/ links that yt-dlp cannot parse.
-   */
-  private async getVideoInfoFromPage(url: string): Promise<FacebookVideoInfo> {
-    const response = await getPublicPage<string>(url, allowedFacebookHosts, {
-      headers: { 'User-Agent': 'Mozilla/5.0', Accept: 'text/html,application/xhtml+xml' },
-      responseType: 'text',
-    });
-    const html = typeof response.data === 'string' ? response.data : '';
-    const links = extractFacebookPageVideos(html);
-    if (!links.length) throw new AppError('No downloadable Facebook video found.', 404);
-    const videos: FacebookVideo[] = await Promise.all(
+  private async withSizes(links: { quality: string; url: string }[]): Promise<FacebookVideo[]> {
+    return Promise.all(
       links.map(async (link) => {
         const size = await getMediaSize(link.url);
         return { quality: link.quality, url: link.url, size, fSize: bytesToSize(size) };
       }),
     );
-    const thumbnail = html.match(/<meta[^>]+property="og:image"[^>]+content="([^"]+)"/i)?.[1];
-    return { thumbnail: thumbnail ? thumbnail.replace(/&amp;/g, '&') : '', videos };
+  }
+
+  /** Public reels and videos embed progressive MP4 links in the page itself. */
+  private async getVideoInfoFromPage(html: string): Promise<FacebookVideoInfo> {
+    const links = extractFacebookPageVideos(html);
+    if (!links.length) throw new AppError('No downloadable Facebook video found.', 404);
+    return { thumbnail: pageThumbnail(html), videos: await this.withSizes(links), images: [], photoCount: 0 };
+  }
+
+  /**
+   * Posts and photos: read the public page, and ask the home helper only for
+   * what a visitor cannot see. Whatever was readable is still returned when
+   * the helper cannot add to it.
+   */
+  private async getPost(address: string, html: string): Promise<FacebookVideoInfo> {
+    const post = readFacebookPost(html, address);
+    let complete = post.complete;
+    if (post.photoPage) {
+      try {
+        const full = readFacebookPost((await this.openPage(post.photoPage)).html, post.photoPage).images[0];
+        if (full && full.width >= post.images[0].width) {
+          post.images = [full];
+          complete = true;
+        }
+      } catch (error) {
+        logger.warn('Facebook photo page failed; keeping the small photo', {
+          error: error instanceof Error ? error.message : 'Unknown error',
+        });
+      }
+    }
+    if (complete) return this.fromPost(post, html);
+    try {
+      return await this.toInfo(await this.dumpFromHome(address, maybeHidden()));
+    } catch (error) {
+      if (post.videos.length || post.images.length) return this.fromPost(post, html);
+      throw error;
+    }
+  }
+
+  private async fromPost(post: FacebookPost, html: string): Promise<FacebookVideoInfo> {
+    return {
+      thumbnail: post.images[0]?.url ?? pageThumbnail(html),
+      videos: await this.withSizes(post.videos),
+      images: post.images,
+      photoCount: post.photoCount,
+    };
   }
 
   // Anonymous lookup on this server; no account is involved.
@@ -155,7 +202,7 @@ export class FacebookService {
     } catch (error) {
       const stderr = String((error as { stderr?: unknown })?.stderr ?? '');
       if (FACEBOOK_LOGIN_REQUIRED.test(stderr)) return this.dumpFromHome(url, loginOnly());
-      if (FACEBOOK_NO_VIDEO.test(stderr)) return this.dumpFromHome(url, maybeNoVideo());
+      if (FACEBOOK_NO_VIDEO.test(stderr)) return this.dumpFromHome(url, maybeHidden());
       throw error;
     }
   }
@@ -180,7 +227,7 @@ export class FacebookService {
           throw new AppError('Server sedang memproses banyak permintaan. Coba lagi sebentar lagi.', 503);
         }
         const detail = reply.detail ?? '';
-        if (FACEBOOK_NO_VIDEO.test(detail) && !FACEBOOK_SEEN_AS_VISITOR.test(detail)) throw noVideo();
+        if (FACEBOOK_NO_VIDEO.test(detail) && !FACEBOOK_SEEN_AS_VISITOR.test(detail)) throw nothingFound();
         logger.warn('Facebook home lookup failed', {
           status: response.status, error: reply.error, detail: reply.detail,
         });
@@ -193,43 +240,52 @@ export class FacebookService {
     throw unresolved;
   }
 
+  private async toInfo(data: FacebookYtDlpDump): Promise<FacebookVideoInfo> {
+    // DASH-only video/audio URLs cannot be played as a single downloaded file.
+    const formats = Array.isArray(data?.formats)
+      ? data.formats.filter(
+          (format) =>
+            format &&
+            typeof format.url === 'string' &&
+            /^https?:\/\//.test(format.url) &&
+            format.ext === 'mp4' &&
+            format.acodec !== 'none' &&
+            format.vcodec !== 'none',
+        )
+      : [];
+    const unique = formats.filter(
+      (format, index) => formats.findIndex((item) => item.url === format.url) === index,
+    );
+    const images = (Array.isArray(data?.images) ? data.images : []).filter((image) => facebookCdnUrl(image?.url));
+    if (!unique.length && !images.length) throw nothingFound();
+    const videos = await Promise.all(
+      unique.map(async (format) => {
+        const size =
+          Number.isSafeInteger(format.filesize) && (format.filesize || 0) > 0
+            ? (format.filesize as number)
+            : await getMediaSize(format.url as string);
+        return {
+          quality:
+            format.format_id?.toLowerCase().includes('hd') || (format.height || 0) >= 720
+              ? 'hd'
+              : 'sd',
+          url: format.url as string,
+          size,
+          fSize: bytesToSize(size),
+        };
+      }),
+    );
+    return {
+      thumbnail: typeof data.thumbnail === 'string' ? data.thumbnail : '',
+      videos,
+      images,
+      photoCount: Math.max(images.length, Number(data.photoCount) || 0),
+    };
+  }
+
   private async getVideoInfoFromYtDlp(url: string): Promise<FacebookVideoInfo> {
     try {
-      const data = await this.dumpAnonymously(url);
-      // DASH-only video/audio URLs cannot be played as a single downloaded file.
-      const formats = Array.isArray(data?.formats)
-        ? data.formats.filter(
-            (format) =>
-              format &&
-              typeof format.url === 'string' &&
-              /^https?:\/\//.test(format.url) &&
-              format.ext === 'mp4' &&
-              format.acodec !== 'none' &&
-              format.vcodec !== 'none',
-          )
-        : [];
-      const unique = formats.filter(
-        (format, index) => formats.findIndex((item) => item.url === format.url) === index,
-      );
-      if (!unique.length) throw noVideo();
-      const videos = await Promise.all(
-        unique.map(async (format) => {
-          const size =
-            Number.isSafeInteger(format.filesize) && (format.filesize || 0) > 0
-              ? (format.filesize as number)
-              : await getMediaSize(format.url as string);
-          return {
-            quality:
-              format.format_id?.toLowerCase().includes('hd') || (format.height || 0) >= 720
-                ? 'hd'
-                : 'sd',
-            url: format.url as string,
-            size,
-            fSize: bytesToSize(size),
-          };
-        }),
-      );
-      return { thumbnail: typeof data.thumbnail === 'string' ? data.thumbnail : '', videos };
+      return await this.toInfo(await this.dumpAnonymously(url));
     } catch (error) {
       if (error instanceof AppError) throw error;
       logger.warn('Facebook yt-dlp fallback failed', { error });
@@ -256,22 +312,27 @@ export class FacebookService {
       throw new AppError('Invalid URL', 400);
     }
 
-    let resolvedUrl = url;
+    let page = { address: url, html: '' };
     try {
-      resolvedUrl = await this.resolveShareUrl(url);
+      page = await this.openPage(url);
+      // From a data center Facebook often answers a share link with its login page.
+      if (!page.html && page.address !== url) page = await this.openPage(page.address);
     } catch (error) {
-      logger.warn('Could not resolve Facebook share URL; trying original URL', {
+      logger.warn('Could not open the Facebook page', {
         error: error instanceof Error ? error.message : 'Unknown error',
       });
     }
+    // A redirect can lose the number of a removed or restricted reel; keep such links as given.
+    if (/\/(?:reel|videos)\/|[?&]v=\d/.test(url)) page.address = url;
+    if (isFacebookPost(page.address)) return this.getPost(page.address, page.html);
 
     try {
-      return await this.getVideoInfoFromPage(resolvedUrl);
+      return await this.getVideoInfoFromPage(page.html);
     } catch (error) {
       logger.warn('Facebook page extractor failed; trying yt-dlp', {
         error: error instanceof Error ? error.message : 'Unknown error',
       });
-      return this.getVideoInfoFromYtDlp(resolvedUrl);
+      return this.getVideoInfoFromYtDlp(page.address);
     }
   }
 }

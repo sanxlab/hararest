@@ -126,6 +126,8 @@ describe('Facebook lookup through the home helper', () => {
         expect(await lookup()).toEqual({
             thumbnail: 'https://cdn.example.com/t.jpg',
             videos: [{ quality: 'hd', url: 'https://cdn.example.com/hd.mp4', size: 2048, fSize: '2.0 KB' }],
+            images: [],
+            photoCount: 0,
         });
         expect(helper).toHaveBeenCalledTimes(1);
         const sent = helper.mock.calls[0][0];
@@ -172,7 +174,7 @@ describe('Facebook lookup through the home helper', () => {
         expect(warn).toHaveBeenCalledWith('Facebook home lookup failed', { error: 'request_failed' });
     });
 
-    const noVideo = 'Tidak ada video yang bisa diunduh di postingan ini.';
+    const noVideo = 'Tidak ada video atau foto yang bisa diunduh di postingan ini.';
     const unclear = 'ERROR: [facebook] 1: No video found. Check if this post is accessible in your browser without being logged-in.';
 
     it('looks up the post itself when a share link lands on the login page', async () => {
@@ -183,7 +185,8 @@ describe('Facebook lookup through the home helper', () => {
         });
         await lookup('https://www.facebook.com/share/p/1JwRXGzQk8/');
         expect(mockedGetPublicPage.mock.calls.at(-1)?.[0]).toBe(post);
-        expect((mockedExecFile.mock.calls[0][1] as string[]).at(-1)).toBe(post);
+        // yt-dlp could only return some other post's video here.
+        expect(mockedExecFile).not.toHaveBeenCalled();
         expect(JSON.parse(String(helper.mock.calls[0][0].data))).toEqual({ url: post });
     });
 
@@ -194,7 +197,8 @@ describe('Facebook lookup through the home helper', () => {
                 config: { url: `https://www.facebook.com/login/?next=${encodeURIComponent(next)}` },
             });
             await lookup('https://www.facebook.com/share/p/1JwRXGzQk8/');
-            expect(mockedGetPublicPage.mock.calls.at(-1)?.[0]).toBe('https://www.facebook.com/share/p/1JwRXGzQk8/');
+            expect(mockedGetPublicPage.mock.calls.map((call) => call[0])).toEqual(['https://www.facebook.com/share/p/1JwRXGzQk8/']);
+            expect(JSON.parse(String(helper.mock.calls[0][0].data))).toEqual({ url: 'https://www.facebook.com/share/p/1JwRXGzQk8/' });
         });
 
     it.each([
@@ -229,9 +233,112 @@ describe('Facebook lookup through the home helper', () => {
         helper.mockResolvedValue({ status: 422, data: JSON.stringify({ error: 'lookup_failed', detail: unclear }), headers: {} });
         await expect(lookup()).rejects.toMatchObject({
             statusCode: 404,
-            message: 'Video tidak ditemukan. Postingan ini mungkin tidak berisi video atau hanya bisa dilihat setelah login.',
+            message: 'Video atau foto tidak ditemukan. Postingan ini mungkin hanya bisa dilihat setelah login.',
         });
         expect(warn).toHaveBeenCalledWith('Facebook home lookup failed', { status: 422, error: 'lookup_failed', detail: unclear });
+    });
+
+    // Media as Facebook embeds it: each post is a JSON script that names its number.
+    const photo = (id: string, sizes: Record<string, number>) => ({ media: { __typename: 'Photo', id, ...Object.fromEntries(
+        Object.entries(sizes).map(([field, width]) => [field, { uri: `https://scontent.xx.fbcdn.net/${id}-${width}.jpg`, width, height: width * 2 }]),
+    ) } });
+    const clip = (id: string, links: object = {
+        browser_native_sd_url: `https://video.xx.fbcdn.net/${id}-sd.mp4`, browser_native_hd_url: `https://video.xx.fbcdn.net/${id}-hd.mp4`,
+    }) => ({ media: { __typename: 'Video', id, videoDeliveryLegacyFields: links } });
+    const html = (...stories: object[]) => stories.map((story) =>
+        `<script type="application/json" data-sjs>${JSON.stringify({ require: [{ data: { node: story } }] })}</script>`).join('');
+    const suggested = { post_id: '1718054406356595', attachments: [clip('999')] };
+    const post = 'https://www.facebook.com/story.php?story_fbid=1711555837006452&id=100044561550831';
+    const own = (attachments: unknown[], extra: object = {}) => ({ post_id: '1711555837006452', attachments, ...extra });
+    const openPages = (pages: Record<string, string>) => mockedGetPublicPage.mockImplementation(async (url: string) => {
+        const match = Object.keys(pages).find((part) => url.includes(part));
+        if (!match) throw new Error('unreachable');
+        return { data: pages[match], config: { url } };
+    });
+    const names = (info: { images: { url: string }[] }) => info.images.map((image) => image.url.split('/').at(-1));
+
+    it('returns the photos of a public post, never a suggested video, without the account', async () => {
+        openPages({ 'story.php': html(suggested, own([{ all_subattachments: { count: 2, nodes: [
+            photo('72', { image: 472, viewer_image: 1080 }), photo('71', { image: 472, viewer_image: 1080 }),
+        ] } }])) });
+        expect(await lookup(post)).toEqual({
+            thumbnail: 'https://scontent.xx.fbcdn.net/72-1080.jpg',
+            videos: [],
+            images: [
+                { url: 'https://scontent.xx.fbcdn.net/72-1080.jpg', width: 1080, height: 2160 },
+                { url: 'https://scontent.xx.fbcdn.net/71-1080.jpg', width: 1080, height: 2160 },
+            ],
+            photoCount: 2,
+        });
+        expect(helper).not.toHaveBeenCalled();
+        expect(mockedExecFile).not.toHaveBeenCalled();
+    });
+
+    it('returns the video of a public post, also when it is shared from another post', async () => {
+        for (const story of [own([clip('55')]), own([], { attached_story: { post_id: '9', attachments: [clip('55')] } })]) {
+            openPages({ 'story.php': html(suggested, story) });
+            expect((await lookup(post)).videos.map((video) => [video.quality, video.url])).toEqual([
+                ['hd', 'https://video.xx.fbcdn.net/55-hd.mp4'], ['sd', 'https://video.xx.fbcdn.net/55-sd.mp4'],
+            ]);
+        }
+        expect(helper).not.toHaveBeenCalled();
+    });
+
+    it('opens the photo page for the full size of a single photo', async () => {
+        openPages({ 'story.php': html(own([photo('71', { photo_image: 516 })])), '/photo/?fbid=71': html(photo('71', { image: 1198 })) });
+        expect(names(await lookup(post))).toEqual(['71-1198.jpg']);
+        expect(helper).not.toHaveBeenCalled();
+    });
+
+    it('returns only the linked photo', async () => {
+        openPages({ facebook: html(photo('1711533607008675', { image: 1080 }), photo('1711533607008676', { image: 1080 })) });
+        for (const url of ['https://www.facebook.com/photo/?fbid=1711533607008675&set=pcb.1711555837006452',
+            'https://www.facebook.com/NASA/photos/a.123456789/1711533607008675/']) {
+            expect(names(await lookup(url))).toEqual(['1711533607008675-1080.jpg']);
+        }
+    });
+
+    const longAlbum = html(own([{ all_subattachments: { count: 7, nodes: [photo('71', { viewer_image: 1080 }), photo('72', { viewer_image: 1080 })] } }]));
+
+    it('asks the helper for the rest of a long album', async () => {
+        openPages({ 'story.php': longAlbum });
+        helper.mockResolvedValue({ status: 200, headers: {}, data: JSON.stringify({ thumbnail: null, formats: [], photoCount: 3, images: [
+            { url: 'https://scontent.xx.fbcdn.net/71.jpg', width: 1, height: 2 },
+            { url: 'https://192.168.0.5/x.jpg', width: 1, height: 2 },
+            { url: 'https://scontent.xx.fbcdn.net/73.jpg', width: 1, height: 2 },
+        ] }) });
+        const info = await lookup(post);
+        expect(names(info)).toEqual(['71.jpg', '73.jpg']);
+        expect(info.photoCount).toBe(3);
+        expect(info.videos).toEqual([]);
+    });
+
+    it('returns what it could read when the helper cannot complete the album', async () => {
+        openPages({ 'story.php': longAlbum });
+        helper.mockRejectedValue(new Error('offline'));
+        const info = await lookup(post);
+        expect(names(info)).toEqual(['71-1080.jpg', '72-1080.jpg']);
+        expect(info.photoCount).toBe(7);
+    });
+
+    it('asks the helper when a post is hidden from visitors', async () => {
+        openPages({ 'story.php': html(suggested, own([{ media: null }])) });
+        expect((await lookup(post)).videos).toHaveLength(1);
+        helper.mockResolvedValue({ status: 422, data: '{"error":"lookup_failed","detail":"No video found in this post"}', headers: {} });
+        await expect(lookup(post)).rejects.toMatchObject({ statusCode: 404, message: noVideo });
+    });
+
+    it('resolves a pfbid link to its post', async () => {
+        const storyID = Buffer.from('S:_I100044561550831:1711555837006452:1711555837006452').toString('base64');
+        openPages({ pfbid: html(suggested, own([photo('71', { viewer_image: 1080 }), photo('72', { viewer_image: 1080 })]), { storyID }) });
+        expect(names(await lookup('https://www.facebook.com/NASA/posts/pfbid02BkPXTGsUbD5sLL'))).toEqual(['71-1080.jpg', '72-1080.jpg']);
+    });
+
+    it('gives up on a slow page early enough for the helper to answer within the router limit', async () => {
+        openPages({ 'story.php': html(own([photo('71', { photo_image: 516 })])), '/photo/?fbid=71': html(photo('71', { image: 1198 })) });
+        await lookup(post);
+        expect(mockedGetPublicPage).toHaveBeenCalledTimes(2);
+        for (const [, , config] of mockedGetPublicPage.mock.calls) expect(config.timeout).toBeLessThanOrEqual(8_000);
     });
 
     it('asks the user to retry while the helper is busy', async () => {
@@ -266,16 +373,15 @@ describe('Facebook page extractor', () => {
         mockedExecFile.mockReset();
         mockedGetPublicPage.mockReset();
         mockedFetch.mockReset();
-        mockedGetPublicPage.mockResolvedValue({ data: pageHtml, config: { url: 'https://www.facebook.com/1/posts/2/' } });
+        mockedGetPublicPage.mockResolvedValue({ data: pageHtml, config: { url: 'https://www.facebook.com/reel/1327232106279369/' } });
         mockedFetch.mockResolvedValue({ ok: true, headers: { get: () => '2048' } });
 
         const response = await supertest(app).get('/api/facebook').query({ url: 'https://www.facebook.com/share/abc/' });
 
         expect(response.status).toBe(200);
+        expect(mockedGetPublicPage).toHaveBeenCalledTimes(1);
         expect(response.body.data.thumbnail).toBe('https://scontent.xx.fbcdn.net/t.jpg?a=1&b=2');
         expect(response.body.data.videos.map((video: { quality: string }) => video.quality)).toEqual(['hd', 'sd']);
         expect(mockedExecFile).not.toHaveBeenCalled();
-        // The resolved post URL, not the share link, is what gets scraped.
-        expect(mockedGetPublicPage.mock.calls.at(-1)?.[0]).toBe('https://www.facebook.com/1/posts/2/');
     });
 });

@@ -5,14 +5,15 @@ Endpoints (all require ``Authorization: Bearer <HOME_HELPER_TOKEN>``):
   GET /lyrics/<videoId>  -> timed YouTube Music lyrics (JSON)
   GET /cookies           -> Netscape cookie file for yt-dlp (text/plain)
   PUT /cookies           -> save yt-dlp rotated cookies (requires matching If-Match ETag)
-  POST /facebook         -> video links for {"url": ...}, looked up with the Facebook
-                            account whose cookies stay here (no endpoint returns them)
+  POST /facebook         -> video and photo links for {"url": ...}, looked up with the
+                            Facebook account whose cookies stay here (no endpoint returns them)
 
 Bind exclusively to the tailnet address. Never log credentials or content.
 """
 import base64
 import hashlib
 import hmac
+import http.cookiejar
 import json
 import os
 import re
@@ -21,9 +22,12 @@ import sys
 import tempfile
 import threading
 import time
+import urllib.request
+import zlib
+from http.client import HTTPException
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 ROOT = Path(__file__).resolve().parent
 TOKEN = os.environ['HOME_HELPER_TOKEN']
@@ -33,6 +37,9 @@ FACEBOOK_COOKIE_PATH = ROOT / 'facebook-cookies.txt'
 YTDLP_PATH = ROOT / 'yt-dlp'
 MAX_COOKIE_BYTES = 48 * 1024
 FACEBOOK_HOSTS = ('facebook.com', 'fb.watch', 'fb.gg')
+FACEBOOK_USER_AGENT = ('Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) '
+                       'Chrome/143.0.0.0 Safari/537.36')
+MAX_PAGE_BYTES = 16 * 1024 * 1024
 FACEBOOK_FORMAT_FIELDS = ('format_id', 'ext', 'url', 'height', 'vcodec', 'acodec', 'filesize')
 # Heroku drops a request after 30 s; both limits together must stay below
 # HOME_LOOKUP_TIMEOUT_MS in src/modules/facebook/facebook.service.ts.
@@ -134,30 +141,73 @@ class LookupFailed(Exception):
     pass
 
 
+# Hararest turns this wording into its "nothing to download in this post" reply.
+NOTHING_FOUND = 'No video found in this post'
+
+
 def walk(value):
-    """Yield every JSON object nested in value."""
+    """Yield every JSON object nested in value, in page order."""
     pending = [value]
     while pending:
         item = pending.pop()
         if isinstance(item, dict):
             yield item
-            pending.extend(item.values())
+            pending.extend(reversed(item.values()))
         elif isinstance(item, list):
-            pending.extend(item)
+            pending.extend(reversed(item))
 
 
-def owned_videos(url, html):
-    """Return the ids of the videos that belong to the linked reel, video or post.
+class FacebookRedirects(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not is_facebook_url(newurl):
+            raise OSError('redirect outside Facebook')
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
 
-    A logged-in page also carries the account's news feed and comments, and
-    yt-dlp happily returns a video from there when the post itself has none.
-    """
+
+def open_page(url, jar, timeout):
+    """Open a Facebook page with the account; return its final address and HTML."""
+    cookies = http.cookiejar.MozillaCookieJar(jar)
+    cookies.load(ignore_discard=True, ignore_expires=True)
+    opener = urllib.request.build_opener(FacebookRedirects, urllib.request.HTTPCookieProcessor(cookies))
+    request = urllib.request.Request(url, headers={
+        'User-Agent': FACEBOOK_USER_AGENT, 'Accept': 'text/html,application/xhtml+xml', 'Accept-Encoding': 'gzip',
+        'Accept-Language': 'en-US,en;q=0.9', 'Sec-Fetch-Mode': 'navigate',
+    })
+    with opener.open(request, timeout=timeout) as response:
+        body = response.read(MAX_PAGE_BYTES)
+        if response.headers.get('Content-Encoding') == 'gzip':
+            body = zlib.decompressobj(zlib.MAX_WBITS | 16).decompress(body, MAX_PAGE_BYTES)
+        return response.geturl(), body.decode('utf-8', 'replace')
+
+
+def read_scripts(html):
+    """Return the JSON a Facebook page embeds."""
     scripts = []
     for script in re.findall(r'<script type="application/json"[^>]*>(.*?)</script>', html, re.DOTALL):
         try:
             scripts.append(json.loads(script))
         except ValueError:
             pass
+    return scripts
+
+
+def is_post_url(url):
+    """Posts and photos are read from their page; reels and videos go straight to yt-dlp."""
+    return re.search(r'^/(?:story\.php|permalink\.php|photo(?:\.php)?)/?$|/(?:posts|permalink|photos|share)/',
+                     urlsplit(url).path) is not None
+
+
+def linked_photo(url):
+    """Return the photo id when the link points at one photo."""
+    parts = urlsplit(url)
+    if not re.search(r'^/photo(?:\.php)?/?$|/photos/', parts.path):
+        return None
+    ids = parse_qs(parts.query).get('fbid') or re.findall(r'\d{6,}', parts.path)
+    return ids[-1] if ids else None
+
+
+def linked_posts(url, scripts):
+    """Return the post numbers a link can stand for."""
     ids = set(re.findall(r'\d{6,}', url))
     if 'pfbid' in url:
         # Such links hide the post number; the page names it as base64("S:_I<user>:<post>:<post>").
@@ -166,48 +216,130 @@ def owned_videos(url, html):
                 ids.update(base64.b64decode(item['storyID']).decode().split(':')[2:])
             except (KeyError, TypeError, ValueError):
                 pass
-    videos = set(ids)
-    for story in walk(scripts):
-        if story.get('post_id') in ids:
-            videos.update(item['id'] for item in walk([story.get('attachments'), story.get('attached_story')])
-                          if item.get('__typename') == 'Video' and item.get('id'))
-    return videos
+    return ids
 
 
-def lookup_facebook(url, cookies):
-    """Run yt-dlp with the account and keep only the fields Hararest needs."""
-    with tempfile.TemporaryDirectory(prefix='hararest-facebook-') as directory:
-        # yt-dlp rewrites its jar on exit; a copy keeps a bad reply from logging the account out.
-        jar = Path(directory) / 'cookies.txt'
-        with os.fdopen(os.open(jar, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), 'wb') as handle:
-            handle.write(cookies)
-        try:
-            result = subprocess.run(
-                [sys.executable, str(YTDLP_PATH), '--ignore-config', '--no-cache-dir', '--use-extractors', 'facebook.*',
-                 '--no-playlist', '--skip-download', '--write-pages', '--socket-timeout', '10', '--retries', '1',
-                 '--cookies', str(jar), '--dump-single-json', '--', url],
-                env={'PATH': os.environ.get('PATH', os.defpath), 'HOME': directory},
-                cwd=directory, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                timeout=FACEBOOK_TIMEOUT)
-        except subprocess.TimeoutExpired:
-            raise LookupFailed('timeout') from None
-        html = ''.join(dump.read_text('utf-8', 'replace') for dump in Path(directory).glob('*.dump'))
+def read_photos(items):
+    """Return {photo id: largest version}, in page order."""
+    photos = {}
+    for item in walk(items):
+        if item.get('__typename') != 'Photo' or not item.get('id'):
+            continue
+        for field in ('viewer_image', 'photo_image', 'image'):
+            image = item.get(field)
+            if not isinstance(image, dict):
+                continue
+            url, width = str(image.get('uri')), image.get('width') or 0
+            if re.match(r'https://[\w.-]+\.fbcdn\.net/', url) and width > photos.get(item['id'], {'width': -1})['width']:
+                photos[item['id']] = {'url': url, 'width': width, 'height': image.get('height') or 0}
+    return photos
+
+
+def read_videos(items):
+    return {item['id'] for item in walk(items) if item.get('__typename') == 'Video' and item.get('id')}
+
+
+def lookup_videos(url, owned, jar, timeout):
+    """Run yt-dlp and return the videos whose id is in owned.
+
+    A logged-in page also carries the account's news feed, and yt-dlp happily
+    returns a video from there when the link itself has none.
+    """
+    # yt-dlp does not know /<user>/posts/<title>/<id>, but the title is optional.
+    url = re.sub(r'(/posts/)[^/?]+/(\d+)', r'\1\2', url)
+    try:
+        result = subprocess.run(
+            [sys.executable, str(YTDLP_PATH), '--ignore-config', '--no-cache-dir', '--use-extractors', 'facebook.*',
+             '--no-playlist', '--skip-download', '--socket-timeout', '10', '--retries', '1',
+             '--cookies', str(jar), '--dump-single-json', '--', url],
+            env={'PATH': os.environ.get('PATH', os.defpath), 'HOME': str(jar.parent)},
+            cwd=jar.parent, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        raise LookupFailed('timeout') from None
     if result.returncode != 0:
         error = re.search(r'^ERROR:.*$', result.stderr.decode('utf-8', 'replace'), re.MULTILINE)
         raise LookupFailed(error[0][:300] if error else 'no error line')
     try:
         data = json.loads(result.stdout)
-        owned = owned_videos(url, html)
         videos = [video for video in data.get('entries') or [data] if video.get('id') in owned]
         if not videos:
-            # Hararest turns this wording into its "no video in this post" reply.
-            raise LookupFailed('No video found in this post')
+            raise LookupFailed(NOTHING_FOUND)
         # yt-dlp repeats cookies and headers inside each format; never forward those.
         return {'thumbnail': videos[0].get('thumbnail'),
                 'formats': [{key: item.get(key) for key in FACEBOOK_FORMAT_FIELDS}
                             for video in videos for item in video['formats']]}
     except (ValueError, KeyError, TypeError, AttributeError):
         raise LookupFailed('unusable output') from None
+
+
+def lookup_facebook(url, cookies):
+    """Return the videos and photos of one link, seen with the account."""
+    deadline = time.monotonic() + FACEBOOK_TIMEOUT
+    remaining = lambda: max(deadline - time.monotonic(), 0.1)
+    with tempfile.TemporaryDirectory(prefix='hararest-facebook-') as directory:
+        # yt-dlp rewrites its jar on exit; a copy keeps a bad reply from logging the account out.
+        jar = Path(directory) / 'cookies.txt'
+        with os.fdopen(os.open(jar, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), 'wb') as handle:
+            handle.write(cookies)
+
+        def read(link):
+            try:
+                address, html = open_page(link, jar, min(remaining(), 10))
+            except (OSError, HTTPException, EOFError, zlib.error):
+                raise LookupFailed('page could not be opened') from None
+            return address, html, read_scripts(html)
+
+        empty = {'thumbnail': None, 'formats': []}
+        if not is_post_url(url):
+            found = lookup_videos(url, set(re.findall(r'\d{6,}', url)), jar, remaining())
+            return {**found, 'images': [], 'photoCount': 0}
+        # Only the www site embeds the JSON read here.
+        address, html, scripts = read(re.sub(r'^https://(?:[\w-]+\.)?facebook\.com/', 'https://www.facebook.com/', url))
+        if not is_post_url(address) and '/login' not in address:
+            found = lookup_videos(address, set(re.findall(r'\d{6,}', address)), jar, remaining())
+            return {**found, 'images': [], 'photoCount': 0}
+
+        photo = linked_photo(address)
+        if photo:
+            photos = {key: value for key, value in read_photos(scripts).items() if key == photo}
+            videos, count = set(), len(photos)
+        else:
+            ids = linked_posts(address, scripts)
+            parts = [story.get(key) for story in walk(scripts) if story.get('post_id') in ids
+                     for key in ('attachments', 'attached_story')]
+            photos, videos = read_photos(parts), read_videos(parts)
+            albums = [item['all_subattachments'] for item in walk(parts) if isinstance(item.get('all_subattachments'), dict)]
+            count = max([len(photos)] + [(album.get('count') or 0) - len(videos) for album in albums])
+            if photos:
+                # The post shows five photos at most, and a single one only in a small size.
+                token = next((item['mediaset_token'] for item in walk(parts) if item.get('mediaset_token')), None)
+                more = None
+                if count == 1:
+                    more = f'https://www.facebook.com/photo/?fbid={next(iter(photos))}'
+                elif count > len(photos) and token:
+                    more = f'https://www.facebook.com/media/set/?set={token}'
+                try:
+                    extra = read(more)[2] if more else []
+                except LookupFailed:
+                    extra = []
+                for key, value in read_photos(extra).items():
+                    if key in photos or len(photos) < count:
+                        photos[key] = max(photos.get(key, value), value, key=lambda image: image['width'])
+
+        found = empty
+        if videos:
+            try:
+                found = lookup_videos(address, videos, jar, remaining())
+            except LookupFailed:
+                if not photos:
+                    raise
+        if not videos and not photos:
+            if '/login' in address or '"USER_ID":"0"' in html.replace(' ', ''):
+                raise LookupFailed('Seen without being logged-in: the cookies have expired')
+            raise LookupFailed(NOTHING_FOUND)
+        images = list(photos.values())
+        return {**found, 'thumbnail': found['thumbnail'] or (images[0]['url'] if images else None),
+                'images': images, 'photoCount': count}
 
 
 def etag_for(data):
