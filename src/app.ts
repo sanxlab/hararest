@@ -6,6 +6,7 @@ import { ssrfProtect } from "./middlewares/ssrf.middleware";
 import { apiLimiter, caiLimiter, downloadLimiter, jobStatusLimiter } from "./middlewares/ratelimit.middleware";
 import { AppError } from "./utils/AppError";
 import { createApiKeyAuth } from './middlewares/apikey.middleware';
+import { cloudflareOnly } from './middlewares/originGuard';
 
 import { validateQuery } from './middlewares/query.middleware';
 import { jobRoutes } from './modules/jobs/jobs.route';
@@ -14,6 +15,8 @@ import caiRouter from './modules/cai/cai.route';
 const app = express();
 app.set('trust proxy', config.trustProxyHops);
 
+// Turn away direct hits on the herokuapp.com origin (everything but /health).
+app.use(cloudflareOnly(config.requireCloudflare));
 app.use(helmet());
 // RPG uses same-origin cookies and its own small JSON body limit.
 import { rpgRouter } from './modules/rpg/rpg.route';

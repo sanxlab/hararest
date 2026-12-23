@@ -48,6 +48,12 @@ const ConfigSchema = z.object({
   caiToken: z.string().default(''),
   // Concurrent scraper subprocesses (AVScan, Facebook, Instagram).
   scraperConcurrency: z.coerce.number().int().min(1).max(8).default(2),
+  // When true, only requests forwarded by Cloudflare are served; the direct
+  // herokuapp.com origin answers nothing but /health.
+  requireCloudflare: z.string().default('').transform((value) => {
+    const flag = value.trim().toLowerCase();
+    return flag === '1' || flag === 'true';
+  }),
   youtube: z.object({
     concurrency: z.coerce.number().int().min(1).max(8).default(4),
     // Consecutive stalled downloads before the process restarts itself; 0 disables.
@@ -89,6 +95,7 @@ export const config = ConfigSchema.parse({
   rpgGatewaySecret: process.env.RPG_GATEWAY_SECRET?.trim(),
   apiKeys: process.env.API_KEYS,
   scraperConcurrency: process.env.SCRAPER_CONCURRENCY,
+  requireCloudflare: process.env.REQUIRE_CLOUDFLARE,
   caiToken: process.env.CAI_TOKEN?.trim(),
   youtube: {
     concurrency: process.env.YTDLP_CONCURRENCY,
