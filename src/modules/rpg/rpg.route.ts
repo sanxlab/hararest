@@ -26,8 +26,7 @@ export function createRpgRouter(settings: GatewayConfig): Router {
     );
     next();
   });
-  // This router mounts before the application's general CORS middleware. Only
-  // same-origin browser sessions are used; client-supplied gateway headers are ignored.
+  // Only same-origin browser sessions are used; client-supplied gateway headers are ignored.
   router.use(
     '/api',
     rateLimit({

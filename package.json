@@ -22,7 +22,6 @@
     "axios": "^1.13.4",
     "canvas": "3.2.0",
     "cheerio": "^1.2.0",
-    "cors": "^2.8.6",
     "domutils": "file:vendor/cheerio-domutils",
     "dotenv": "^17.2.3",
     "emoji-db": "16.0.1",
@@ -57,7 +56,6 @@
   "devDependencies": {
     "@eslint/js": "^9.39.2",
     "@types/cheerio": "^0.22.35",
-    "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
     "@types/form-data": "^2.2.1",
     "@types/jest": "^30.0.0",

@@ -1,6 +1,5 @@
 import { config } from './config/default';
 import express from "express";
-import cors from "cors";
 import helmet from "helmet";
 import { errorHandler } from "./middlewares/error.middleware";
 import { ssrfProtect } from "./middlewares/ssrf.middleware";
@@ -20,7 +19,7 @@ app.use(helmet());
 import { rpgRouter } from './modules/rpg/rpg.route';
 app.use('/rpg', rpgRouter);
 
-app.use(cors());
+// No CORS headers: the bot calls from a server and every page is same-origin.
 // Every /api route, including job polling and downloads, belongs to the bot.
 // The player page, its WebSocket, /rpg and /health stay public.
 app.use('/api', createApiKeyAuth(config.apiKeys));
