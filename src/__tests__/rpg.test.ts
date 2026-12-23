@@ -110,7 +110,8 @@ it('reports a stopped upstream as retryable without leaking connection details',
   const res = await supertest(
     testApp({ upstream: 'http://127.0.0.1:1', secret: 's'.repeat(32) }),
   ).get('/rpg/api/profile');
-  expect(res.status).toBe(502);
+  // Not 502: Cloudflare would replace the body, and with it this message.
+  expect(res.status).toBe(503);
   expect(res.body.error.code).toBe('upstream_unavailable');
   expect(res.text).not.toContain('127.0.0.1');
 });

@@ -310,13 +310,13 @@ describe('Bilibili scraper', () => {
   ])('rejects empty or malformed playback responses: %j', async (data) => {
     reply(info);
     reply(data);
-    expect((await supertest(app).get('/api/bilibili').query({ url })).status).toBe(502);
+    expect((await supertest(app).get('/api/bilibili').query({ url })).status).toBe(503);
   });
 
   it.each([
     [-404, 404],
-    [-101, 502],
-    [-400, 502],
+    [-101, 503],
+    [-400, 503],
   ])('maps upstream code %s to HTTP %s', async (code, status) => {
     get.mockResolvedValueOnce({ data: { code } });
     expect((await supertest(app).get('/api/bilibili').query({ url })).status).toBe(status);
@@ -326,13 +326,13 @@ describe('Bilibili scraper', () => {
   it('reports network failure without leaking request credentials', async () => {
     get.mockRejectedValue(new Error('Request failed with Cookie=secret'));
     const response = await supertest(app).get('/api/bilibili').query({ url });
-    expect(response.status).toBe(502);
+    expect(response.status).toBe(503);
     expect(JSON.stringify(response.body)).not.toContain('secret');
     expect(get).toHaveBeenCalledTimes(2);
   });
 
-  it('reports invalid upstream HTML as 502', async () => {
+  it('reports invalid upstream HTML as an upstream failure', async () => {
     get.mockResolvedValueOnce({ data: '<html>blocked</html>' });
-    expect((await supertest(app).get('/api/bilibili').query({ url })).status).toBe(502);
+    expect((await supertest(app).get('/api/bilibili').query({ url })).status).toBe(503);
   });
 });

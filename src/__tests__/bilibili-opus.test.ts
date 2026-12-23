@@ -221,7 +221,7 @@ describe('Bilibili Opus', () => {
     const response = await supertest(app)
       .get('/api/bilibili')
       .query({ url: `https://www.bilibili.com/opus/${id}` });
-    expect(response.status).toBe(502);
+    expect(response.status).toBe(503);
     expect(JSON.stringify(response.body)).not.toContain('secret');
   });
 

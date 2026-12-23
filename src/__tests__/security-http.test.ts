@@ -5,6 +5,7 @@ import { assertPublicUrl, isSafeIP } from '../middlewares/ssrf.middleware';
 import { errorHandler } from '../middlewares/error.middleware';
 import { publicLookup } from '../utils/publicAgent';
 import { AppError } from '../utils/AppError';
+import logger from '../utils/logger';
 
 jest.mock('../utils/logger', () => ({
   __esModule: true,
@@ -96,6 +97,15 @@ describe('HTTP error responses', () => {
     const response = await requestWithError(new AppError('URL is required.', 400));
     expect(response.status).toBe(400);
     expect(response.body).toEqual({ status: 'fail', message: 'URL is required.' });
+  });
+
+  // Cloudflare swaps the body of every 502 and 504 for its own error page.
+  it.each([502, 504])('sends an upstream failure (%i) as 503 so its message reaches the client', async (status) => {
+    const response = await requestWithError(new AppError('Layanan sumber menolak akses.', status));
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ status: 'error', message: 'Layanan sumber menolak akses.' });
+    // The original status stays in the log, where it tells upstream failures from a busy server.
+    expect(logger.error).toHaveBeenCalledWith('Layanan sumber menolak akses.', expect.objectContaining({ status }));
   });
 
   it('preserves intentional service-unavailable guidance', async () => {

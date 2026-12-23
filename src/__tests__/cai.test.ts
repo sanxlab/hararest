@@ -126,7 +126,7 @@ it('maps search failures to HTTP status', async () => {
   const rest = { search: jest.fn(), characterName: jest.fn(), account: jest.fn() };
   const caiService = new CaiService(rest, { createChat: jest.fn(), sendMessage: jest.fn(), close: jest.fn() });
   const api = appWith(createCaiRouter(caiService, jobs));
-  for (const [code, status] of [['rate_limited', 429], ['account', 503], ['unavailable', 503], ['timeout', 504]] as const) {
+  for (const [code, status] of [['rate_limited', 429], ['account', 503], ['unavailable', 503], ['timeout', 503]] as const) {
     rest.search.mockRejectedValueOnce(new CaiError(code, 'secret upstream detail'));
     const response = await api.get('/api/cai/characters?q=gojo');
     expect(response.status).toBe(status);
