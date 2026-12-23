@@ -1,17 +1,25 @@
+import axios from 'axios';
+import * as dns from 'dns/promises';
 import supertest from 'supertest';
 import app from '../app';
+import { ThreadsService } from '../modules/threads/threads.service';
 
 const originalFetch = global.fetch;
-const mockedFetch = jest.fn();
+// Global fetch cannot use the agent that checks addresses, so it must stay unused.
+const mockedFetch = jest.fn().mockRejectedValue(new Error('global fetch is not allowed'));
+const lookup = dns.lookup as jest.Mock;
+let request: jest.SpyInstance;
 
-const createFetchResponse = (body: string, headers: Record<string, string> = {}) =>
-    new Response(body, { headers });
+const page = (data: string, headers: Record<string, unknown> = {}, status = 200) => ({ status, statusText: '', data, headers });
 
 describe('Threads Module', () => {
     beforeEach(() => {
         jest.clearAllMocks();
+        request = jest.spyOn(axios, 'request');
         global.fetch = mockedFetch as unknown as typeof fetch;
     });
+
+    afterEach(() => request.mockRestore());
 
     afterAll(() => {
         global.fetch = originalFetch;
@@ -23,9 +31,9 @@ describe('Threads Module', () => {
             const payload = Buffer.from(JSON.stringify({ url: originalUrl })).toString('base64url');
             const downloadUrl = `https://threadster.app/api/download?token=header.${payload}.sig`;
 
-            mockedFetch
-                .mockResolvedValueOnce(createFetchResponse('<html></html>', { 'set-cookie': 'session=abc; Path=/' }))
-                .mockResolvedValueOnce(createFetchResponse(`
+            request
+                .mockResolvedValueOnce(page('<html></html>', { 'set-cookie': ['session=abc; Path=/', 'lang=en; Secure'] }))
+                .mockResolvedValueOnce(page(`
                     <html>
                         <body>
                             <div class="download__items_tabs__item" data-index="0">Video</div>
@@ -60,6 +68,29 @@ describe('Threads Module', () => {
                 download_url: downloadUrl,
                 original_media_url: originalUrl
             });
+            expect(request.mock.calls.map(([config]) => [config.method, config.url])).toEqual([
+                ['GET', 'https://threadster.app/'], ['POST', 'https://threadster.app/download'],
+            ]);
+            expect(request.mock.calls[1][0].headers.cookie).toBe('session=abc; lang=en');
+            expect(request.mock.calls[1][0].data).toBe('url=https%3A%2F%2Fthreads.net%2F%40user%2Fpost%2F123');
+        });
+
+        it('never connects when Threadster resolves to a private address', async () => {
+            lookup.mockResolvedValue([{ address: '10.0.0.5', family: 4 }]);
+            try {
+                await expect(new ThreadsService().download('https://threads.net/@user/post/123'))
+                    .rejects.toThrow('Target resolves to a restricted IP address.');
+            } finally {
+                lookup.mockResolvedValue([{ address: '93.184.216.34', family: 4 }]);
+            }
+            expect(mockedFetch).not.toHaveBeenCalled();
+        });
+
+        it('does not follow a redirect', async () => {
+            request.mockResolvedValueOnce(page('', { location: 'https://evil.example/' }, 302));
+            await expect(new ThreadsService().download('https://threads.net/@user/post/123')).rejects.toMatchObject({ statusCode: 502 });
+            expect(request).toHaveBeenCalledTimes(1);
+            expect(request.mock.calls[0][0]).toMatchObject({ maxRedirects: 0, proxy: false, maxContentLength: 5 * 1024 * 1024 });
         });
 
         it('should return 400 if url is missing', async () => {
