@@ -10,6 +10,7 @@ Endpoints (all require ``Authorization: Bearer <HOME_HELPER_TOKEN>``):
 
 Bind exclusively to the tailnet address. Never log credentials or content.
 """
+import base64
 import hashlib
 import hmac
 import json
@@ -133,6 +134,46 @@ class LookupFailed(Exception):
     pass
 
 
+def walk(value):
+    """Yield every JSON object nested in value."""
+    pending = [value]
+    while pending:
+        item = pending.pop()
+        if isinstance(item, dict):
+            yield item
+            pending.extend(item.values())
+        elif isinstance(item, list):
+            pending.extend(item)
+
+
+def owned_videos(url, html):
+    """Return the ids of the videos that belong to the linked reel, video or post.
+
+    A logged-in page also carries the account's news feed and comments, and
+    yt-dlp happily returns a video from there when the post itself has none.
+    """
+    scripts = []
+    for script in re.findall(r'<script type="application/json"[^>]*>(.*?)</script>', html, re.DOTALL):
+        try:
+            scripts.append(json.loads(script))
+        except ValueError:
+            pass
+    ids = set(re.findall(r'\d{6,}', url))
+    if 'pfbid' in url:
+        # Such links hide the post number; the page names it as base64("S:_I<user>:<post>:<post>").
+        for item in walk(scripts):
+            try:
+                ids.update(base64.b64decode(item['storyID']).decode().split(':')[2:])
+            except (KeyError, TypeError, ValueError):
+                pass
+    videos = set(ids)
+    for story in walk(scripts):
+        if story.get('post_id') in ids:
+            videos.update(item['id'] for item in walk([story.get('attachments'), story.get('attached_story')])
+                          if item.get('__typename') == 'Video' and item.get('id'))
+    return videos
+
+
 def lookup_facebook(url, cookies):
     """Run yt-dlp with the account and keep only the fields Hararest needs."""
     with tempfile.TemporaryDirectory(prefix='hararest-facebook-') as directory:
@@ -143,20 +184,28 @@ def lookup_facebook(url, cookies):
         try:
             result = subprocess.run(
                 [sys.executable, str(YTDLP_PATH), '--ignore-config', '--no-cache-dir', '--use-extractors', 'facebook.*',
-                 '--no-playlist', '--skip-download', '--socket-timeout', '10', '--retries', '1',
+                 '--no-playlist', '--skip-download', '--write-pages', '--socket-timeout', '10', '--retries', '1',
                  '--cookies', str(jar), '--dump-single-json', '--', url],
                 env={'PATH': os.environ.get('PATH', os.defpath), 'HOME': directory},
-                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=FACEBOOK_TIMEOUT)
+                cwd=directory, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                timeout=FACEBOOK_TIMEOUT)
         except subprocess.TimeoutExpired:
             raise LookupFailed('timeout') from None
+        html = ''.join(dump.read_text('utf-8', 'replace') for dump in Path(directory).glob('*.dump'))
     if result.returncode != 0:
         error = re.search(r'^ERROR:.*$', result.stderr.decode('utf-8', 'replace'), re.MULTILINE)
         raise LookupFailed(error[0][:300] if error else 'no error line')
     try:
         data = json.loads(result.stdout)
+        owned = owned_videos(url, html)
+        videos = [video for video in data.get('entries') or [data] if video.get('id') in owned]
+        if not videos:
+            # Hararest turns this wording into its "no video in this post" reply.
+            raise LookupFailed('No video found in this post')
         # yt-dlp repeats cookies and headers inside each format; never forward those.
-        return {'thumbnail': data.get('thumbnail'),
-                'formats': [{key: item.get(key) for key in FACEBOOK_FORMAT_FIELDS} for item in data['formats']]}
+        return {'thumbnail': videos[0].get('thumbnail'),
+                'formats': [{key: item.get(key) for key in FACEBOOK_FORMAT_FIELDS}
+                            for video in videos for item in video['formats']]}
     except (ValueError, KeyError, TypeError, AttributeError):
         raise LookupFailed('unusable output') from None
 

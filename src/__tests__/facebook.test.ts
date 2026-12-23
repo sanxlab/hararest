@@ -172,6 +172,68 @@ describe('Facebook lookup through the home helper', () => {
         expect(warn).toHaveBeenCalledWith('Facebook home lookup failed', { error: 'request_failed' });
     });
 
+    const noVideo = 'Tidak ada video yang bisa diunduh di postingan ini.';
+    const unclear = 'ERROR: [facebook] 1: No video found. Check if this post is accessible in your browser without being logged-in.';
+
+    it('looks up the post itself when a share link lands on the login page', async () => {
+        const post = 'https://www.facebook.com/story.php?story_fbid=323&id=1000';
+        mockedGetPublicPage.mockResolvedValue({
+            data: '<html></html>',
+            config: { url: `https://www.facebook.com/login/?next=${encodeURIComponent(post)}&rdid=x` },
+        });
+        await lookup('https://www.facebook.com/share/p/1JwRXGzQk8/');
+        expect(mockedGetPublicPage.mock.calls.at(-1)?.[0]).toBe(post);
+        expect((mockedExecFile.mock.calls[0][1] as string[]).at(-1)).toBe(post);
+        expect(JSON.parse(String(helper.mock.calls[0][0].data))).toEqual({ url: post });
+    });
+
+    it.each(['https://evil.example/story.php', 'file:///etc/passwd', 'not a url'])(
+        'never follows a login page to %s', async (next) => {
+            mockedGetPublicPage.mockResolvedValue({
+                data: '<html></html>',
+                config: { url: `https://www.facebook.com/login/?next=${encodeURIComponent(next)}` },
+            });
+            await lookup('https://www.facebook.com/share/p/1JwRXGzQk8/');
+            expect(mockedGetPublicPage.mock.calls.at(-1)?.[0]).toBe('https://www.facebook.com/share/p/1JwRXGzQk8/');
+        });
+
+    it.each([
+        'ERROR: [facebook] 1: No video formats found!; please report this issue',
+        'ERROR: [facebook] 1: No video found; please report this issue',
+        'No video found in this post',
+    ])(
+        'says so when the logged-in lookup sees a post without a video: %s', async (detail) => {
+            helper.mockResolvedValue({
+                status: 422, data: JSON.stringify({ error: 'lookup_failed', detail }), headers: {},
+            });
+            await expect(lookup()).rejects.toMatchObject({ statusCode: 404, message: noVideo });
+            expect(warn).not.toHaveBeenCalledWith('Facebook home lookup failed', expect.anything());
+        });
+
+    // A shared post hidden from visitors looks the same to them as one without a video.
+    it.each([unclear, 'ERROR: [facebook] 1: No video formats found!; please report this issue'])(
+        'asks the helper when an anonymous visitor sees no video: %s', async (stderr) => {
+            ytDlpFails(stderr);
+            expect((await lookup()).videos).toHaveLength(1);
+        });
+
+    it('uses the same message when only silent or audio streams exist', async () => {
+        helper.mockResolvedValue({ status: 200, headers: {}, data: JSON.stringify({ formats: [
+            { format_id: '1v', ext: 'mp4', url: 'https://cdn.example.com/silent.mp4', acodec: 'none' },
+        ] }) });
+        await expect(lookup()).rejects.toMatchObject({ statusCode: 404, message: noVideo });
+    });
+
+    it('does not claim there is no video when the helper has lost its login', async () => {
+        ytDlpFails(unclear);
+        helper.mockResolvedValue({ status: 422, data: JSON.stringify({ error: 'lookup_failed', detail: unclear }), headers: {} });
+        await expect(lookup()).rejects.toMatchObject({
+            statusCode: 404,
+            message: 'Video tidak ditemukan. Postingan ini mungkin tidak berisi video atau hanya bisa dilihat setelah login.',
+        });
+        expect(warn).toHaveBeenCalledWith('Facebook home lookup failed', { status: 422, error: 'lookup_failed', detail: unclear });
+    });
+
     it('asks the user to retry while the helper is busy', async () => {
         helper.mockResolvedValue({ status: 429, data: '{"error":"busy"}', headers: {} });
         await expect(lookup()).rejects.toMatchObject({ statusCode: 503 });

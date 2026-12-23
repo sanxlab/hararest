@@ -13,9 +13,19 @@ const execFilePromise = util.promisify(execFile);
 const allowedFacebookHosts = ['facebook.com', 'fb.watch', 'fb.gg'] as const;
 // yt-dlp's wording for videos Facebook only shows to a logged-in (or age-verified) viewer.
 const FACEBOOK_LOGIN_REQUIRED = /age-restricted|requires authentication|only available for registered users|login required|you must log in/i;
-// Covers the helper's own limits (4 s queue + 16 s yt-dlp) and, with the
+// yt-dlp found no video in the post. For a visitor that proves nothing: a
+// hidden shared post looks the same. For a logged-in viewer it is the answer,
+// unless yt-dlp adds the "without being logged-in" hint (the login has expired).
+const FACEBOOK_NO_VIDEO = /No video (?:formats )?found/i;
+const FACEBOOK_SEEN_AS_VISITOR = /without being logged-in/i;
+const loginOnly = () =>
+  new AppError('Video ini dibatasi umur atau privat di Facebook, jadi tidak bisa diunduh.', 403);
+const noVideo = () => new AppError('Tidak ada video yang bisa diunduh di postingan ini.', 404);
+const maybeNoVideo = () =>
+  new AppError('Video tidak ditemukan. Postingan ini mungkin tidak berisi video atau hanya bisa dilihat setelah login.', 404);
+// Covers the helper's own limits (4 s queue + 16 s yt-dlp + reading the page) and, with the
 // anonymous attempt before it, still answers within Heroku's 30 s.
-const HOME_LOOKUP_TIMEOUT_MS = 21_000;
+const HOME_LOOKUP_TIMEOUT_MS = 22_000;
 
 export function normalizeFacebookInput(raw: string): string {
   let value = raw.trim();
@@ -52,6 +62,18 @@ export function extractFacebookPageVideos(html: string): { quality: string; url:
   return found;
 }
 
+// Facebook sends data-center visitors to its login page, which keeps the
+// address they asked for in `next`.
+function withoutLoginPage(url: URL): URL {
+  const next = /^\/login(?:\.php)?\/?$/i.test(url.pathname) && url.searchParams.get('next');
+  if (!next) return url;
+  try {
+    return new URL(next);
+  } catch {
+    throw new AppError('Facebook share URL led to a login page without a post.', 502);
+  }
+}
+
 interface FacebookYtDlpFormat {
   url?: string;
   ext?: string;
@@ -77,8 +99,8 @@ export class FacebookService {
       responseType: 'text',
     });
     const resolved = response.config.url || url;
-    const finalUrl = new URL(resolved);
-    const allowed = allowedFacebookHosts.some(
+    const finalUrl = withoutLoginPage(new URL(resolved));
+    const allowed = ['http:', 'https:'].includes(finalUrl.protocol) && allowedFacebookHosts.some(
       (host) =>
         finalUrl.hostname.toLowerCase() === host ||
         finalUrl.hostname.toLowerCase().endsWith(`.${host}`),
@@ -132,16 +154,18 @@ export class FacebookService {
       return JSON.parse(stdout) as FacebookYtDlpDump;
     } catch (error) {
       const stderr = String((error as { stderr?: unknown })?.stderr ?? '');
-      if (FACEBOOK_LOGIN_REQUIRED.test(stderr)) return this.dumpFromHome(url);
+      if (FACEBOOK_LOGIN_REQUIRED.test(stderr)) return this.dumpFromHome(url, loginOnly());
+      if (FACEBOOK_NO_VIDEO.test(stderr)) return this.dumpFromHome(url, maybeNoVideo());
       throw error;
     }
   }
 
   /**
    * The home helper repeats the lookup with a logged-in Facebook account. Its
-   * cookies never leave the house; only the video links come back.
+   * cookies never leave the house; only the video links come back. Throws
+   * `unresolved` when the helper cannot settle what the visitor saw.
    */
-  private async dumpFromHome(url: string): Promise<FacebookYtDlpDump> {
+  private async dumpFromHome(url: string, unresolved: AppError): Promise<FacebookYtDlpDump> {
     if (homeHelperConfigured()) {
       try {
         const response = await homeHelperRequest('POST', '/facebook', {
@@ -155,6 +179,8 @@ export class FacebookService {
         if (response.status === 429) {
           throw new AppError('Server sedang memproses banyak permintaan. Coba lagi sebentar lagi.', 503);
         }
+        const detail = reply.detail ?? '';
+        if (FACEBOOK_NO_VIDEO.test(detail) && !FACEBOOK_SEEN_AS_VISITOR.test(detail)) throw noVideo();
         logger.warn('Facebook home lookup failed', {
           status: response.status, error: reply.error, detail: reply.detail,
         });
@@ -164,7 +190,7 @@ export class FacebookService {
         logger.warn('Facebook home lookup failed', { error: 'request_failed' });
       }
     }
-    throw new AppError('Video ini dibatasi umur atau privat di Facebook, jadi tidak bisa diunduh.', 403);
+    throw unresolved;
   }
 
   private async getVideoInfoFromYtDlp(url: string): Promise<FacebookVideoInfo> {
@@ -185,7 +211,7 @@ export class FacebookService {
       const unique = formats.filter(
         (format, index) => formats.findIndex((item) => item.url === format.url) === index,
       );
-      if (!unique.length) throw new AppError('No downloadable Facebook video found.', 404);
+      if (!unique.length) throw noVideo();
       const videos = await Promise.all(
         unique.map(async (format) => {
           const size =
