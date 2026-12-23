@@ -35,6 +35,7 @@ BIND = os.environ['HOME_HELPER_BIND']
 COOKIE_PATH = Path(os.environ.get('HOME_HELPER_COOKIE_PATH') or ROOT / 'cookies.txt')
 FACEBOOK_COOKIE_PATH = ROOT / 'facebook-cookies.txt'
 YTDLP_PATH = ROOT / 'yt-dlp'
+READER_PATH = Path(__file__).resolve()
 MAX_COOKIE_BYTES = 48 * 1024
 FACEBOOK_HOSTS = ('facebook.com', 'fb.watch', 'fb.gg')
 FACEBOOK_USER_AGENT = ('Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) '
@@ -206,6 +207,11 @@ def linked_photo(url):
     return ids[-1] if ids else None
 
 
+def linked_videos(url):
+    """Return the numbers in a reel or video link; one of them is the video."""
+    return set(re.findall(r'\d{6,}', url))
+
+
 def linked_posts(url, scripts):
     """Return the post numbers a link can stand for."""
     ids = set(re.findall(r'\d{6,}', url))
@@ -272,6 +278,80 @@ def lookup_videos(url, owned, jar, timeout):
         raise LookupFailed('unusable output') from None
 
 
+def read_post(url, jar, timeout):
+    """Open a post or photo; return its final address, photos, photo count and video ids."""
+    deadline = time.monotonic() + timeout
+
+    def read(link):
+        try:
+            address, html = open_page(link, jar, min(max(deadline - time.monotonic(), 0.1), 10))
+        except (OSError, HTTPException, EOFError, zlib.error):
+            raise LookupFailed('page could not be opened') from None
+        return address, html, read_scripts(html)
+
+    # Only the www site embeds the JSON read here.
+    address, html, scripts = read(re.sub(r'^https://(?:[\w-]+\.)?facebook\.com/', 'https://www.facebook.com/', url))
+    if not is_post_url(address) and '/login' not in address:
+        return {'address': address, 'images': [], 'photoCount': 0, 'videos': list(linked_videos(address))}
+
+    photo = linked_photo(address)
+    if photo:
+        photos = {key: value for key, value in read_photos(scripts).items() if key == photo}
+        videos, count = set(), len(photos)
+    else:
+        ids = linked_posts(address, scripts)
+        parts = [story.get(key) for story in walk(scripts) if story.get('post_id') in ids
+                 for key in ('attachments', 'attached_story')]
+        photos, videos = read_photos(parts), read_videos(parts)
+        albums = [item['all_subattachments'] for item in walk(parts) if isinstance(item.get('all_subattachments'), dict)]
+        count = max([len(photos)] + [(album.get('count') or 0) - len(videos) for album in albums])
+        if photos:
+            # The post shows five photos at most, and a single one only in a small size.
+            token = next((item['mediaset_token'] for item in walk(parts) if item.get('mediaset_token')), None)
+            more = None
+            if count == 1:
+                more = f'https://www.facebook.com/photo/?fbid={next(iter(photos))}'
+            elif count > len(photos) and token:
+                more = f'https://www.facebook.com/media/set/?set={token}'
+            try:
+                extra = read(more)[2] if more else []
+            except LookupFailed:
+                extra = []
+            for key, value in read_photos(extra).items():
+                if key in photos or len(photos) < count:
+                    photos[key] = max(photos.get(key, value), value, key=lambda image: image['width'])
+
+    if not videos and not photos:
+        if '/login' in address or '"USER_ID":"0"' in html.replace(' ', ''):
+            raise LookupFailed('Seen without being logged-in: the cookies have expired')
+        raise LookupFailed(NOTHING_FOUND)
+    return {'address': address, 'images': list(photos.values()), 'photoCount': count, 'videos': list(videos)}
+
+
+def read_post_apart(url, jar, timeout):
+    """Run read_post in a process of its own.
+
+    A parsed page takes 30-70 MB, and Python keeps most of that for itself
+    afterwards. A process that ends returns all of it before yt-dlp starts.
+    """
+    try:
+        result = subprocess.run(
+            [sys.executable, str(READER_PATH), 'read-post'],
+            # One second less, so that a slow second page still leaves the photos of the first.
+            input=json.dumps({'url': url, 'jar': str(jar), 'timeout': timeout - 1}).encode(),
+            env={'PATH': os.environ.get('PATH', os.defpath), 'HOME_HELPER_TOKEN': TOKEN, 'HOME_HELPER_BIND': BIND},
+            cwd=jar.parent, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        raise LookupFailed('timeout') from None
+    try:
+        value = json.loads(result.stdout)
+        if 'error' in value:
+            raise LookupFailed(value['error'])
+        return value['address'], value['images'], value['photoCount'], set(value['videos'])
+    except (ValueError, KeyError, TypeError):
+        raise LookupFailed('unusable output') from None
+
+
 def lookup_facebook(url, cookies):
     """Return the videos and photos of one link, seen with the account."""
     deadline = time.monotonic() + FACEBOOK_TIMEOUT
@@ -282,62 +362,16 @@ def lookup_facebook(url, cookies):
         with os.fdopen(os.open(jar, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), 'wb') as handle:
             handle.write(cookies)
 
-        def read(link):
+        images, count, videos = [], 0, linked_videos(url)
+        if is_post_url(url):
+            url, images, count, videos = read_post_apart(url, jar, remaining())
+        found = {'thumbnail': None, 'formats': []}
+        if videos or not images:
             try:
-                address, html = open_page(link, jar, min(remaining(), 10))
-            except (OSError, HTTPException, EOFError, zlib.error):
-                raise LookupFailed('page could not be opened') from None
-            return address, html, read_scripts(html)
-
-        empty = {'thumbnail': None, 'formats': []}
-        if not is_post_url(url):
-            found = lookup_videos(url, set(re.findall(r'\d{6,}', url)), jar, remaining())
-            return {**found, 'images': [], 'photoCount': 0}
-        # Only the www site embeds the JSON read here.
-        address, html, scripts = read(re.sub(r'^https://(?:[\w-]+\.)?facebook\.com/', 'https://www.facebook.com/', url))
-        if not is_post_url(address) and '/login' not in address:
-            found = lookup_videos(address, set(re.findall(r'\d{6,}', address)), jar, remaining())
-            return {**found, 'images': [], 'photoCount': 0}
-
-        photo = linked_photo(address)
-        if photo:
-            photos = {key: value for key, value in read_photos(scripts).items() if key == photo}
-            videos, count = set(), len(photos)
-        else:
-            ids = linked_posts(address, scripts)
-            parts = [story.get(key) for story in walk(scripts) if story.get('post_id') in ids
-                     for key in ('attachments', 'attached_story')]
-            photos, videos = read_photos(parts), read_videos(parts)
-            albums = [item['all_subattachments'] for item in walk(parts) if isinstance(item.get('all_subattachments'), dict)]
-            count = max([len(photos)] + [(album.get('count') or 0) - len(videos) for album in albums])
-            if photos:
-                # The post shows five photos at most, and a single one only in a small size.
-                token = next((item['mediaset_token'] for item in walk(parts) if item.get('mediaset_token')), None)
-                more = None
-                if count == 1:
-                    more = f'https://www.facebook.com/photo/?fbid={next(iter(photos))}'
-                elif count > len(photos) and token:
-                    more = f'https://www.facebook.com/media/set/?set={token}'
-                try:
-                    extra = read(more)[2] if more else []
-                except LookupFailed:
-                    extra = []
-                for key, value in read_photos(extra).items():
-                    if key in photos or len(photos) < count:
-                        photos[key] = max(photos.get(key, value), value, key=lambda image: image['width'])
-
-        found = empty
-        if videos:
-            try:
-                found = lookup_videos(address, videos, jar, remaining())
+                found = lookup_videos(url, videos, jar, remaining())
             except LookupFailed:
-                if not photos:
+                if not images:
                     raise
-        if not videos and not photos:
-            if '/login' in address or '"USER_ID":"0"' in html.replace(' ', ''):
-                raise LookupFailed('Seen without being logged-in: the cookies have expired')
-            raise LookupFailed(NOTHING_FOUND)
-        images = list(photos.values())
         return {**found, 'thumbnail': found['thumbnail'] or (images[0]['url'] if images else None),
                 'images': images, 'photoCount': count}
 
@@ -458,5 +492,16 @@ class Server(ThreadingHTTPServer):
     request_queue_size = 4
 
 
+def main(args):
+    if args != ['read-post']:
+        return Server((BIND, 20129), Handler).serve_forever()
+    request = json.load(sys.stdin)
+    try:
+        value = read_post(request['url'], request['jar'], request['timeout'])
+    except LookupFailed as error:
+        value = {'error': str(error)}
+    json.dump(value, sys.stdout)
+
+
 if __name__ == '__main__':
-    Server((BIND, 20129), Handler).serve_forever()
+    main(sys.argv[1:])

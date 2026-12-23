@@ -70,6 +70,32 @@ def page(*stories, story_id="", user="100000000000001"):
 FEED = {"post_id": "1178281638463102", "attachments": [video("1519268287058055")]}
 
 
+# Runs the real page reader in its own process; only the network is replaced.
+READER = '''
+import importlib.util, json, os, sys, time
+from pathlib import Path
+sys.dont_write_bytecode = True
+spec = importlib.util.spec_from_file_location("home_helper", {server!r})
+helper = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(helper)
+root = Path({root!r})
+
+def open_page(url, jar, timeout):
+    with open(root / "opened.jsonl", "a") as log:
+        log.write(json.dumps({{"url": url, "pid": os.getpid()}}) + "\\n")
+    assert "fixture-secret" in Path(jar).read_text() and timeout > 0
+    for part, (final, html) in json.loads((root / "pages.json").read_text()).items():
+        if part in url:
+            if html is None:
+                time.sleep(30)
+            return final or url, html
+    raise OSError("unreachable")
+
+helper.open_page = open_page
+helper.main(sys.argv[1:])
+'''
+
+
 class FacebookLookupTest(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
@@ -82,15 +108,13 @@ class FacebookLookupTest(unittest.TestCase):
             "FACEBOOK_COOKIE_PATH": self.jar,
             "COOKIE_PATH": self.root / "cookies.txt",
             "YTDLP_PATH": self.root / "yt-dlp",
+            "READER_PATH": self.root / "reader.py",
         }.items():
             patcher = patch.object(helper, name, value)
             patcher.start()
             self.addCleanup(patcher.stop)
+        (self.root / "reader.py").write_text(READER.format(server=str(ROOT / "deploy/home-helper/server.py"), root=str(self.root)))
         self.pages = {}
-        self.opened = []
-        patcher = patch.object(helper, "open_page", self.open_page)
-        patcher.start()
-        self.addCleanup(patcher.stop)
         self.yt_dlp(stdout=json.dumps(DUMP))
         self.server = helper.Server(("127.0.0.1", 0), helper.Handler)
         thread = threading.Thread(target=self.server.serve_forever, daemon=True)
@@ -99,15 +123,20 @@ class FacebookLookupTest(unittest.TestCase):
         self.addCleanup(self.server.server_close)
         self.addCleanup(self.server.shutdown)
 
-    def open_page(self, url, jar, timeout):
-        """Stand in for Facebook: answer with the page a test prepared for this link."""
-        self.opened.append(url)
-        self.assertIn("fixture-secret", Path(jar).read_text())
-        self.assertGreater(timeout, 0)
-        for part, (final, html) in self.pages.items():
-            if part in url:
-                return final or url, html
-        raise OSError("unreachable")
+    @property
+    def pages(self):
+        return json.loads((self.root / "pages.json").read_text())
+
+    @pages.setter
+    def pages(self, value):
+        """Prepare {part of a link: (address it ends at, html)}; html None never answers."""
+        (self.root / "pages.json").write_text(json.dumps(value))
+
+    @property
+    def opened(self):
+        """Every page opened so far, with the process that opened it."""
+        log = self.root / "opened.jsonl"
+        return [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
 
     def yt_dlp(self, stdout="", stderr="", code=0, sleep=0, page=""):
         """Install a stand-in yt-dlp that records how it was called."""
@@ -277,6 +306,44 @@ class FacebookLookupTest(unittest.TestCase):
         evil["media"]["viewer_image"]["uri"] = "https://192.168.0.5/x.jpg"
         self.pages = {"story.php": (None, page(other, comment, {"post_id": "3233190670208056", "attachments": [evil]}))}
         self.assertEqual(self.photos(), self.NONE)
+
+    def test_reads_pages_in_a_process_that_is_gone_before_yt_dlp_starts(self):
+        """Python keeps the 30-70 MB a page takes; only a process that ends gives them back."""
+        mixed = {"post_id": "3233190670208056", "attachments": [video("55"), photo("71", photo_image=516)]}
+        self.yt_dlp(stdout=json.dumps({**DUMP, "id": "55"}))
+        self.pages = {"story.php": (None, page(mixed)), "/photo/?fbid=71": (None, page(photo("71", image=1198)))}
+        running, lookup_videos = [], helper.lookup_videos
+
+        def tracked_lookup(*args):
+            for pid in {item["pid"] for item in self.opened}:
+                try:
+                    os.kill(pid, 0)
+                    running.append(pid)
+                except ProcessLookupError:
+                    pass
+            return lookup_videos(*args)
+
+        with patch.object(helper, "lookup_videos", tracked_lookup):
+            self.assertEqual(self.photos(), (["71-1198.jpg"], 1))
+        self.assertTrue(self.seen.exists())
+        self.assertEqual((len(self.opened), len({item["pid"] for item in self.opened}), running), (2, 1, []))
+
+    def test_stops_a_page_that_hangs(self):
+        self.pages = {"story.php": (None, None)}
+        with patch.object(helper, "FACEBOOK_TIMEOUT", 1):
+            started = time.monotonic()
+            status, body = self.request(body=json.dumps({"url": POST}))
+        self.assertEqual((status, json.loads(body)["detail"]), (422, "timeout"))
+        self.assertLess(time.monotonic() - started, 5)
+        with self.assertRaises(ProcessLookupError):
+            os.kill(self.opened[0]["pid"], 0)
+
+    def test_survives_a_page_reader_that_breaks(self):
+        for script in ["raise SystemExit(1)", "print('private feed text')", "print('[]')"]:
+            with self.subTest(script=script):
+                (self.root / "reader.py").write_text(script)
+                status, body = self.request(body=json.dumps({"url": POST}))
+                self.assertEqual((status, json.loads(body)["detail"]), (422, "unusable output"))
 
     def test_follows_a_post_that_opens_as_a_reel(self):
         self.pages = {"story.php": ("https://www.facebook.com/reel/959282120454830/", page(FEED))}
