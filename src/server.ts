@@ -3,6 +3,7 @@ import { config } from './config/default';
 import logger from './utils/logger';
 import { playerService } from './modules/player/player.route';
 import { attachPlayerWebSocket } from './modules/player/player.websocket';
+import { createOriginCheck } from './middlewares/originGuard';
 import { jobService } from './modules/jobs/jobs.route';
 import { caiService } from './modules/cai/cai.route';
 import { homeCookieSync } from './modules/youtube/youtube.cookie-sync';
@@ -13,7 +14,11 @@ const port = config.port;
 const server = app.listen(port, () => {
   logger.info(`Server running in ${config.nodeEnv} mode on port ${port}`);
 });
-const closePlayer = attachPlayerWebSocket(server, playerService, config.requireCloudflare);
+const closePlayer = attachPlayerWebSocket(
+  server,
+  playerService,
+  createOriginCheck(config.requireCloudflare, config.originSecrets),
+);
 homeCookieSync.start();
 
 
