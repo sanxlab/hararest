@@ -43,12 +43,13 @@ export class PlayerService {
     }
     let publicUrl: URL;
     try {
+      // Never the Host header: whoever sends the request chooses it.
       const value = this.publicUrl || baseUrl;
       if (typeof value !== 'string') throw new Error('Missing base URL');
       publicUrl = new URL(value);
       if (!['http:', 'https:'].includes(publicUrl.protocol) || publicUrl.username || publicUrl.password ||
         publicUrl.search || publicUrl.hash || publicUrl.pathname !== '/') throw new Error('Invalid origin');
-    } catch { throw new AppError('Base URL player harus berupa origin HTTP(S) API yang valid.', 400); }
+    } catch { throw new AppError('Base URL player harus berupa origin HTTP(S) API yang valid. Atur PLAYER_PUBLIC_URL atau kirim baseUrl.', 400); }
     this.sweep();
     if (this.closed || this.pending >= this.limits.maxPending || this.sessions.size + this.pending >= this.limits.maxSessions) {
       throw new AppError('Player sedang penuh. Coba lagi setelah beberapa saat.', 503);

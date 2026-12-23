@@ -76,7 +76,7 @@ export function createJobRoutes(jobs: JobService, youtube: Pick<YoutubeService, 
     try {
       const parsed = playerSchema.safeParse(req.body);
       if (!parsed.success) throw new AppError('Body harus berisi query lagu dan baseUrl opsional.', 400);
-      const input = { ...parsed.data, baseUrl: parsed.data.baseUrl ?? `${req.protocol}://${req.get('host')}` };
+      const input = parsed.data;
       const job = jobs.submit(JSON.stringify({ type: 'player', ...input }), async signal => {
         const track = await player.prepare(input.query, signal, input.baseUrl);
         return { kind: 'player', data: { ...track, html: buildPlayerHtml(track) }, dispose: () => player.remove(track.id) };
