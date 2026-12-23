@@ -23,6 +23,7 @@
     "canvas": "3.2.0",
     "cheerio": "^1.2.0",
     "cors": "^2.8.6",
+    "domutils": "file:vendor/cheerio-domutils",
     "dotenv": "^17.2.3",
     "emoji-db": "16.0.1",
     "express": "^5.2.1",
@@ -39,6 +40,19 @@
     "winston-daily-rotate-file": "^5.0.0",
     "ws": "8.23.1",
     "zod": "^4.3.6"
+  },
+  "overrides": {
+    "cheerio": {
+      "css-what": "^8.1.0",
+      "dom-serializer": "^3.2.0",
+      "domelementtype": "^3.0.0",
+      "domhandler": "^6.0.1",
+      "domutils": "$domutils",
+      "htmlparser2": "^12.0.0",
+      "parse5": "^8.1.1",
+      "parse5-htmlparser2-tree-adapter": "^8.0.2",
+      "parse5-parser-stream": "^8.1.1"
+    }
   },
   "devDependencies": {
     "@eslint/js": "^9.39.2",

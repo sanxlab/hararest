@@ -8,6 +8,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 COPY package*.json ./
+# Local dependency that npm ci links into node_modules.
+COPY vendor/cheerio-domutils ./vendor/cheerio-domutils
 ENV PUPPETEER_SKIP_DOWNLOAD=true
 RUN npm ci
 
