@@ -15,8 +15,8 @@ import caiRouter from './modules/cai/cai.route';
 const app = express();
 app.set('trust proxy', config.trustProxyHops);
 
-// Turn away direct hits on the herokuapp.com origin (everything but /health).
-app.use(cloudflareOnly(config.requireCloudflare));
+// Turn away requests that skip our Cloudflare zone (everything but /health).
+app.use(cloudflareOnly(config.requireCloudflare, config.originSecrets));
 app.use(helmet());
 // RPG uses same-origin cookies and its own small JSON body limit.
 import { rpgRouter } from './modules/rpg/rpg.route';

@@ -33,7 +33,8 @@ Hanya push ke `main` yang kemudian mengirim **image yang sama** ke
    | `YTDLP_STALL_RESTART_AFTER` | Opsional: jumlah download YouTube berturut-turut yang macet (timeout) sebelum Hararest restart sendiri. Default `3`, `0` untuk mematikan |
    | `BRAVE_SEARCH_API_KEY` | API key Brave bila memakai fitur pencarian |
    | `TRUST_PROXY_HOPS` | `1`, untuk membaca IP client melalui router Heroku. Jika domain diproksikan Cloudflare, tetap `1`: rate limit otomatis memakai `CF-Connecting-IP` hanya bila hop tersebut berasal dari rentang IP Cloudflare. Jangan pakai `2`, karena domain herokuapp.com masih bisa diakses langsung dan `X-Forwarded-For` dapat dipalsukan |
-   | `REQUIRE_CLOUDFLARE` | `1` agar hanya trafik lewat Cloudflare (`api.oohara.dev`) yang dilayani; akses langsung ke `*.herokuapp.com` ditolak kecuali `/health`. Bot dan player sudah memakai domain publik. Kosongkan untuk menonaktifkan tanpa redeploy |
+   | `REQUIRE_CLOUDFLARE` | `1` agar hanya trafik dari IP Cloudflare yang dilayani; akses langsung ke `*.herokuapp.com` ditolak kecuali `/health`. Bot dan player sudah memakai domain publik. Kosongkan untuk menonaktifkan seluruh kunci origin tanpa redeploy |
+   | `CLOUDFLARE_ORIGIN_SECRET` | Rahasia acak (`openssl rand -hex 32`) yang ditambahkan zona Cloudflare kita sebagai header `X-Origin-Secret`. Tanpa ini, pelanggan Cloudflare lain masih bisa meneruskan trafik ke origin. Hanya diperiksa bila `REQUIRE_CLOUDFLARE=1`. Pisahkan dengan koma untuk rotasi. **Pasang aturan Cloudflare dulu**, lihat [Rahasia origin Cloudflare](#rahasia-origin-cloudflare) |
    | `PLAYER_PUBLIC_URL` | Origin HTTPS publik untuk link player, misalnya `https://api.example.com`. Jika kosong, client wajib mengirim `baseUrl` (Kotonehara sudah melakukannya); header `Host` tidak pernah dipakai |
    | `API_KEYS` | Key acak (`openssl rand -hex 32`) yang wajib dikirim bot sebagai header `X-API-Key` ke `/api/*`. Isi nilai yang sama di `HARAREST_API_KEY` Kotonehara. Pisahkan dengan koma untuk rotasi. Wajib diisi sebelum deploy karena server produksi menolak konfigurasi kosong. |
    | `CAI_TOKEN` | Token sesi akun Character.AI **terpisah** untuk `/api/cai` (ambil dengan `node cai.js login` di repo Scrape). Semua user bot chat lewat akun ini, jadi jangan pakai akun pribadi. Kosong berarti `/api/cai` membalas 503 |
@@ -50,6 +51,28 @@ Hanya push ke `main` yang kemudian mengirim **image yang sama** ke
 
 5. Cek `https://<domain-heroku>/health`, lalu ubah `BASEAPI_URL` pada Kotonehara
    ke domain Hararest yang baru. Cookie dan SESSDATA tetap berada di Hararest.
+
+## Rahasia origin Cloudflare
+
+`REQUIRE_CLOUDFLARE=1` hanya memeriksa IP Cloudflare, dan IP itu dipakai bersama
+semua pelanggan Cloudflare. Rahasia ini membuktikan request datang dari zona kita.
+
+**Urutannya penting.** Jika `CLOUDFLARE_ORIGIN_SECRET` diisi sebelum aturan
+Cloudflare aktif, semua request selain `/health` ditolak dengan `403`.
+
+1. Buat rahasia: `openssl rand -hex 32`.
+2. Di dashboard Cloudflare, buka zona domain lalu **Rules**, dan buat
+   **Request Header Transform Rule**:
+   - Cocokkan dengan *Custom filter expression*: `http.host eq "api.oohara.dev"`.
+   - Pilih **Set static**, nama header `X-Origin-Secret`, nilai dari langkah 1.
+     *Set static* menimpa header yang dikirim client.
+3. Setelah aturan aktif, isi `CLOUDFLARE_ORIGIN_SECRET` di Config Vars Heroku.
+4. Periksa `https://api.oohara.dev/`: harus `200`. Jika `403`, hapus Config Var
+   tersebut lalu periksa aturannya. Log server mencatat
+   `Cloudflare request without a valid origin secret`.
+
+Rotasi: isi `lama,baru` di Heroku, ganti nilai di Cloudflare, lalu sisakan `baru`.
+Rahasia ini sama sensitifnya dengan `API_KEYS`; jangan simpan di Git.
 
 ## Migrasi cookies
 
