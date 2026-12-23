@@ -23,8 +23,9 @@ export class ConcurrencyLimiter {
     return { active: this.active, queued: this.waiters.length };
   }
 
-  async run<T>(task: () => Promise<T>): Promise<T> {
-    await this.acquire();
+  /** A caller on a tighter deadline can pass its own maxWaitMs. */
+  async run<T>(task: () => Promise<T>, maxWaitMs = this.options.maxWaitMs): Promise<T> {
+    await this.acquire(maxWaitMs);
     try {
       return await task();
     } finally {
@@ -32,7 +33,7 @@ export class ConcurrencyLimiter {
     }
   }
 
-  private acquire(): Promise<void> {
+  private acquire(maxWaitMs: number): Promise<void> {
     if (this.active < this.options.concurrency) {
       this.active++;
       return Promise.resolve();
@@ -49,7 +50,7 @@ export class ConcurrencyLimiter {
         timer: setTimeout(() => {
           this.waiters.splice(this.waiters.indexOf(waiter), 1);
           reject(new AppError(this.busyMessage, 503));
-        }, this.options.maxWaitMs),
+        }, maxWaitMs),
       };
       waiter.timer.unref();
       this.waiters.push(waiter);

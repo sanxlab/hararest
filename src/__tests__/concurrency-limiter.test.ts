@@ -56,6 +56,21 @@ it('gives up waiting after maxWaitMs without running the task', async () => {
   expect(limiter.stats).toEqual({ active: 0, queued: 0 });
 });
 
+it('lets one caller wait less than the others', async () => {
+  jest.useFakeTimers();
+  const limiter = new ConcurrencyLimiter({ concurrency: 1, maxQueued: 4, maxWaitMs: 60_000 });
+  const gate = deferred();
+  const first = limiter.run(() => gate.promise);
+  const patient = limiter.run(async () => 'patient');
+  const hurried = expect(limiter.run(async () => 'hurried', 1000)).rejects.toMatchObject({ statusCode: 503 });
+  jest.advanceTimersByTime(1000);
+  await hurried;
+  expect(limiter.stats).toEqual({ active: 1, queued: 1 });
+  gate.resolve();
+  await first;
+  await expect(patient).resolves.toBe('patient');
+});
+
 it('frees the slot when a task fails', async () => {
   const limiter = new ConcurrencyLimiter({ concurrency: 1, maxQueued: 1, maxWaitMs: 60_000 });
   await expect(limiter.run(async () => { throw new Error('boom'); })).rejects.toThrow('boom');

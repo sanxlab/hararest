@@ -3,6 +3,7 @@ import rateLimit from 'express-rate-limit';
 import path from 'node:path';
 import { config } from '../../config/default';
 import { clientRateLimitKey } from '../../utils/clientIp';
+import { edgeStatus } from '../../utils/edgeStatus';
 
 type GatewayConfig = { upstream: string; secret: string };
 const routes = new Map([
@@ -108,10 +109,10 @@ export function createRpgRouter(settings: GatewayConfig): Router {
           .getSetCookie()
           .filter((value) => /^(?:__Secure-hara_rpg|hara_rpg_local)=/.test(value));
         if (cookies.length) res.setHeader('Set-Cookie', cookies);
-        res.status(upstream.status).type('json').send(body);
+        res.status(edgeStatus(upstream.status)).type('json').send(body);
       } catch {
         if (!res.destroyed)
-          res.status(502).json({
+          res.status(edgeStatus(502)).json({
             error: {
               code: 'upstream_unavailable',
               message:

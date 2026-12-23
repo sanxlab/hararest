@@ -126,12 +126,19 @@ describe('TikTok', () => {
     });
   });
 
-  it.each(['download', 'trendingFeed', 'userFeed', 'search'] as const)('maps upstream denial in %s to a gateway error', async (method) => {
+  it.each(['download', 'trendingFeed', 'search'] as const)('maps upstream denial in %s to a gateway error', async (method) => {
     mockedAxios.post.mockRejectedValueOnce({ response: { status: 403 }, message: 'Request failed with status code 403' });
     await expect(new TiktokService()[method]('test')).rejects.toMatchObject({
       statusCode: 502, message: expect.stringContaining('403')
     });
     expect(mockedAxios.post).toHaveBeenCalledTimes(1);
+  });
+
+  it('says that search is unavailable while its source demands a browser challenge', async () => {
+    mockedAxios.post.mockRejectedValueOnce({ response: { status: 403, headers: { 'cf-mitigated': 'challenge' } } });
+    await expect(new TiktokService().search('kucing')).rejects.toMatchObject({
+      statusCode: 503, message: 'Pencarian TikTok sedang tidak tersedia karena penyedia datanya menolak akses otomatis.'
+    });
   });
 
   it('keeps video media when images is empty and music metadata is missing', async () => {
@@ -142,9 +149,9 @@ describe('TikTok', () => {
     expect(result.musicInfo.name).toBe('');
   });
 
-  it.each(['userFeed', 'search'] as const)('encodes cursor values in %s', async (method) => {
+  it('encodes cursor values in search', async () => {
     mockedAxios.post.mockResolvedValue({ data: { code: 0, data: { videos: [], cursor: 'next', hasMore: true } } });
-    const result = await new TiktokService()[method]('test', '1&count=999');
+    const result = await new TiktokService().search('test', '1&count=999');
     const params = new URLSearchParams(mockedAxios.post.mock.calls[0][1] as string);
     expect(params.get('count')).toBe('15');
     expect(params.get('cursor')).toBe('1&count=999');

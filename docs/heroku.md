@@ -175,6 +175,9 @@ login Instagram.
   Isi `YTDLP_POT_PROVIDER_URL` dengan alamat yang dapat dijangkau Heroku.
   Tanpa konfigurasi ini, tidak ada server PO token yang disediakan deployment.
 - Log produksi dikirim ke stdout/stderr dan dibaca melalui `heroku logs --tail`.
+- Kegagalan layanan sumber (`502`/`504`) dikirim ke klien sebagai `503`, karena
+  Cloudflare mengganti isi `502` dan `504` dengan halamannya sendiri sehingga pesan
+  kita hilang. Status aslinya ada di log aplikasi, di field `status`.
 - Job, file hasil unduhan, dan sesi player masih lokal pada proses/dyno. Gunakan
   **satu dyno web**; restart/deploy menghilangkan job dan file yang belum diambil.
 - Untuk ekstraksi YouTube yang lama, gunakan endpoint job agar tidak menunggu

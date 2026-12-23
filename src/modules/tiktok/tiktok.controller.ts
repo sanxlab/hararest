@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { TiktokService } from './tiktok.service';
+import { tiktokUserFeed } from './tiktok.user-feed';
 import { AppError } from '../../utils/AppError';
 
 const tiktokService = new TiktokService();
@@ -38,7 +39,7 @@ export const userTiktokHandler = async (req: Request, res: Response, next: NextF
             return next(new AppError('Username is required', 400));
         }
 
-        const data = await tiktokService.userFeed(username, cursor as string);
+        const data = await tiktokUserFeed(username, cursor as string | undefined);
         res.status(200).json({ status: 'success', data });
     } catch (error) {
         next(error);
