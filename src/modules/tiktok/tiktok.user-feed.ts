@@ -12,8 +12,9 @@ const execFilePromise = util.promisify(execFile);
 const PAGE_SIZE = 15;
 // yt-dlp walks every earlier page again to reach a later one.
 const MAX_OFFSET = 150;
-// Together they stay below Heroku's 30 s limit for one request.
-const EMBED_TIMEOUT_MS = 6_000;
+// Together they stay below Heroku's 30 s limit for one request. The embed page
+// may be read twice; it normally answers within a second.
+const EMBED_TIMEOUT_MS = 3_000;
 const QUEUE_WAIT_MS = 5_000;
 const LIST_TIMEOUT_MS = 16_000;
 
@@ -164,11 +165,14 @@ export async function tiktokUserFeed(username: string, cursor?: string): Promise
     throw new AppError('Cursor TikTok tidak valid.', 400);
   }
 
-  const embed = await readEmbed(name);
+  let embed = await readEmbed(name);
   if (embed && !embed.videoList.length) return { lists: [], nextId: '', next: false };
 
   const { videos, failure } = await listWithYtDlp(name, offset);
   if (!videos.length) {
+    // TikTok refuses the embed page now and then, and nothing else tells a missing
+    // account from a failed listing. So ask once more before giving up.
+    if (failure && !embed) embed = await readEmbed(name);
     if (embed && offset === 0) return { lists: fromEmbed(embed, name), nextId: '', next: false };
     if (failure) throw failure;
   }
