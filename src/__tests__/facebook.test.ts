@@ -10,9 +10,11 @@ jest.mock('child_process', () => {
 // The page extractor must never reach the real network from tests.
 jest.mock('../utils/http', () => ({ getPublicPage: jest.fn() }));
 
+import axios from 'axios';
 import supertest from 'supertest';
+import logger from '../utils/logger';
 import { getPublicPage } from '../utils/http';
-import { extractFacebookPageVideos } from '../modules/facebook/facebook.service';
+import { extractFacebookPageVideos, FacebookService } from '../modules/facebook/facebook.service';
 import app from '../app';
 import fetch from 'node-fetch';
 import { execFile } from 'child_process';
@@ -82,6 +84,98 @@ it('explains an age-restricted or login-only video instead of failing genericall
     const response = await supertest(app).get('/api/facebook').query({ url: 'https://www.facebook.com/reel/959282120454830/' });
     expect(response.status).toBe(403);
     expect(response.body.message).toBe('Video ini dibatasi umur atau privat di Facebook, jadi tidak bisa diunduh.');
+});
+
+describe('Facebook lookup through the home helper', () => {
+    const reel = 'https://www.facebook.com/reel/959282120454830/';
+    const blocked = 'Video ini dibatasi umur atau privat di Facebook, jadi tidak bisa diunduh.';
+    const loginRequired = 'ERROR: [facebook] 959282120454830: This video is age-restricted and requires authentication.';
+    const found = JSON.stringify({ thumbnail: 'https://cdn.example.com/t.jpg', formats: [
+        { format_id: 'hd', ext: 'mp4', url: 'https://cdn.example.com/hd.mp4', height: null, vcodec: null, acodec: null, filesize: 2048 },
+        { format_id: '1v', ext: 'mp4', url: 'https://cdn.example.com/silent.mp4', height: 1280, vcodec: 'av01', acodec: 'none', filesize: 1 },
+    ] });
+    let helper: jest.SpyInstance;
+    let warn: jest.SpyInstance;
+
+    const ytDlpFails = (stderr: string) => {
+        mockedExecFile.mockReset();
+        mockedExecFile.mockImplementation((...args: unknown[]) => {
+            (args[args.length - 1] as ExecFileCallback)(Object.assign(new Error('Command failed'), { stderr }), '', stderr);
+            return {} as never;
+        });
+    };
+    // Straight to the service: the API's rate limit is not under test here.
+    const lookup = (url = reel) => new FacebookService().getVideoInfo(url);
+
+    beforeEach(() => {
+        process.env.HOME_HELPER_URL = 'http://100.112.3.60:20129';
+        process.env.HOME_HELPER_TOKEN = 'x'.repeat(43);
+        mockedGetPublicPage.mockReset();
+        mockedGetPublicPage.mockResolvedValue(noVideoPage);
+        ytDlpFails(loginRequired);
+        helper = jest.spyOn(axios, 'request').mockResolvedValue({ status: 200, data: found, headers: {} });
+        warn = jest.spyOn(logger, 'warn');
+    });
+    afterEach(() => {
+        delete process.env.HOME_HELPER_URL;
+        delete process.env.HOME_HELPER_TOKEN;
+        jest.restoreAllMocks();
+    });
+
+    it('asks the helper for a login-only video and skips silent formats', async () => {
+        expect(await lookup()).toEqual({
+            thumbnail: 'https://cdn.example.com/t.jpg',
+            videos: [{ quality: 'hd', url: 'https://cdn.example.com/hd.mp4', size: 2048, fSize: '2.0 KB' }],
+        });
+        expect(helper).toHaveBeenCalledTimes(1);
+        const sent = helper.mock.calls[0][0];
+        expect(sent).toMatchObject({ method: 'POST', url: 'http://100.112.3.60:20129/facebook' });
+        expect(JSON.parse(String(sent.data))).toEqual({ url: reel });
+        // The request must end before Heroku's 30 s router limit.
+        expect(sent.timeout).toBeLessThanOrEqual(22_000);
+    });
+
+    it('sends an https link because the helper refuses anything else', async () => {
+        await lookup('http://www.facebook.com/reel/1/');
+        expect(JSON.parse(String(helper.mock.calls[0][0].data))).toEqual({ url: 'https://www.facebook.com/reel/1/' });
+    });
+
+    it('does not use the account for a failure unrelated to login', async () => {
+        ytDlpFails('ERROR: [facebook] Cannot parse data');
+        await expect(lookup()).rejects.toMatchObject({ statusCode: 502 });
+        expect(helper).not.toHaveBeenCalled();
+    });
+
+    it('keeps the clear message without a warning when no helper is configured', async () => {
+        delete process.env.HOME_HELPER_URL;
+        await expect(lookup()).rejects.toMatchObject({ statusCode: 403, message: blocked });
+        expect(helper).not.toHaveBeenCalled();
+        expect(warn).not.toHaveBeenCalledWith('Facebook home lookup failed', expect.anything());
+    });
+
+    it('keeps the clear message and tells the operator why the helper could not help', async () => {
+        helper.mockResolvedValue({
+            status: 422, data: '{"error":"lookup_failed","detail":"ERROR: [facebook] Cannot parse data"}', headers: {},
+        });
+        await expect(lookup()).rejects.toMatchObject({ statusCode: 403, message: blocked });
+        expect(warn).toHaveBeenCalledWith('Facebook home lookup failed', {
+            status: 422, error: 'lookup_failed', detail: 'ERROR: [facebook] Cannot parse data',
+        });
+    });
+
+    it.each([
+        ['is offline', () => Promise.reject(new Error('connect ETIMEDOUT with Bearer secret'))],
+        ['answers with garbage', () => Promise.resolve({ status: 200, data: '<html>', headers: {} })],
+    ])('keeps the clear message when the helper %s', async (_name, answer) => {
+        helper.mockImplementation(answer);
+        await expect(lookup()).rejects.toMatchObject({ statusCode: 403, message: blocked });
+        expect(warn).toHaveBeenCalledWith('Facebook home lookup failed', { error: 'request_failed' });
+    });
+
+    it('asks the user to retry while the helper is busy', async () => {
+        helper.mockResolvedValue({ status: 429, data: '{"error":"busy"}', headers: {} });
+        await expect(lookup()).rejects.toMatchObject({ statusCode: 503 });
+    });
 });
 
 const pageHtml = [

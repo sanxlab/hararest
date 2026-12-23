@@ -1,0 +1,11 @@
+[Unit]
+Description=Update the home helper's yt-dlp
+After=network-online.target
+
+[Service]
+Type=oneshot
+# yt-dlp verifies the release checksum before it replaces itself.
+ExecStart=/usr/bin/python3 %h/.local/share/hararest-home-helper/yt-dlp --ignore-config -U
+TimeoutStartSec=5min
+NoNewPrivileges=true
+UMask=0077

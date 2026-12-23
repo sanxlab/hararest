@@ -77,6 +77,33 @@ Untuk mengganti cookie cukup unggah ke home server, tanpa restart dyno:
 deploy/home-helper/push-cookies.sh cookies/yt-dlp_cookies.txt
 ```
 
+### Video Facebook yang butuh login
+
+Video yang dibatasi umur tidak bisa dibuka tanpa akun. Untuk video seperti itu
+saja, Hararest meminta home helper (`POST /facebook`) mengulang pencarian dengan
+akun Facebook yang cookies-nya **hanya tersimpan di home server**. Yang kembali ke
+Heroku hanya link video. Tidak ada Config Var tambahan; `HOME_HELPER_URL` dan
+`HOME_HELPER_TOKEN` cukup. Jika helper mati, user mendapat pesan bahwa video
+dibatasi, dan video publik tetap berjalan.
+
+Pakai akun **terpisah** yang sudah terverifikasi dewasa: semua video yang bisa
+dilihat akun itu bisa diunduh lewat bot. Pasang sekali di home server:
+
+```bash
+dir=.local/share/hararest-home-helper
+scp deploy/home-helper/server.py ihsan@192.168.0.5:$dir/
+scp deploy/home-helper/*.service deploy/home-helper/*.timer ihsan@192.168.0.5:.config/systemd/user/
+deploy/home-helper/push-cookies.sh --facebook www.facebook.com_cookies.txt
+ssh ihsan@192.168.0.5 "curl -fsSL -o $dir/yt-dlp https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp &&
+  systemctl --user daemon-reload && systemctl --user enable --now hararest-yt-dlp-update.timer &&
+  systemctl --user restart hararest-home-helper"
+```
+
+`hararest-yt-dlp-update.timer` memperbarui yt-dlp tiap minggu; versi lama sering
+gagal membaca Facebook. Jika log Hararest menulis `Facebook home lookup failed`
+dengan `cookies_unavailable` atau pesan login, ekspor ulang cookies lalu jalankan
+`push-cookies.sh --facebook` lagi, tanpa restart.
+
 ### Opsi B: Config Var base64
 File lokal dyno bersifat sementara. Mengunggah cookie ke satu dyno lewat terminal
 tidak membuatnya tersedia setelah restart/deploy atau pada dyno lain. Cookie

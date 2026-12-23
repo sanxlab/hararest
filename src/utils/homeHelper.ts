@@ -1,6 +1,7 @@
 import axios from 'axios';
 
-// One private home-server origin serves every helper feature (lyrics, cookies).
+// One private home-server origin serves every helper feature (lyrics, cookies,
+// Facebook lookups).
 // The transport is deliberately restricted to a tailnet IPv4 address so the
 // bearer token is never sent anywhere else.
 const TAILNET_IPV4 = /^100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3}$/;
@@ -31,7 +32,7 @@ interface HelperOptions {
 // Returns any 2xx/4xx response so callers can react to 404/412; throws on
 // transport failures and 5xx.
 export async function homeHelperRequest(
-  method: 'GET' | 'PUT',
+  method: 'GET' | 'PUT' | 'POST',
   pathname: string,
   options: HelperOptions & { body?: Buffer; headers?: Record<string, string> },
 ): Promise<{ status: number; data: string; headers: Record<string, unknown> }> {
