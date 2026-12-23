@@ -13,7 +13,7 @@ const port = config.port;
 const server = app.listen(port, () => {
   logger.info(`Server running in ${config.nodeEnv} mode on port ${port}`);
 });
-const closePlayer = attachPlayerWebSocket(server, playerService);
+const closePlayer = attachPlayerWebSocket(server, playerService, config.requireCloudflare);
 homeCookieSync.start();
 
 

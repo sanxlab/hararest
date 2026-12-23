@@ -2,9 +2,10 @@ import { Server, IncomingMessage } from 'node:http';
 import { Duplex } from 'node:stream';
 import { WebSocket, WebSocketServer } from 'ws';
 import { PLAYER_CHUNK_BYTES, PlayerService } from './player.service';
+import { isCloudflareIp } from '../../utils/clientIp';
 import logger from '../../utils/logger';
 
-export function attachPlayerWebSocket(server: Server, service: PlayerService): () => void {
+export function attachPlayerWebSocket(server: Server, service: PlayerService, requireCloudflare = false): () => void {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 1024, perMessageDeflate: false });
   const connections = new Map<string, number>();
   const sweep = setInterval(() => service.sweep(), 30_000);
@@ -18,6 +19,12 @@ export function attachPlayerWebSocket(server: Server, service: PlayerService): (
       socket.on('error', () => {});
       socket.end(`HTTP/1.1 ${status}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
     };
+    if (requireCloudflare) {
+      // The rightmost hop is the address that reached Heroku (a Cloudflare edge
+      // when proxied); a forged header earlier in the chain cannot replace it.
+      const chain = String(req.headers['x-forwarded-for'] || '').split(',').map((part) => part.trim()).filter(Boolean);
+      if (!isCloudflareIp(chain[chain.length - 1])) return reject('403 Forbidden');
+    }
     if (!match) return reject('404 Not Found');
     const id = match[1];
     const session = service.get(id);
