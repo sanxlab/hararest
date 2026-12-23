@@ -7,11 +7,15 @@ import { AppError } from '../../utils/AppError';
 import { FacebookVideoInfo, FacebookVideo } from './facebook.types';
 import { getPublicPage } from '../../utils/http';
 import { scraperProcesses } from '../../utils/scraperProcesses';
+import { homeHelperConfigured, homeHelperRequest } from '../../utils/homeHelper';
 
 const execFilePromise = util.promisify(execFile);
 const allowedFacebookHosts = ['facebook.com', 'fb.watch', 'fb.gg'] as const;
 // yt-dlp's wording for videos Facebook only shows to a logged-in (or age-verified) viewer.
 const FACEBOOK_LOGIN_REQUIRED = /age-restricted|requires authentication|only available for registered users|login required|you must log in/i;
+// Covers the helper's own limits (4 s queue + 16 s yt-dlp) and, with the
+// anonymous attempt before it, still answers within Heroku's 30 s.
+const HOME_LOOKUP_TIMEOUT_MS = 21_000;
 
 export function normalizeFacebookInput(raw: string): string {
   let value = raw.trim();
@@ -58,6 +62,11 @@ interface FacebookYtDlpFormat {
   filesize?: number;
 }
 
+interface FacebookYtDlpDump {
+  thumbnail?: string | null;
+  formats?: FacebookYtDlpFormat[];
+}
+
 export class FacebookService {
   private async resolveShareUrl(url: string): Promise<string> {
     const target = new URL(url);
@@ -100,7 +109,8 @@ export class FacebookService {
     return { thumbnail: thumbnail ? thumbnail.replace(/&amp;/g, '&') : '', videos };
   }
 
-  private async getVideoInfoFromYtDlp(url: string): Promise<FacebookVideoInfo> {
+  // Anonymous lookup on this server; no account is involved.
+  private async dumpAnonymously(url: string): Promise<FacebookYtDlpDump> {
     try {
       const run = await scraperProcesses.run(() => execFilePromise(
         config.youtube.binPath,
@@ -119,7 +129,47 @@ export class FacebookService {
         { timeout: 90000, maxBuffer: 10 * 1024 * 1024 },
       ));
       const stdout = typeof run === 'string' ? run : run.stdout;
-      const data = JSON.parse(stdout) as { thumbnail?: string; formats?: FacebookYtDlpFormat[] };
+      return JSON.parse(stdout) as FacebookYtDlpDump;
+    } catch (error) {
+      const stderr = String((error as { stderr?: unknown })?.stderr ?? '');
+      if (FACEBOOK_LOGIN_REQUIRED.test(stderr)) return this.dumpFromHome(url);
+      throw error;
+    }
+  }
+
+  /**
+   * The home helper repeats the lookup with a logged-in Facebook account. Its
+   * cookies never leave the house; only the video links come back.
+   */
+  private async dumpFromHome(url: string): Promise<FacebookYtDlpDump> {
+    if (homeHelperConfigured()) {
+      try {
+        const response = await homeHelperRequest('POST', '/facebook', {
+          body: Buffer.from(JSON.stringify({ url: url.replace(/^http:/i, 'https:') })),
+          headers: { 'Content-Type': 'application/json' },
+          timeout: HOME_LOOKUP_TIMEOUT_MS,
+          maxBytes: 1024 * 1024,
+        });
+        const reply = JSON.parse(response.data) as FacebookYtDlpDump & { error?: string; detail?: string };
+        if (response.status === 200) return reply;
+        if (response.status === 429) {
+          throw new AppError('Server sedang memproses banyak permintaan. Coba lagi sebentar lagi.', 503);
+        }
+        logger.warn('Facebook home lookup failed', {
+          status: response.status, error: reply.error, detail: reply.detail,
+        });
+      } catch (error) {
+        if (error instanceof AppError) throw error;
+        // The original error may carry the helper's token; never log it.
+        logger.warn('Facebook home lookup failed', { error: 'request_failed' });
+      }
+    }
+    throw new AppError('Video ini dibatasi umur atau privat di Facebook, jadi tidak bisa diunduh.', 403);
+  }
+
+  private async getVideoInfoFromYtDlp(url: string): Promise<FacebookVideoInfo> {
+    try {
+      const data = await this.dumpAnonymously(url);
       // DASH-only video/audio URLs cannot be played as a single downloaded file.
       const formats = Array.isArray(data?.formats)
         ? data.formats.filter(
@@ -156,10 +206,6 @@ export class FacebookService {
       return { thumbnail: typeof data.thumbnail === 'string' ? data.thumbnail : '', videos };
     } catch (error) {
       if (error instanceof AppError) throw error;
-      const stderr = String((error as { stderr?: unknown })?.stderr ?? '');
-      if (FACEBOOK_LOGIN_REQUIRED.test(stderr)) {
-        throw new AppError('Video ini dibatasi umur atau privat di Facebook, jadi tidak bisa diunduh.', 403);
-      }
       logger.warn('Facebook yt-dlp fallback failed', { error });
       throw new AppError('Facebook video could not be retrieved from either extractor.', 502);
     }

@@ -1,5 +1,5 @@
 [Unit]
-Description=Hararest private home helper (lyrics + YouTube cookies)
+Description=Hararest private home helper (lyrics, YouTube cookies, Facebook lookups)
 After=network-online.target
 
 [Service]
@@ -11,8 +11,9 @@ Restart=on-failure
 RestartSec=5
 MemoryHigh=128M
 MemoryMax=192M
-TasksMax=8
-CPUQuota=50%
+TasksMax=16
+# yt-dlp needs a full core: 8 s on an Orange Pi Zero 3, but 28 s at 50%.
+CPUQuota=150%
 NoNewPrivileges=true
 UMask=0077
 

@@ -1,10 +1,12 @@
-"""Private Hararest home helper: lyrics and YouTube cookies on one tailnet URL.
+"""Private Hararest home helper: lyrics, YouTube cookies and Facebook lookups.
 
 Endpoints (all require ``Authorization: Bearer <HOME_HELPER_TOKEN>``):
   GET /health            -> {"ok": true, "cookies": bool}
   GET /lyrics/<videoId>  -> timed YouTube Music lyrics (JSON)
   GET /cookies           -> Netscape cookie file for yt-dlp (text/plain)
   PUT /cookies           -> save yt-dlp rotated cookies (requires matching If-Match ETag)
+  POST /facebook         -> video links for {"url": ...}, looked up with the Facebook
+                            account whose cookies stay here (no endpoint returns them)
 
 Bind exclusively to the tailnet address. Never log credentials or content.
 """
@@ -15,15 +17,30 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
+import threading
 import time
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parent
 TOKEN = os.environ['HOME_HELPER_TOKEN']
 BIND = os.environ['HOME_HELPER_BIND']
 COOKIE_PATH = Path(os.environ.get('HOME_HELPER_COOKIE_PATH') or ROOT / 'cookies.txt')
+FACEBOOK_COOKIE_PATH = ROOT / 'facebook-cookies.txt'
+YTDLP_PATH = ROOT / 'yt-dlp'
 MAX_COOKIE_BYTES = 48 * 1024
+FACEBOOK_HOSTS = ('facebook.com', 'fb.watch', 'fb.gg')
+FACEBOOK_FORMAT_FIELDS = ('format_id', 'ext', 'url', 'height', 'vcodec', 'acodec', 'filesize')
+# Heroku drops a request after 30 s; both limits together must stay below
+# HOME_LOOKUP_TIMEOUT_MS in src/modules/facebook/facebook.service.ts.
+FACEBOOK_WAIT = 4
+FACEBOOK_TIMEOUT = 16
+# Requests run in parallel threads, but each kind of work stays one at a time.
+LYRICS_LOCK = threading.Lock()
+COOKIES_LOCK = threading.Lock()
+FACEBOOK_LOCK = threading.Lock()
 if len(TOKEN) < 32:
     raise SystemExit('helper token too short')
 
@@ -87,6 +104,63 @@ def write_cookies_atomic(data):
         raise
 
 
+def read_facebook_cookies():
+    """Return the Facebook jar only when it holds a login."""
+    try:
+        data = FACEBOOK_COOKIE_PATH.read_bytes()
+    except OSError:
+        return None
+    if not is_netscape_cookies(data):
+        return None
+    rows = [line.removeprefix('#HttpOnly_').split('\t') for line in data.decode('utf-8').splitlines()]
+    names = {row[5] for row in rows if len(row) == 7 and row[0].endswith('facebook.com') and row[6]}
+    return data if {'c_user', 'xs'} <= names else None
+
+
+def is_facebook_url(value):
+    if not isinstance(value, str) or len(value) > 2048:
+        return False
+    try:
+        url = urlsplit(value)
+        host, port = url.hostname or '', url.port
+    except ValueError:
+        return False
+    return (url.scheme == 'https' and port is None and '@' not in url.netloc
+            and any(host == name or host.endswith('.' + name) for name in FACEBOOK_HOSTS))
+
+
+class LookupFailed(Exception):
+    pass
+
+
+def lookup_facebook(url, cookies):
+    """Run yt-dlp with the account and keep only the fields Hararest needs."""
+    with tempfile.TemporaryDirectory(prefix='hararest-facebook-') as directory:
+        # yt-dlp rewrites its jar on exit; a copy keeps a bad reply from logging the account out.
+        jar = Path(directory) / 'cookies.txt'
+        with os.fdopen(os.open(jar, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), 'wb') as handle:
+            handle.write(cookies)
+        try:
+            result = subprocess.run(
+                [sys.executable, str(YTDLP_PATH), '--ignore-config', '--no-cache-dir', '--use-extractors', 'facebook.*',
+                 '--no-playlist', '--skip-download', '--socket-timeout', '10', '--retries', '1',
+                 '--cookies', str(jar), '--dump-single-json', '--', url],
+                env={'PATH': os.environ.get('PATH', os.defpath), 'HOME': directory},
+                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=FACEBOOK_TIMEOUT)
+        except subprocess.TimeoutExpired:
+            raise LookupFailed('timeout') from None
+    if result.returncode != 0:
+        error = re.search(r'^ERROR:.*$', result.stderr.decode('utf-8', 'replace'), re.MULTILINE)
+        raise LookupFailed(error[0][:300] if error else 'no error line')
+    try:
+        data = json.loads(result.stdout)
+        # yt-dlp repeats cookies and headers inside each format; never forward those.
+        return {'thumbnail': data.get('thumbnail'),
+                'formats': [{key: item.get(key) for key in FACEBOOK_FORMAT_FIELDS} for item in data['formats']]}
+    except (ValueError, KeyError, TypeError, AttributeError):
+        raise LookupFailed('unusable output') from None
+
+
 def etag_for(data):
     return f'"{hashlib.sha256(data).hexdigest()}"'
 
@@ -120,7 +194,9 @@ class Handler(BaseHTTPRequestHandler):
         if not self.authorized():
             return self.reply(401, {'error': 'unauthorized'})
         if self.path == '/health':
-            return self.reply(200, {'ok': True, 'cookies': read_cookies() is not None})
+            return self.reply(200, {
+                'ok': True, 'cookies': read_cookies() is not None, 'facebook': read_facebook_cookies() is not None,
+            })
         if self.path == '/cookies':
             data = read_cookies()
             if data is None:
@@ -131,13 +207,44 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(404, {'error': 'not_found'})
         try:
             env = {**os.environ, 'HARAREST_YTMUSIC_COOKIE_PATH': str(COOKIE_PATH)}
-            result = subprocess.run([sys.executable, str(ROOT / 'ytmusic_lyrics.py'), match[1]], env=env,
-                                    stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=15, check=True)
+            with LYRICS_LOCK:
+                result = subprocess.run([sys.executable, str(ROOT / 'ytmusic_lyrics.py'), match[1]], env=env,
+                                        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=15, check=True)
             if len(result.stdout) > 256 * 1024:
                 raise ValueError()
             value = json.loads(result.stdout)
         except (subprocess.SubprocessError, ValueError):
             return self.reply(502, {'error': 'lookup_failed'})
+        return self.reply(200, value)
+
+    def do_POST(self):
+        if not self.authorized():
+            return self.reply(401, {'error': 'unauthorized'})
+        if self.path != '/facebook':
+            return self.reply(404, {'error': 'not_found'})
+        try:
+            length = int(self.headers.get('Content-Length', ''))
+        except ValueError:
+            return self.reply(411, {'error': 'length_required'})
+        if length > 4096:
+            return self.reply(413, {'error': 'invalid_length'})
+        try:
+            url = json.loads(self.rfile.read(max(length, 0)))['url']
+        except (ValueError, KeyError, TypeError):
+            return self.reply(400, {'error': 'invalid_request'})
+        if not is_facebook_url(url):
+            return self.reply(400, {'error': 'invalid_url'})
+        cookies = read_facebook_cookies()
+        if cookies is None:
+            return self.reply(404, {'error': 'cookies_unavailable'})
+        if not FACEBOOK_LOCK.acquire(timeout=FACEBOOK_WAIT):
+            return self.reply(429, {'error': 'busy'})
+        try:
+            value = lookup_facebook(url, cookies)
+        except LookupFailed as error:
+            return self.reply(422, {'error': 'lookup_failed', 'detail': str(error)})
+        finally:
+            FACEBOOK_LOCK.release()
         return self.reply(200, value)
 
     def do_PUT(self):
@@ -154,19 +261,21 @@ class Handler(BaseHTTPRequestHandler):
         data = self.rfile.read(length)
         if len(data) != length or not is_netscape_cookies(data) or not has_youtube_login(data):
             return self.reply(400, {'error': 'invalid_cookies'})
-        current = read_cookies()
         if_match = self.headers.get('If-Match', '').strip()
-        if current is None or not if_match or not hmac.compare_digest(if_match, etag_for(current)):
-            return self.reply(412, {'error': 'precondition_failed'})
-        try:
-            write_cookies_atomic(data)
-        except OSError:
-            return self.reply(500, {'error': 'write_failed'})
+        with COOKIES_LOCK:
+            current = read_cookies()
+            if current is None or not if_match or not hmac.compare_digest(if_match, etag_for(current)):
+                return self.reply(412, {'error': 'precondition_failed'})
+            try:
+                write_cookies_atomic(data)
+            except OSError:
+                return self.reply(500, {'error': 'write_failed'})
         return self.reply(200, {'ok': True}, etag=etag_for(data))
 
 
-class Server(HTTPServer):
+class Server(ThreadingHTTPServer):
     request_queue_size = 4
 
 
-Server((BIND, 20129), Handler).serve_forever()
+if __name__ == '__main__':
+    Server((BIND, 20129), Handler).serve_forever()
