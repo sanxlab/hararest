@@ -179,7 +179,7 @@ describe('GET /api/tiktok/user', () => {
 
   it.each([
     ['is refused', () => embedPage.mockRejectedValue({ response: { status: 403 } })],
-    ['times out', () => embedPage.mockRejectedValue(new Error('timeout of 6000ms exceeded'))],
+    ['times out', () => embedPage.mockRejectedValue(new Error('timeout of 3000ms exceeded'))],
     ['is a challenge page', () => embedPage.mockResolvedValue({ status: 200, headers: {}, data: '<html>_wafchallengeid</html>' })],
     ['has broken data', () => embedPage.mockResolvedValue({ status: 200, headers: {}, data: '<script id="__FRONTITY_CONNECT_STATE__">{oops</script>' })],
   ])('still tries yt-dlp when the embed page %s', async (_case, arrange) => {
@@ -193,6 +193,42 @@ describe('GET /api/tiktok/user', () => {
     const failed = await get({ username: 'khaby.lame' });
     expect(failed.status).toBe(503);
     expect(failed.body.message).toBe('Daftar video TikTok sedang tidak bisa diambil. Coba lagi nanti.');
+  });
+
+  // From Heroku, about three in ten reads of the embed page fail, and asking again helps.
+  describe('when the embed page cannot be read at first', () => {
+    beforeEach(() => { embedPage.mockRejectedValueOnce({ response: { status: 429 } }); });
+
+    it.each<Record<string, string>>([{}, { cursor: '15' }])('still says that the account is missing or private (%j)', async (page) => {
+      embedPage.mockRejectedValue({ response: { status: 400 } });
+      answer('', new Error('Command failed'), 'ERROR: Unable to extract secondary user ID');
+      const response = await get({ username: 'tidak.ada', ...page });
+      expect(response.status).toBe(404);
+      expect(response.body.message).toBe('Akun TikTok tidak ditemukan atau bersifat privat.');
+    });
+
+    it('still falls back to its posts when yt-dlp is refused', async () => {
+      answer('', new Error('Command failed'), 'ERROR: HTTP Error 403: Forbidden');
+      const response = await get({ username: 'khaby.lame' });
+      expect(response.status).toBe(200);
+      expect(response.body.data.lists.map((post: { id: string }) => post.id)).toEqual(['1', '2']);
+    });
+
+    it('does not read it again when yt-dlp lists the posts', async () => {
+      answer(lines(1, 3));
+      expect((await get({ username: 'khaby.lame' })).body.data.lists).toHaveLength(3);
+      expect(embedPage).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  // Heroku cuts a request off after 30 seconds. The wait for a slot is 5 seconds, see the last test.
+  it('has time for every step, even when each one runs into its limit', async () => {
+    embedPage.mockRejectedValue(new Error('timeout exceeded'));
+    answer('', Object.assign(new Error('Command failed'), { killed: true, signal: 'SIGKILL' }));
+    expect((await get({ username: 'khaby.lame' })).status).toBe(503);
+    const reads = embedPage.mock.calls.map(([, options]: [string, { timeout: number }]) => options.timeout);
+    const listing = (ytDlp.mock.calls[0][2] as { timeout: number }).timeout;
+    expect(reads.reduce((total, limit) => total + limit, 5_000 + listing)).toBeLessThanOrEqual(28_000);
   });
 
   it.each(['--exec=id', 'a b', '../admin', 'a/b', 'a?b', 'kucing🐱', 'a'.repeat(25), '@'])('rejects the username %p before any request', async (username) => {
