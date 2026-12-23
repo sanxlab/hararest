@@ -125,6 +125,17 @@ function testApp() {
   return app;
 }
 
+it('never takes the player address from the Host header', async () => {
+  service = new PlayerService(youtube, '');
+  const send = (body: object) => supertest(testApp()).post('/api/player/sessions').set('Host', 'evil.example').send(body);
+  const refused = await send({ query: URL_A });
+  expect(refused.status).toBe(400);
+  expect(refused.body.message).toContain('PLAYER_PUBLIC_URL');
+  expect(youtube.downloadAudio).not.toHaveBeenCalled();
+  const accepted = await send({ query: URL_A, baseUrl: 'https://api.example.com' });
+  expect(accepted.body.data.playerUrl).toMatch(/^https:\/\/api\.example\.com\/player\//);
+});
+
 it('returns a usable session and escapes metadata in both HTML text and embedded JSON', async () => {
   const attack = '</script><script>window.injected=true</script>';
   youtube.getInfo.mockResolvedValue({ title: attack, duration: 19, channel: { name: '<img src=x onerror=alert(1)>' } } as VideoInfo);

@@ -57,6 +57,7 @@ Jika Anda ingin menjalankan aplikasi dengan menggunakan Docker tanpa harus mengo
    ```bash
    cp .env.example .env
    ```
+   Isi `API_KEYS` di `.env` dengan hasil `openssl rand -hex 32`. Gunakan nilai yang sama untuk `HARAREST_API_KEY` di Kotonehara. Dalam mode produksi, server tidak akan berjalan tanpa kunci yang valid.
 3. Lakukan proses *build* dan jalankan kontainer:
    ```bash
    docker compose up -d --build

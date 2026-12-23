@@ -1,6 +1,7 @@
+import axios from 'axios';
 import * as cheerio from 'cheerio';
 import { AppError } from '../../utils/AppError';
-import { readResponseText } from '../../utils/readResponse';
+import { publicHttpAgent, publicHttpsAgent } from '../../utils/publicAgent';
 import { ThreadsDownloadResult, ThreadsMediaItem, ThreadsMediaType } from './threads.types';
 
 const THREADSTER_HOME = 'https://threadster.app/';
@@ -40,32 +41,36 @@ export class ThreadsService {
         }
     }
 
-    private async fetchWithTimeout(url: string, options: RequestInit, timeoutMs: number): Promise<Response> {
-        return fetch(url, { ...options, redirect: 'error', signal: AbortSignal.timeout(timeoutMs) });
-    }
-
-    private extractCookieHeader(response: Response): string {
-        const headers = response.headers as Headers & { getSetCookie?: () => string[] };
-        const setCookies =
-            typeof headers.getSetCookie === 'function'
-                ? headers.getSetCookie()
-                : this.splitSetCookieHeader(headers.get('set-cookie') || '');
-
-        return setCookies
-            .map((cookie) => cookie.split(';')[0].trim())
-            .filter(Boolean)
-            .join('; ');
-    }
-
-    private splitSetCookieHeader(header: string): string[] {
-        if (!header) return [];
-        return header.split(/,(?=\s*[^;,]+=)/g);
-    }
-
-    private assertOk(response: Response, message: string): void {
-        if (!response.ok) {
-            throw new AppError(`${message}: HTTP ${response.status} ${response.statusText}`, 502);
+    /** Opens a Threadster page. The socket agent refuses private addresses, and redirects are not followed. */
+    private async requestPage(url: string, failure: string, cookie = '', form?: URLSearchParams) {
+        const response = await axios.request<string>({
+            url,
+            method: form ? 'POST' : 'GET',
+            data: form?.toString(),
+            responseType: 'text',
+            timeout: DEFAULT_TIMEOUT_MS,
+            signal: AbortSignal.timeout(DEFAULT_TIMEOUT_MS),
+            maxContentLength: 5 * 1024 * 1024,
+            maxRedirects: 0,
+            proxy: false,
+            httpAgent: publicHttpAgent,
+            httpsAgent: publicHttpsAgent,
+            validateStatus: () => true,
+            headers: {
+                'user-agent': USER_AGENT,
+                accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+                ...(form ? {
+                    'content-type': 'application/x-www-form-urlencoded',
+                    origin: 'https://threadster.app',
+                    referer: THREADSTER_HOME
+                } : {}),
+                ...(cookie ? { cookie } : {})
+            }
+        });
+        if (response.status < 200 || response.status >= 300) {
+            throw new AppError(`${failure}: HTTP ${response.status} ${response.statusText}`, 502);
         }
+        return response;
     }
 
     private cleanText(value: string): string {
@@ -164,40 +169,14 @@ export class ThreadsService {
         }
 
         try {
-            const homeResponse = await this.fetchWithTimeout(
-                THREADSTER_HOME,
-                {
-                    headers: {
-                        'user-agent': USER_AGENT,
-                        accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
-                    }
-                },
-                DEFAULT_TIMEOUT_MS
-            );
-            this.assertOk(homeResponse, 'Failed to open Threadster home page');
-
-            const cookie = this.extractCookieHeader(homeResponse);
-            await homeResponse.body?.cancel();
-            const body = new URLSearchParams({ url: sourceUrl });
-            const downloadResponse = await this.fetchWithTimeout(
+            const home = await this.requestPage(THREADSTER_HOME, 'Failed to open Threadster home page');
+            const cookie = (home.headers['set-cookie'] ?? []).map((value) => value.split(';')[0].trim()).filter(Boolean).join('; ');
+            const { data: html } = await this.requestPage(
                 THREADSTER_DOWNLOAD,
-                {
-                    method: 'POST',
-                    body,
-                    headers: {
-                        'user-agent': USER_AGENT,
-                        accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-                        'content-type': 'application/x-www-form-urlencoded',
-                        origin: 'https://threadster.app',
-                        referer: THREADSTER_HOME,
-                        ...(cookie ? { cookie } : {})
-                    }
-                },
-                DEFAULT_TIMEOUT_MS
+                'Failed to scrape Threadster download page',
+                cookie,
+                new URLSearchParams({ url: sourceUrl })
             );
-            this.assertOk(downloadResponse, 'Failed to scrape Threadster download page');
-
-            const html = await readResponseText(downloadResponse);
             const items = this.parseResultPage(html);
 
             if (items.length === 0) {

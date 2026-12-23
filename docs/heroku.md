@@ -33,8 +33,8 @@ Hanya push ke `main` yang kemudian mengirim **image yang sama** ke
    | `YTDLP_STALL_RESTART_AFTER` | Opsional: jumlah download YouTube berturut-turut yang macet (timeout) sebelum Hararest restart sendiri. Default `3`, `0` untuk mematikan |
    | `BRAVE_SEARCH_API_KEY` | API key Brave bila memakai fitur pencarian |
    | `TRUST_PROXY_HOPS` | `1`, untuk membaca IP client melalui router Heroku. Jika domain diproksikan Cloudflare, tetap `1`: rate limit otomatis memakai `CF-Connecting-IP` hanya bila hop tersebut berasal dari rentang IP Cloudflare. Jangan pakai `2`, karena domain herokuapp.com masih bisa diakses langsung dan `X-Forwarded-For` dapat dipalsukan |
-   | `PLAYER_PUBLIC_URL` | Opsional: origin HTTPS publik, misalnya `https://api.example.com` |
-   | `API_KEYS` | Key acak (`openssl rand -hex 32`) yang wajib dikirim bot sebagai header `X-API-Key` ke `/api/*`. Isi nilai yang sama di `HARAREST_API_KEY` Kotonehara. Pisahkan dengan koma untuk rotasi. Kosong berarti `/api` terbuka |
+   | `PLAYER_PUBLIC_URL` | Origin HTTPS publik untuk link player, misalnya `https://api.example.com`. Jika kosong, client wajib mengirim `baseUrl` (Kotonehara sudah melakukannya); header `Host` tidak pernah dipakai |
+   | `API_KEYS` | Key acak (`openssl rand -hex 32`) yang wajib dikirim bot sebagai header `X-API-Key` ke `/api/*`. Isi nilai yang sama di `HARAREST_API_KEY` Kotonehara. Pisahkan dengan koma untuk rotasi. Wajib diisi sebelum deploy karena server produksi menolak konfigurasi kosong. |
    | `CAI_TOKEN` | Token sesi akun Character.AI **terpisah** untuk `/api/cai` (ambil dengan `node cai.js login` di repo Scrape). Semua user bot chat lewat akun ini, jadi jangan pakai akun pribadi. Kosong berarti `/api/cai` membalas 503 |
 
    Jangan salin seluruh `.env` lokal. Image sudah menentukan `YTDLP_PATH`,

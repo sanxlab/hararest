@@ -106,6 +106,14 @@ it('prepares player sessions on the shared queue and returns HTML with the API o
   expect(prepare).toHaveBeenCalledWith('song', expect.any(AbortSignal), 'http://127.0.0.1:1337');
 });
 
+it('never takes the player address from the Host header', async () => {
+  player.close();
+  player = new PlayerService({ search: jest.fn(), getInfo: jest.fn(), downloadAudio: jest.fn() }, '');
+  const response = await supertest(app()).post('/api/player/jobs').set('Host', 'evil.example').send({ query: 'song' });
+  expect(response.status).toBe(202);
+  expect(await ready(response.body.data.id)).toMatchObject({ state: 'failed', error: expect.stringContaining('PLAYER_PUBLIC_URL') });
+});
+
 it.each([
   {}, { url: source, format: 'exe' }, { url: 'http://localhost/private', format: 'audio' },
   { url: 'https://youtube.com.evil.test/v', format: 'audio' }, { url: 'https://user:pass@youtube.com/v', format: 'audio' },

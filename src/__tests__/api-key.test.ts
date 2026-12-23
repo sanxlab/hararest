@@ -19,6 +19,40 @@ describe('parseApiKeys', () => {
   });
 });
 
+describe('startup configuration', () => {
+  beforeEach(() => {
+    jest.doMock('dotenv', () => ({ config: jest.fn() }));
+  });
+  afterEach(() => {
+    jest.dontMock('dotenv');
+    jest.restoreAllMocks();
+  });
+
+  function loadKeys(nodeEnv: string, keys?: string) {
+    const env: NodeJS.ProcessEnv = { ...process.env, NODE_ENV: nodeEnv, API_KEYS: keys };
+    if (keys === undefined) delete env.API_KEYS;
+    jest.replaceProperty(process, 'env', env);
+    let result: string[] = [];
+    jest.isolateModules(() => {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      result = require('../config/default').config.apiKeys;
+    });
+    return result;
+  }
+
+  it.each([undefined, '', '  ', ', ,', 'short'])('rejects invalid production keys (%p)', (keys) => {
+    expect(() => loadKeys('production', keys)).toThrow('API_KEYS');
+  });
+
+  it('allows production key rotation', () => {
+    expect(loadKeys('production', `${KEY},${NEXT_KEY}`)).toEqual([KEY, NEXT_KEY]);
+  });
+
+  it.each(['development', 'test'])('allows empty keys in %s', (mode) => {
+    expect(loadKeys(mode, '')).toEqual([]);
+  });
+});
+
 describe('createApiKeyAuth', () => {
   it('lets every request through while no key is configured', () => {
     const next = jest.fn();

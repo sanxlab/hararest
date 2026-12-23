@@ -1,3 +1,5 @@
+FROM docker.io/tailscale/tailscale@sha256:72c1e19e0aedca96b8533bbb0b4368564410ff20b17e53b804eb6c1f04a31be4 AS tailscale
+
 FROM node:22-bookworm AS builder
 
 WORKDIR /app
@@ -41,8 +43,8 @@ RUN python3 -m venv /opt/media-fallback && \
 # in the same virtual environment lets yt-dlp discover the plugin at runtime.
 RUN python3 -m venv /opt/yt-dlp && \
     /opt/yt-dlp/bin/pip install --no-cache-dir --upgrade \
-        'yt-dlp[default]>=2025.05.22' \
-        bgutil-ytdlp-pot-provider && \
+        'yt-dlp[default]==2026.12.12' \
+        bgutil-ytdlp-pot-provider==2.0.2 && \
     ln -s /opt/yt-dlp/bin/yt-dlp /usr/local/bin/yt-dlp
 
 RUN printf '%s\n' \
@@ -50,8 +52,8 @@ RUN printf '%s\n' \
     '--remote-components ejs:github' \
     > /etc/yt-dlp.conf
 
-COPY --from=docker.io/tailscale/tailscale:stable /usr/local/bin/tailscale /app/tailscale
-COPY --from=docker.io/tailscale/tailscale:stable /usr/local/bin/tailscaled /app/tailscaled
+COPY --from=tailscale /usr/local/bin/tailscale /app/tailscale
+COPY --from=tailscale /usr/local/bin/tailscaled /app/tailscaled
 COPY tailscale.sh /app/tailscale.sh
 RUN chmod 755 /app/tailscale.sh
 

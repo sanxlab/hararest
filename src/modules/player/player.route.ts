@@ -16,8 +16,7 @@ export function createPlayerRouters(service: PlayerService) {
     req.setTimeout(10 * 60_000);
     res.setTimeout(10 * 60_000);
     try {
-      const baseUrl = req.body?.baseUrl ?? `${req.protocol}://${req.get('host')}`;
-      const track = await service.prepare(req.body?.query, signal, baseUrl);
+      const track = await service.prepare(req.body?.query, signal, req.body?.baseUrl);
       if (signal.aborted || res.destroyed) {
         service.remove(track.id);
         return;

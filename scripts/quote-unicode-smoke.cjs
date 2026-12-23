@@ -27,7 +27,7 @@ function fontInfo(pattern) {
 
   const response = await fetch('http://127.0.0.1:18080/api/quote/generate', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'X-API-Key': process.env.API_KEYS },
     body: JSON.stringify({
       type: 'quote', format: 'png', backgroundColor: '#FFFFFF', width: 512, height: 512, scale: 2,
       messages: [{ avatar: true, from: { id: 123, name: '~ おおはら ことね', photo: { url: '' } }, text, entities: [] }],
