@@ -75,6 +75,9 @@ const ConfigSchema = z.object({
         }
       }, 'YTDLP_POT_PROVIDER_URL must be an HTTP(S) URL without credentials, query, or fragment.'),
   }),
+}).refine(({ nodeEnv, apiKeys }) => nodeEnv !== 'production' || apiKeys.length > 0, {
+  path: ['apiKeys'],
+  message: 'API_KEYS is required in production.',
 });
 
 export const config = ConfigSchema.parse({

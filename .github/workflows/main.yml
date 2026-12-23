@@ -51,7 +51,7 @@ jobs:
       - name: Smoke test as a non-root Heroku-style user
         run: |
           docker run --detach --name hararest-ci --user 12345:12345 \
-            --publish 127.0.0.1:18080:18080 --env PORT=18080 --env TRUST_PROXY_HOPS=1 \
+            --publish 127.0.0.1:18080:18080 --env API_KEYS="$(openssl rand -hex 32)" --env PORT=18080 --env TRUST_PROXY_HOPS=1 \
             --env YTDLP_COOKIES_BASE64="$(printf '# Netscape HTTP Cookie File\n.youtube.com\tTRUE\t/\tTRUE\t2147483647\tfixture\tci-only\n' | base64 -w0)" \
             hararest:ci
           for attempt in $(seq 1 30); do

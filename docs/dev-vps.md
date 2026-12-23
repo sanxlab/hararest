@@ -15,7 +15,8 @@ account so the workflow can read it:
     sudo -u "$RUNNER_USER" nano /opt/oohara/hararest-dev.env
 
 Copy the required settings from .env.example into that file and fill in the
-real values. PORT should be 1337. Put optional YouTube and Instagram cookie
+real values. The container runs in production mode. Set API_KEYS to a dedicated
+dev key matching the dev bot’s HARAREST_API_KEY before deploying. PORT should be 1337. Put optional YouTube and Instagram cookie
 files in /opt/oohara/hararest-cookies/.
 
 The deployment creates or reuses the Docker network oohara-dev, builds

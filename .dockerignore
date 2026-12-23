@@ -9,7 +9,7 @@ logs
 .github
 bin
 *.log
-www.instagram.com_cookies*.txt
-cookies
-cookies.txt
-*.cookies.base64
+**/.browser_profile
+**/cookies
+**/*cookies*.txt
+**/*.cookies.base64
