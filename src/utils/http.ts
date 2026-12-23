@@ -14,7 +14,7 @@ export async function getPublicPage<T>(
     await assertPublicUrl(target, allowedHosts);
     const response = await axios.get<T>(target, {
       ...options,
-      timeout: 15000,
+      timeout: options.timeout ?? 15000,
       maxContentLength: 5 * 1024 * 1024,
       maxRedirects: 0,
       proxy: false,

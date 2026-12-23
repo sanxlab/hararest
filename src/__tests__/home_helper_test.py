@@ -50,10 +50,18 @@ def video(video_id):
     return {"media": {"__typename": "Video", "id": video_id}}
 
 
-def page(*stories, story_id=""):
+def photo(photo_id, **sizes):
+    """sizes maps a Facebook field to a width; the link tells which one was chosen."""
+    return {"media": {"__typename": "Photo", "id": photo_id, **{
+        field: {"uri": f"https://scontent.xx.fbcdn.net/{photo_id}-{width}.jpg", "width": width, "height": width * 2}
+        for field, width in sizes.items()
+    }}}
+
+
+def page(*stories, story_id="", user="100000000000001"):
     """A logged-in Facebook page: every story sits in its own JSON script."""
     scripts = [{"require": [{"result": {"data": {"node": story}}}]} for story in stories]
-    scripts.append({"route": {"props": {"storyID": story_id}}})
+    scripts.append({"route": {"props": {"storyID": story_id}}, "USER_ID": user})
     return "<html>" + "".join(
         f'<script type="application/json" data-sjs>{json.dumps(script)}</script>' for script in scripts
     ) + '<script type="application/json">broken</script></html>'
@@ -78,6 +86,11 @@ class FacebookLookupTest(unittest.TestCase):
             patcher = patch.object(helper, name, value)
             patcher.start()
             self.addCleanup(patcher.stop)
+        self.pages = {}
+        self.opened = []
+        patcher = patch.object(helper, "open_page", self.open_page)
+        patcher.start()
+        self.addCleanup(patcher.stop)
         self.yt_dlp(stdout=json.dumps(DUMP))
         self.server = helper.Server(("127.0.0.1", 0), helper.Handler)
         thread = threading.Thread(target=self.server.serve_forever, daemon=True)
@@ -85,6 +98,16 @@ class FacebookLookupTest(unittest.TestCase):
         self.addCleanup(thread.join)
         self.addCleanup(self.server.server_close)
         self.addCleanup(self.server.shutdown)
+
+    def open_page(self, url, jar, timeout):
+        """Stand in for Facebook: answer with the page a test prepared for this link."""
+        self.opened.append(url)
+        self.assertIn("fixture-secret", Path(jar).read_text())
+        self.assertGreater(timeout, 0)
+        for part, (final, html) in self.pages.items():
+            if part in url:
+                return final or url, html
+        raise OSError("unreachable")
 
     def yt_dlp(self, stdout="", stderr="", code=0, sleep=0, page=""):
         """Install a stand-in yt-dlp that records how it was called."""
@@ -121,6 +144,7 @@ class FacebookLookupTest(unittest.TestCase):
                 "format_id": "hd", "ext": "mp4", "url": "https://video.xx.fbcdn.net/hd.mp4",
                 "height": 1280, "vcodec": "h264", "acodec": "aac", "filesize": 10,
             }],
+            "images": [], "photoCount": 0,
         })
         self.assertNotIn("fixture-secret", body)
 
@@ -142,6 +166,7 @@ class FacebookLookupTest(unittest.TestCase):
         """Look url up while yt-dlp reports these videos; return the format ids that come back."""
         videos = [{"id": item, "thumbnail": f"https://x/{item}", "formats": [{"format_id": item}]} for item in video_ids]
         self.yt_dlp(stdout=json.dumps(videos[0] if len(videos) == 1 else {"entries": videos}), page=page_html)
+        self.pages = {"facebook.com": (None, page_html)}
         status, body = self.request(body=json.dumps({"url": url}))
         value = json.loads(body)
         return [item["format_id"] for item in value["formats"]] if status == 200 else (status, value)
@@ -151,10 +176,9 @@ class FacebookLookupTest(unittest.TestCase):
     NONE = (422, {"error": "lookup_failed", "detail": "No video found in this post"})
 
     def test_never_returns_a_video_from_the_news_feed(self):
-        photo = {"post_id": "3233190670208056", "attached_story": {"attachments": [{"media": {"__typename": "Photo", "id": "1"}}]}}
-        self.assertEqual(self.lookup(POST, page(photo, FEED), "1519268287058055"), self.NONE)
+        story = {"post_id": "3233190670208056", "attached_story": {"attachments": [{"media": {"__typename": "Photo", "id": "1"}}]}}
+        self.assertEqual(self.lookup(POST, page(story, FEED), "1519268287058055"), self.NONE)
         self.assertEqual(self.lookup(POST, page(FEED), "1519268287058055"), self.NONE)
-        self.assertEqual(self.lookup(POST, "", "1519268287058055"), self.NONE)
 
     def test_never_returns_a_video_from_the_comments(self):
         story = {"post_id": "3233190670208056", "attachments": [],
@@ -182,6 +206,94 @@ class FacebookLookupTest(unittest.TestCase):
         self.assertEqual(self.lookup(url, page(own, FEED, story_id=story_id), "55"), ["55"])
         self.assertEqual(self.lookup(url, page(own, FEED, story_id=story_id), "1519268287058055"), self.NONE)
         self.assertEqual(self.lookup(url, page(own, FEED, story_id="broken"), "55"), self.NONE)
+
+    def photos(self, url=POST):
+        """Return the photo names and the photo count for url."""
+        status, body = self.request(body=json.dumps({"url": url}))
+        value = json.loads(body)
+        if status != 200:
+            return status, value
+        return [item["url"].rsplit("/", 1)[1] for item in value["images"]], value["photoCount"]
+
+    def test_returns_a_shared_photo_in_full_size_without_starting_yt_dlp(self):
+        shared = {"post_id": "3233190670208056", "attached_story": {"post_id": "9", "attachments": [photo("71", photo_image=516)]}}
+        self.pages = {"story.php": (None, page(shared, FEED)), "/photo/?fbid=71": (None, page(photo("71", image=1198)))}
+        status, body = self.request(body=json.dumps({"url": POST}))
+        self.assertEqual((status, json.loads(body)), (200, {
+            "thumbnail": "https://scontent.xx.fbcdn.net/71-1198.jpg", "formats": [], "photoCount": 1,
+            "images": [{"url": "https://scontent.xx.fbcdn.net/71-1198.jpg", "width": 1198, "height": 2396}],
+        }))
+        self.assertFalse(self.seen.exists())
+
+    def test_keeps_the_small_photo_when_the_photo_page_fails(self):
+        self.pages = {"story.php": (None, page({"post_id": "3233190670208056", "attachments": [photo("71", photo_image=516)]}))}
+        self.assertEqual(self.photos(), (["71-516.jpg"], 1))
+
+    def test_returns_an_album_in_order(self):
+        album = {"post_id": "3233190670208056", "attachments": [{"all_subattachments": {"count": 3, "nodes": [
+            photo("73", image=472, viewer_image=1080), photo("71", image=472, viewer_image=1080), photo("72", viewer_image=1080),
+        ]}}]}
+        self.pages = {"story.php": (None, page(album, FEED))}
+        self.assertEqual(self.photos(), (["73-1080.jpg", "71-1080.jpg", "72-1080.jpg"], 3))
+        self.assertEqual(len(self.opened), 1)
+
+    def test_completes_a_long_album_from_its_set_page(self):
+        album = {"post_id": "3233190670208056", "attachments": [{"mediaset_token": "pcb.99", "all_subattachments": {
+            "count": 4, "nodes": [photo("71", viewer_image=1080), photo("72", viewer_image=1080)]}}]}
+        rest = [photo(item, image=960) for item in ("71", "72", "73", "74")]
+        self.pages = {"story.php": (None, page(album)), "/media/set/?set=pcb.99": (None, page(*rest))}
+        self.assertEqual(self.photos(), (["71-1080.jpg", "72-1080.jpg", "73-960.jpg", "74-960.jpg"], 4))
+
+    def test_reports_the_real_count_when_the_set_page_fails(self):
+        album = {"post_id": "3233190670208056", "attachments": [{"mediaset_token": "pcb.99", "all_subattachments": {
+            "count": 4, "nodes": [photo("71", viewer_image=1080), photo("72", viewer_image=1080)]}}]}
+        self.pages = {"story.php": (None, page(album))}
+        self.assertEqual(self.photos(), (["71-1080.jpg", "72-1080.jpg"], 4))
+
+    def test_returns_only_the_linked_photo(self):
+        html = page(photo("1711533607008675", image=1080), photo("1711533607008676", image=1080), FEED)
+        self.pages = {"facebook.com": (None, html)}
+        for url in ["https://www.facebook.com/photo/?fbid=1711533607008675&set=pcb.1711555837006452",
+                    "https://www.facebook.com/photo.php?fbid=1711533607008675",
+                    "https://www.facebook.com/NASA/photos/a.123456789/1711533607008675/"]:
+            with self.subTest(url=url):
+                self.assertEqual(self.photos(url), (["1711533607008675-1080.jpg"], 1))
+
+    def test_returns_the_photos_and_videos_of_a_mixed_post(self):
+        mixed = {"post_id": "3233190670208056", "attachments": [video("55"), photo("71", viewer_image=1080), photo("72", viewer_image=1080)]}
+        self.assertEqual(self.lookup(POST, page(mixed, FEED), "55", "1519268287058055"), ["55"])
+        self.assertEqual(self.photos(), (["71-1080.jpg", "72-1080.jpg"], 2))
+
+    def test_keeps_the_photos_when_the_video_lookup_fails(self):
+        mixed = {"post_id": "3233190670208056", "attachments": [video("55"), photo("71", viewer_image=1080), photo("72", viewer_image=1080)]}
+        self.pages = {"story.php": (None, page(mixed))}
+        self.yt_dlp(stderr="ERROR: [facebook] 1: broken\n", code=1)
+        self.assertEqual(self.photos(), (["71-1080.jpg", "72-1080.jpg"], 2))
+
+    def test_ignores_photos_from_elsewhere_and_links_outside_the_cdn(self):
+        other = {"post_id": "8", "attachments": [photo("80", viewer_image=1080)]}
+        comment = {"post_id": "3233190670208056", "attachments": [], "feedback": {"comments": [photo("81", image=960)]}}
+        evil = photo("82", viewer_image=1080)
+        evil["media"]["viewer_image"]["uri"] = "https://192.168.0.5/x.jpg"
+        self.pages = {"story.php": (None, page(other, comment, {"post_id": "3233190670208056", "attachments": [evil]}))}
+        self.assertEqual(self.photos(), self.NONE)
+
+    def test_follows_a_post_that_opens_as_a_reel(self):
+        self.pages = {"story.php": ("https://www.facebook.com/reel/959282120454830/", page(FEED))}
+        self.assertEqual(self.request(body=json.dumps({"url": POST}))[0], 200)
+        self.assertEqual(json.loads(self.seen.read_text())["argv"][-1], "https://www.facebook.com/reel/959282120454830/")
+
+    def test_does_not_claim_a_post_is_empty_when_the_login_has_expired(self):
+        for final, html in [(None, page(FEED, user="0")), ("https://www.facebook.com/login/?next=x", "")]:
+            with self.subTest(final=final):
+                self.pages = {"story.php": (final, html)}
+                status, body = self.request(body=json.dumps({"url": POST}))
+                self.assertEqual((status, json.loads(body)["detail"]), (422, "Seen without being logged-in: the cookies have expired"))
+
+    def test_reports_an_unreachable_facebook(self):
+        self.pages = {}
+        status, body = self.request(body=json.dumps({"url": POST}))
+        self.assertEqual((status, json.loads(body)["detail"]), (422, "page could not be opened"))
 
     def test_requires_the_token(self):
         self.assertEqual(self.request(token="x" * 43)[0], 401)

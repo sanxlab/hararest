@@ -34,6 +34,13 @@ describe('Public URLs and redirects', () => {
     await expect(getPublicPage('https://pin.it/test', ['pin.it'])).rejects.toMatchObject({ statusCode: 502 });
     expect(mockedAxios.get).toHaveBeenCalledTimes(6);
   });
+
+  it('honours a shorter timeout and keeps 15 seconds otherwise', async () => {
+    mockedAxios.get.mockResolvedValue({ status: 200, data: '' });
+    await getPublicPage('https://pin.it/test', ['pin.it'], { timeout: 8000 });
+    await getPublicPage('https://pin.it/test', ['pin.it']);
+    expect(mockedAxios.get.mock.calls.map(([, config]) => config?.timeout)).toEqual([8000, 15000]);
+  });
 });
 
 describe('Pinterest', () => {
