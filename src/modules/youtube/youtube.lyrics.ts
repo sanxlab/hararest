@@ -6,6 +6,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { z } from 'zod';
 import { readResponseText } from '../../utils/readResponse';
 import logger from '../../utils/logger';
+import { childEnv } from '../../utils/childEnv';
 import { YoutubeTimedLyrics } from './youtube.timed-lyrics';
 import { KugouLyricsClient } from './youtube.kugou-lyrics';
 
@@ -211,7 +212,7 @@ export class LyricsClient {
 async function command(binary: string, args: string[], signal?: AbortSignal): Promise<string> {
   let child: ChildProcess | undefined;
   const output = new Promise<string>((resolve, reject) => {
-    child = execFile(binary, args, { signal, timeout: 15_000, killSignal: 'SIGKILL', maxBuffer: 256 * 1024 }, (error, stdout) => {
+    child = execFile(binary, args, { signal, timeout: 15_000, killSignal: 'SIGKILL', maxBuffer: 256 * 1024, env: childEnv() }, (error, stdout) => {
       if (error) reject(error);
       else resolve(stdout);
     });

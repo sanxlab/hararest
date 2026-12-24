@@ -11,6 +11,7 @@ import { publicHttpAgent, publicHttpsAgent } from '../../utils/publicAgent';
 import { AvscanSearchResult } from './avscan.types';
 import { scraperProcesses } from '../../utils/scraperProcesses';
 import logger from '../../utils/logger';
+import { childEnv } from '../../utils/childEnv';
 
 const execFilePromise = util.promisify(execFile);
 
@@ -139,7 +140,7 @@ export class AvscanService {
       const { stdout } = await scraperProcesses.run(() => execFilePromise(
         this.pythonBin,
         [scriptPath, targetArg],
-        { maxBuffer: 10 * 1024 * 1024, timeout: 60000 }
+        { maxBuffer: 10 * 1024 * 1024, timeout: 60000, env: childEnv() }
       ));
 
       const parsed = JSON.parse(stdout) as AvscanSearchResult;

@@ -2,6 +2,7 @@ import { spawn } from 'child_process';
 import sharp from 'sharp';
 import { AppError } from '../../utils/AppError';
 import logger from '../../utils/logger';
+import { childEnv } from '../../utils/childEnv';
 
 const OCR_LIMITS = { concurrency: 2, maxBytes: 15 * 1024 * 1024, maxPixels: 16_000_000 };
 let activeRequests = 0;
@@ -43,7 +44,7 @@ export class OcrService {
       let tesseract: ReturnType<typeof spawn>;
       try {
         tesseract = spawn('tesseract', ['-', 'stdout', '-l', 'ind+eng'], {
-          stdio: 'pipe', env: { ...process.env, OMP_THREAD_LIMIT: '1' },
+          stdio: 'pipe', env: childEnv({ OMP_THREAD_LIMIT: '1' }),
         });
       } catch {
         release();

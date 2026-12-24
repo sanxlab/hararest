@@ -3,6 +3,7 @@ import path from 'node:path';
 import { z } from 'zod';
 import logger from '../../utils/logger';
 import { homeHelperConfigured, homeHelperGet } from '../../utils/homeHelper';
+import { childEnv } from '../../utils/childEnv';
 import { config } from '../../config/default';
 import type { LyricsData } from './youtube.lyrics';
 
@@ -145,7 +146,7 @@ export class YoutubeTimedLyrics {
       child = execFile(process.env.PYTHON_BIN || 'python3', [
         path.resolve(__dirname, '../../../src/modules/youtube/ytmusic_lyrics.py'), videoId,
       ], { signal, timeout: 15_000, killSignal: 'SIGKILL', maxBuffer: MAX_RESPONSE_BYTES,
-        env: { ...process.env, HARAREST_YTMUSIC_COOKIE_PATH: config.youtube.cookiePath },
+        env: childEnv({ HARAREST_YTMUSIC_COOKIE_PATH: config.youtube.cookiePath }),
       }, (error, stdout) => {
         if (error) reject(error);
         else resolve(stdout);
