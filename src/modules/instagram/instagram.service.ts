@@ -8,6 +8,7 @@ import { InstagramMediaInfo, InstagramMedia } from './instagram.types';
 import { config } from '../../config/default';
 import { assertPublicUrl } from '../../middlewares/ssrf.middleware';
 import { scraperProcesses } from '../../utils/scraperProcesses';
+import { childEnv } from '../../utils/childEnv';
 
 const execFilePromise = util.promisify(execFile);
 const allowedInstagramHosts = ['instagram.com', 'instagr.am'] as const;
@@ -80,7 +81,7 @@ export class InstagramService {
             const run = await scraperProcesses.run(() => execFilePromise(
                 this.pythonBin,
                 [scriptPath, url],
-                { maxBuffer: 4 * 1024 * 1024, timeout: 12000, killSignal: 'SIGKILL' }
+                { maxBuffer: 4 * 1024 * 1024, timeout: 12000, killSignal: 'SIGKILL', env: childEnv() }
             ));
             stdout = run.stdout;
         } catch (error: unknown) {
@@ -143,7 +144,7 @@ export class InstagramService {
         const { stdout } = await scraperProcesses.run(() => execFilePromise(config.youtube.binPath, [
             '--ignore-config', '--skip-download', '--dump-single-json', '--no-playlist',
             '--socket-timeout', '5', '--retries', '0', '--no-warnings', '--', canonicalUrl,
-        ], { maxBuffer: 4 * 1024 * 1024, timeout: 12000, killSignal: 'SIGKILL' }));
+        ], { maxBuffer: 4 * 1024 * 1024, timeout: 12000, killSignal: 'SIGKILL', env: childEnv() }));
         interface Media {
             url?: string; ext?: string; filesize?: number; width?: number; height?: number;
             vcodec?: string; acodec?: string; protocol?: string; formats?: Media[]; entries?: Media[];

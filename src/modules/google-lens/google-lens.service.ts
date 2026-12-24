@@ -5,6 +5,7 @@ import path from 'node:path';
 import sharp from 'sharp';
 import { AppError } from '../../utils/AppError';
 import logger from '../../utils/logger';
+import { childEnv } from '../../utils/childEnv';
 
 const LIMITS = { concurrency: 1, maxBytes: 10 * 1024 * 1024, maxPixels: 20_000_000, timeoutMs: 90_000 };
 const REMOTE_TIMEOUT_MS = 180_000;
@@ -125,7 +126,14 @@ export class GoogleLensService {
       const script = path.join(process.cwd(), 'src/modules/google-lens/google_lens_scraper.py');
       let child: ReturnType<typeof spawn>;
       try {
-        child = spawn(python, [script, imagePath, '--mode', mode], { stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+        child = spawn(python, [script, imagePath, '--mode', mode], {
+          stdio: ['ignore', 'pipe', 'pipe'],
+          detached: true,
+          env: childEnv({
+            GOOGLE_LENS_PROFILE_DIR: process.env.GOOGLE_LENS_PROFILE_DIR,
+            GOOGLE_LENS_CHROMIUM: process.env.GOOGLE_LENS_CHROMIUM,
+          }),
+        });
       } catch (error) {
         logger.error('Failed to start Google Lens browser', { error });
         reject(new AppError('Google Lens browser is unavailable.', 503));

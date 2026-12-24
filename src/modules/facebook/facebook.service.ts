@@ -9,6 +9,7 @@ import { facebookCdnUrl, FacebookPost, isFacebookPost, readFacebookPost } from '
 import { getPublicPage } from '../../utils/http';
 import { scraperProcesses } from '../../utils/scraperProcesses';
 import { homeHelperConfigured, homeHelperRequest } from '../../utils/homeHelper';
+import { childEnv } from '../../utils/childEnv';
 
 const execFilePromise = util.promisify(execFile);
 const allowedFacebookHosts = ['facebook.com', 'fb.watch', 'fb.gg'] as const;
@@ -195,7 +196,7 @@ export class FacebookService {
           '--',
           url,
         ],
-        { timeout: 90000, maxBuffer: 10 * 1024 * 1024 },
+        { timeout: 90000, maxBuffer: 10 * 1024 * 1024, env: childEnv() },
       ));
       const stdout = typeof run === 'string' ? run : run.stdout;
       return JSON.parse(stdout) as FacebookYtDlpDump;

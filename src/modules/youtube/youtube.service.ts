@@ -6,6 +6,7 @@ import { config } from '../../config/default';
 import { AppError } from '../../utils/AppError';
 import { VideoInfo, YtDlpJSON, SearchResult } from './youtube.types';
 import logger from '../../utils/logger';
+import { childEnv } from '../../utils/childEnv';
 import { youtubeMusicLyrics } from './youtube.lyrics';
 import { homeCookieSync } from './youtube.cookie-sync';
 import { StallGuard } from './youtube.stall-guard';
@@ -149,7 +150,7 @@ export class YoutubeService {
 
         let child: ChildProcess | undefined;
         const output = new Promise<YtDlpResult>((resolve, reject) => {
-            child = execFile(this.binPath, ytdlpArgs, { maxBuffer: MAX_BUFFER, timeout: 9 * 60 * 1000, killSignal: 'SIGKILL', signal }, (error, stdout, stderr) => {
+            child = execFile(this.binPath, ytdlpArgs, { maxBuffer: MAX_BUFFER, timeout: 9 * 60 * 1000, killSignal: 'SIGKILL', signal, env: childEnv() }, (error, stdout, stderr) => {
                 if (error) {
                     const commandError = error as YtDlpCommandError;
                     commandError.stdout = stdout;

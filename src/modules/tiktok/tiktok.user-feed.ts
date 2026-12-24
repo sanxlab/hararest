@@ -5,6 +5,7 @@ import { AppError } from '../../utils/AppError';
 import { getPublicPage } from '../../utils/http';
 import logger from '../../utils/logger';
 import { scraperProcesses } from '../../utils/scraperProcesses';
+import { childEnv } from '../../utils/childEnv';
 import type { TiktokAuthor, TiktokDownload, TiktokUserFeed } from './tiktok.types';
 
 const execFilePromise = util.promisify(execFile);
@@ -113,7 +114,7 @@ async function listWithYtDlp(username: string, offset: number): Promise<{ videos
       '--playlist-items', `${offset + 1}:${offset + PAGE_SIZE + 1}`,
       '--socket-timeout', '8', '--print', `%(.{${FIELDS}})j`,
       '--', `https://www.tiktok.com/@${username}`,
-    ], { timeout: LIST_TIMEOUT_MS, killSignal: 'SIGKILL', maxBuffer: 4 * 1024 * 1024 }), QUEUE_WAIT_MS);
+    ], { timeout: LIST_TIMEOUT_MS, killSignal: 'SIGKILL', maxBuffer: 4 * 1024 * 1024, env: childEnv() }), QUEUE_WAIT_MS);
     return { videos: parseLines(stdout) };
   } catch (error) {
     if (error instanceof AppError) return { videos: [], failure: error };
