@@ -45,6 +45,32 @@ function extractPinterestRelay(script: string): JsonObject | null {
     return null;
 }
 
+// Many pages have the pin in their first state instead. The fields are
+// the same, but with other names.
+function extractPinterestState(state: string, address: string): JsonObject | null {
+    const id = new URL(address).pathname.match(/^\/pin\/(?:[^/]*--)?([^/]+)/)?.[1];
+    if (!id) return null;
+    let props: unknown;
+    try { props = JSON.parse(state); } catch { return null; }
+    const pins = asObject(asObject(asObject(props)?.initialReduxState)?.pins);
+    const pin = pins && Object.hasOwn(pins, id) ? asObject(pins[id]) : null;
+    if (!pin) return null;
+    const images = asObject(pin.images);
+    const person = (value: unknown) => {
+        const { full_name: fullName, username } = asObject(value) ?? {};
+        return value ? { fullName, username } : null;
+    };
+    return {
+        title: pin.title, gridTitle: pin.grid_title,
+        closeupDescription: pin.closeup_description, closeupUnifiedDescription: pin.closeup_unified_description,
+        gridDescription: pin.grid_description, description: pin.description,
+        videos: { videoUrls: asObject(pin.videos)?.video_list },
+        images_orig: images?.orig, images_736x: images?.['736x'], images_474x: images?.['474x'], images_236x: images?.['236x'],
+        closeupUnifiedAttribution: person(pin.closeup_unified_attribution),
+        originPinner: person(pin.origin_pinner), pinner: person(pin.pinner),
+    };
+}
+
 export class PinterestService {
     public async download(url: string): Promise<PinterestDownload> {
         try {
@@ -59,7 +85,8 @@ export class PinterestService {
             const $ = cheerio.load(res.data);
             const data = $('script').toArray()
                 .map((script) => extractPinterestRelay($(script).text()))
-                .find((pin) => pin !== null);
+                .find((pin) => pin !== null)
+                ?? extractPinterestState($('#__PWS_INITIAL_PROPS__').text(), res.config?.url || targetUrl);
             if (!data) {
                 throw new AppError('Could not find Pinterest pin data', 502);
             }

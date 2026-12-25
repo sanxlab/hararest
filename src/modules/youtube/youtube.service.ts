@@ -117,6 +117,15 @@ function recordDownloadFailure(error: unknown): DownloadDiagnostics {
     return diagnostics;
 }
 
+/** yt-dlp finds another host than URL in some texts, so it only gets the form that was checked. */
+function checkedAddress(url: string): string {
+    try {
+        return new URL(url).href;
+    } catch {
+        throw new AppError('Invalid URL format', 400);
+    }
+}
+
 export class YoutubeService {
     private binPath: string;
     private cookiePath: string;
@@ -224,7 +233,7 @@ export class YoutubeService {
 
     async getInfo(url: string, signal?: AbortSignal): Promise<VideoInfo> {
         try {
-            const { stdout } = await this.runYtDlp(['--no-playlist', '--playlist-end', '1', '-j', '--', url], signal);
+            const { stdout } = await this.runYtDlp(['--no-playlist', '--playlist-end', '1', '-j', '--', checkedAddress(url)], signal);
             const rawInfo: YtDlpJSON = JSON.parse(stdout);
 
             const qualityMap = new Set<string>();
@@ -290,7 +299,7 @@ export class YoutubeService {
                 '--playlist-end', '1',
                 '--print', 'after_move:filepath',
                 '--max-filesize', String(maxBytes),
-                '--', url,
+                '--', checkedAddress(url),
             ], options.signal);
 
             const expectedFilename = `${this.tmpDir}/${ts}.mp4`;
@@ -336,7 +345,7 @@ export class YoutubeService {
                 '--playlist-end', '1',
                 '--print', 'after_move:filepath',
                 '--max-filesize', String(maxBytes),
-                '--', url,
+                '--', checkedAddress(url),
             ], options.signal);
 
             const expectedFilename = `${this.tmpDir}/${ts}.mp3`;
