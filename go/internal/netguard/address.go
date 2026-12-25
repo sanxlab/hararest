@@ -54,8 +54,8 @@ func Safe(address netip.Addr) bool {
 
 // ParseURL reads an absolute URL the way browsers do: surrounding blanks do
 // not count, characters that HTTP cannot carry in a query are escaped, and web
-// addresses get a lower-case host without its default port and a path without
-// dot segments.
+// addresses get a lower-case host without its default port, a path without dot
+// segments, and no empty credentials.
 func ParseURL(raw string) (*url.URL, error) {
 	parsed, err := url.Parse(strings.TrimFunc(raw, func(r rune) bool { return r <= ' ' }))
 	if err != nil || parsed.Scheme == "" {
@@ -64,7 +64,10 @@ func ParseURL(raw string) (*url.URL, error) {
 	parsed.RawQuery = escapeQuery(parsed.RawQuery)
 	if port, web := map[string]string{"http": ":80", "https": ":443"}[parsed.Scheme]; web {
 		parsed = parsed.ResolveReference(parsed)
-		parsed.Host = strings.TrimSuffix(strings.ToLower(parsed.Host), port)
+		parsed.Host = strings.TrimSuffix(strings.TrimSuffix(strings.ToLower(parsed.Host), port), ":")
+		if password, _ := parsed.User.Password(); parsed.User.Username() == "" && password == "" {
+			parsed.User = nil
+		}
 		parsed.Path = cmp.Or(parsed.Path, "/")
 	}
 	return parsed, nil

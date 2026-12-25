@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/sanxlab/hararest/go/internal/netguard"
 	"github.com/sanxlab/hararest/go/internal/web"
 )
 
@@ -73,7 +74,13 @@ func (o Optional[T]) MarshalJSON() ([]byte, error) {
 
 // Info describes a video.
 func (s *Service) Info(ctx context.Context, url string) (*VideoInfo, error) {
-	output, err := s.run(ctx, "--no-playlist", "--playlist-end", "1", "-j", "--", url)
+	// yt-dlp finds another host than ParseURL in some texts, so it only gets the
+	// form that was checked.
+	address, err := netguard.ParseURL(url)
+	if err != nil {
+		return nil, err
+	}
+	output, err := s.run(ctx, "--no-playlist", "--playlist-end", "1", "-j", "--", address.String())
 	var found struct {
 		ID, Title            string
 		Description          Optional[string]

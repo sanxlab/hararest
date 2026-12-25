@@ -311,7 +311,7 @@ func TestTheAddressGivenToYtDlp(t *testing.T) {
 		"https://www.facebook.com/share/v/abc/":      "https://www.facebook.com/someone/other/9/?a=b",
 		" https://WWW.Facebook.com:443 ":             "https://www.facebook.com/",
 		"https://www.facebook.com/unknown\u00a0":     "https://www.facebook.com/unknown",
-		"https://WWW.Facebook.com/reel/1/":           "https://WWW.Facebook.com/reel/1/",
+		"https://WWW.Facebook.com/reel/1/":           "https://www.facebook.com/reel/1/",
 		"https://www.facebook.com/x%2Fposts%2F1":     "https://www.facebook.com/x%2Fposts%2F1",
 		"https://www.facebook.com/share/v/login/":    "https://www.facebook.com/login/?next=",
 	} {
@@ -327,7 +327,7 @@ func TestTheAddressGivenToYtDlp(t *testing.T) {
 
 func TestEmptyPageIsOpenedOnce(t *testing.T) {
 	fake := &facebook{pages: map[string]string{"/reel/1/": ""}, stdout: "{}"}
-	if status, body := fake.get(t, "https://www.facebook.com/reel/1/"); status != 404 || body != nothing || len(fake.opened) != 1 {
+	if status, body := fake.get(t, " https://WWW.Facebook.com/reel/1/"); status != 404 || body != nothing || len(fake.opened) != 1 {
 		t.Errorf("got %d %s after %q", status, body, fake.opened)
 	}
 }

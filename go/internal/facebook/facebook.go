@@ -75,7 +75,14 @@ func (s *Service) get(w http.ResponseWriter, r *http.Request) error {
 // A link to one video, by its path or its v parameter.
 var videoLink = regexp.MustCompile(`/(?:reel|videos)/|[?&]v=\d`)
 
-func (s *Service) lookup(ctx context.Context, address string) (*media, error) {
+func (s *Service) lookup(ctx context.Context, link string) (*media, error) {
+	// yt-dlp finds another host than ParseURL in some texts, so it only gets the
+	// form that was checked.
+	target, err := netguard.ParseURL(link)
+	if err != nil {
+		return nil, err
+	}
+	address := target.String()
 	current := page{address: address}
 	// From a data center Facebook often answers a share link with its login page,
 	// so there can be a second page to open.

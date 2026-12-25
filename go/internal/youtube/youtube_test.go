@@ -255,6 +255,37 @@ func TestInfo(t *testing.T) {
 	}
 }
 
+// yt-dlp does not read every text the way ParseURL does, so it gets the address
+// that was checked.
+func TestTheAddressGivenToYtDlp(t *testing.T) {
+	s := setup(t, quoted(described))
+	for given, want := range map[string]string{
+		" HTTPS://YouTube.com:443/v ":        "https://youtube.com/v",
+		"https://youtube.com:/v":             "https://youtube.com/v",
+		"https://@youtube.com/v":             "https://youtube.com/v",
+		"https://youtube.com?v=1":            "https://youtube.com/?v=1",
+		"https://youtube.com/日本?q=é&r=<a b>": "https://youtube.com/%E6%97%A5%E6%9C%AC?q=%C3%A9&r=%3Ca%20b%3E",
+	} {
+		if _, err := s.Info(t.Context(), given); err != nil {
+			t.Fatal(err)
+		}
+		s.DownloadAudio(t.Context(), given, Download{}) // Fails: this yt-dlp writes no file.
+		got := calls(t, s.settings.Path)
+		for _, call := range got[len(got)-2:] {
+			if last := call[len(call)-1]; last != want {
+				t.Errorf("%q was given to yt-dlp as %q, want %q", given, last, want)
+			}
+		}
+	}
+	before := len(calls(t, s.settings.Path))
+	broken := `http://youtube.com\@127.0.0.1/v`
+	_, err := s.Info(t.Context(), broken)
+	_, downloadErr := s.DownloadAudio(t.Context(), broken, Download{})
+	if err == nil || downloadErr == nil || len(calls(t, s.settings.Path)) != before {
+		t.Errorf("a broken address gave %v and %v after %q", err, downloadErr, calls(t, s.settings.Path)[before:])
+	}
+}
+
 // A live stream has no duration, a channel is only ever marked as verified,
 // and yt-dlp leaves likes out when it cannot see them.
 func TestInfoKeepsNullAndMissingApart(t *testing.T) {

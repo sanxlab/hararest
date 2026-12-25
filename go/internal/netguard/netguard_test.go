@@ -103,6 +103,8 @@ func TestParseURLWritesAddressesLikeBrowsers(t *testing.T) {
 		"https://user:Secret@Example.com":                    "https://user:Secret@example.com/",
 		"https://[2001:DB8::1]:443/":                         "https://[2001:db8::1]/",
 		"ftp://Example.com:21/a/../b":                        "ftp://Example.com:21/a/../b",
+		"https://@example.com:/a":                            "https://example.com/a",
+		"http://:@example.com:8080/a":                        "http://example.com:8080/a",
 	} {
 		parsed, err := ParseURL(raw)
 		if err != nil {

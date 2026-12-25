@@ -1,12 +1,31 @@
 # Deploy Hararest ke Heroku lewat GitHub Actions
 
-Workflow `.github/workflows/ci.yml` memeriksa tipe, tes, lint, dan build pada PR
-serta push ke `main`. Setelah lolos, workflow membuat image `linux/amd64` dan
-menguji `/health` serta render quote sebagai user non-root dengan port dinamis
-serta cookie dummy. Renderer quote dan font sudah termasuk di image Hararest.
-Hanya push ke `main` yang kemudian mengirim **image yang sama** ke
-`registry.heroku.com/<app>/web` dan menjalankan `heroku container:release web`.
-`workflow_dispatch` hanya menjalankan pemeriksaan, tanpa deploy.
+Produksi memakai server Go di folder `go/`. Workflow `.github/workflows/main.yml`
+menjalankan `go vet`, tes Go, dan tes skrip Python pada push ke `main`. Setelah
+lolos, workflow menjalankan tes yang butuh font, yt-dlp, dan FFmpeg di dalam image
+produksi, lalu membuat image `linux/amd64` dan mencobanya dengan
+`scripts/image-smoke.sh`: user non-root, port dinamis, memori 512 MB, cookie dummy,
+stiker kutipan, dan OCR. Hanya push ke `main` yang kemudian mengirim **image yang
+sama** ke `registry.heroku.com/<app>/web` dan menjalankan
+`heroku container:release web`. `workflow_dispatch` hanya menjalankan pemeriksaan,
+tanpa deploy.
+
+## Kembali ke versi sebelumnya
+
+Kalau rilis baru bermasalah, kembalikan rilis lama. Config Vars ikut kembali ke
+isi pada rilis itu:
+
+```bash
+heroku releases --app NAMA_APP
+heroku releases:rollback v101 --app NAMA_APP
+```
+
+`v101` adalah rilis Node terakhir saat pemindahan ini disiapkan. Heroku menghapus image rilis yang
+umurnya lebih dari 30 hari dan bukan termasuk 20 rilis terbaru. Setelah itu,
+server Node masih bisa dibuat dengan `docker build -f Dockerfile.node .`, selama
+kodenya di `src/` belum dihapus.
+
+Rollback hanya sementara: push berikutnya ke `main` merilis versi Go lagi.
 
 ## Konfigurasi satu kali
 
@@ -40,7 +59,7 @@ Hanya push ke `main` yang kemudian mengirim **image yang sama** ke
    | `CAI_TOKEN` | Token sesi akun Character.AI **terpisah** untuk `/api/cai` (ambil dengan `node cai.js login` di repo Scrape). Semua user bot chat lewat akun ini, jadi jangan pakai akun pribadi. Kosong berarti `/api/cai` membalas 503 |
 
    Jangan salin seluruh `.env` lokal. Image sudah menentukan `YTDLP_PATH`,
-   `PYTHON_BIN`, lokasi skrip Python, dan `TMP_DIR=/tmp/hararest`. Jangan override
+   `PYTHON_BIN`, dan `TMP_DIR=/tmp/hararest`. Jangan override
    dengan path komputer lokal. Biarkan Heroku menentukan `PORT`.
 
 4. Push ke `main`. Setelah release pertama berhasil, aktifkan satu dyno Basic:
@@ -112,7 +131,7 @@ Heroku hanya link media. Tidak ada Config Var tambahan; `HOME_HELPER_URL` dan
 dibatasi, dan media publik tetap berjalan.
 
 Halaman Facebook juga memuat postingan lain dan komentar. Hanya media milik
-postingan pada link yang dikembalikan; aturannya ada di `facebook.page.ts` dan
+postingan pada link yang dikembalikan; aturannya ada di `go/internal/facebook` dan
 `server.py`, dan keduanya harus tetap sama.
 
 Pakai akun **terpisah** yang sudah terverifikasi dewasa: semua video dan foto yang bisa

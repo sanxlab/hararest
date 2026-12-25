@@ -1,0 +1,33 @@
+name: Go Vulnerability Check
+
+on:
+  schedule:
+    # Run every Wednesday at 03:00 UTC
+    - cron: '0 3 * * 3'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  govulncheck:
+    if: github.ref == 'refs/heads/main'
+    name: Run govulncheck
+    runs-on: ubuntu-latest
+    env:
+      # Building with cgo would need the headers of Cairo and Pango.
+      CGO_ENABLED: '0'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: go/go.mod
+          cache-dependency-path: go/go.sum
+
+      - name: Run govulncheck
+        working-directory: go
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
