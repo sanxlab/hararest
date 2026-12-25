@@ -38,7 +38,6 @@
     },
     {
       "Name": "a song that does not exist",
-      "Ignore": {"requests": "The YouTube module asks for the song."},
       "Programs": [
         {"Name": "yt-dlp", "Args": "", "Script": "exit 0"}
       ],
@@ -86,7 +85,7 @@
     },
     {
       "Name": "jobs that fail",
-      "Ignore": {"data.createdAt": "clock", "data.expiresAt": "clock", "requests": "The YouTube module asks for the song.", "header Ratelimit-Remaining": "A job is polled as often as it takes."},
+      "Ignore": {"data.createdAt": "clock", "data.expiresAt": "clock", "header Ratelimit-Remaining": "A job is polled as often as it takes."},
       "Programs": [
         {"Name": "yt-dlp", "Args": "", "Script": "exit 0"}
       ],
