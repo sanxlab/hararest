@@ -43,8 +43,9 @@ func run() error {
 
 	ctx, restart := context.WithCancel(context.Background())
 	defer restart()
-	ctx, stop := signal.NotifyContext(ctx, syscall.SIGTERM, syscall.SIGINT)
-	defer stop()
+	// Never stopped: Heroku can send SIGTERM more than once, and a second one
+	// must not cut the requests that shutDown waits for.
+	ctx, _ = signal.NotifyContext(ctx, syscall.SIGTERM, syscall.SIGINT)
 
 	service := app.New(settings, homehelper.New(os.Getenv), netguard.New(), restart)
 	server := &http.Server{
@@ -69,7 +70,6 @@ func run() error {
 		return err
 	case <-ctx.Done():
 	}
-	stop() // A second signal ends the process at once.
 	return shutDown(server, service)
 }
 
