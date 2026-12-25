@@ -17,10 +17,10 @@ isi pada rilis itu:
 
 ```bash
 heroku releases --app NAMA_APP
-heroku releases:rollback v101 --app NAMA_APP
+heroku releases:rollback v102 --app NAMA_APP
 ```
 
-`v101` adalah rilis Node terakhir saat pemindahan ini disiapkan. Heroku menghapus image rilis yang
+`v102` adalah rilis terakhir yang memakai Node. Heroku menghapus image rilis yang
 umurnya lebih dari 30 hari dan bukan termasuk 20 rilis terbaru. Setelah itu,
 server Node masih bisa dibuat dengan `docker build -f Dockerfile.node .`, selama
 kodenya di `src/` belum dihapus.
