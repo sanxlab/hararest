@@ -6,7 +6,7 @@ set -eu
 cd "$(dirname "$0")"
 image=${NODE_IMAGE:-localhost/hararest-ref:node}
 network=hararest-parity
-podman network exists "$network" || podman network create --internal --disable-dns --subnet 93.184.215.0/24 "$network" >/dev/null
+podman network create --ignore --internal --disable-dns --subnet 93.184.215.0/24 "$network" >/dev/null
 [ $# -gt 0 ] || set -- cmd/parity/testdata/*.json
 out=$(mktemp -d)
 chmod 755 "$out"
