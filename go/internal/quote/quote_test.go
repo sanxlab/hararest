@@ -164,6 +164,7 @@ func TestAnswer(t *testing.T) {
 }
 
 func TestTallQuotesStayPictures(t *testing.T) {
+	needsFonts(t)
 	message := `{"from":{"id":%,"name":"A"},"text":"` + strings.Repeat("Banyak kata supaya tinggi. ", 14) + `"}`
 	var messages []string
 	for _, id := range []string{"1", "2", "3", "4"} {
@@ -263,6 +264,7 @@ func TestPhotosStandUpright(t *testing.T) {
 
 // An emoji at the end of a name is common, and white it is not recognizable.
 func TestAvatarShowsEmojisInColour(t *testing.T) {
+	needsFonts(t)
 	_, answer := request(t, newService(nil), "", `{"messages":[{"from":{"id":4,"name":"😎"},"text":"a"}]}`)
 	picture, _ := decode(t, &answer.Result)
 	yellow := 0

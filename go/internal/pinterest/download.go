@@ -94,8 +94,8 @@ func (s *Service) download(ctx context.Context, link string) (*media, error) {
 	return nil, apperr.New(502, "Could not find Pinterest pin data")
 }
 
-// readState finds the pin at path in the state that a page starts with. About
-// every third page has it there instead of in the answer of a query.
+// readState finds the pin at path in the state that a page starts with. Many
+// pages have it there instead of in the answer of a query.
 func readState(state, path string) *pin {
 	id := pinPath.FindStringSubmatch(path)
 	var props struct {

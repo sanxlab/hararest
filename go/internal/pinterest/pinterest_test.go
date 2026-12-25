@@ -117,7 +117,7 @@ func TestDownload(t *testing.T) {
 	}
 }
 
-// Pinterest leaves the query out of about every third page. The pin is then in
+// Pinterest leaves the query out of many pages. The pin is then in
 // the state that the page starts with, under other names.
 func TestDownloadFromTheState(t *testing.T) {
 	const other = `"9":{"id":"9","title":"another pin","images":{"orig":{"url":"other.jpg"}}}`
