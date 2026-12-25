@@ -49,6 +49,31 @@ podman build -t localhost/hararest-ref:node ..
 Skenario `quote.json` perlu server yang dibuat dengan cgo, lewat
 `HARAREST=/lokasi/biner ./parity.sh …`.
 
+## Dibandingkan dengan versi Node
+
+Diukur 25 Desember 2026 di VPS (AMD EPYC 7713): masing-masing server mendapat
+2 CPU dan memori 512 MB, penyedia ditiru di mesin yang sama, 4 putaran dengan
+urutan bergantian. Angkanya nilai tengah dari keempat putaran.
+
+| Ukuran | Node | Go |
+|---|---|---|
+| Waktu sampai siap | 0,75 dtk | 0,07 dtk |
+| Memori saat baru jalan / setelah semua beban | 39 / 193 MB | 6 / 35 MB |
+| `/health`, 32 klien | 3.176/dtk | 33.276/dtk |
+| Bilibili, 16 klien | 54 ms, 279/dtk | 22 ms, 713/dtk |
+| Pencarian Pinterest, 16 klien | 39 ms, 396/dtk | 24 ms, 642/dtk |
+| Pencarian Pinterest, 1 klien | 2,7 ms | 3,1 ms |
+| Halaman Pinterest, 8 klien | 502 ms, 16/dtk | 66 ms, 118/dtk |
+| Halaman Pinterest, 1 klien | 65 ms | 17 ms |
+| Stiker kutipan, 1 klien | 624 ms | 51 ms |
+| 16 kutipan dari 4 klien | 1 jadi, 15 ditolak | 16 jadi |
+| Berkas jadi 64 MB, 2 klien | 301 ms | 23 ms |
+| `/health` saat server sibuk, p99 | 58 ms | 1,0 ms |
+| OCR | 490 ms | 484 ms |
+
+Unduhan nyata ditentukan oleh yt-dlp, FFmpeg, dan penyedianya, jadi hampir
+tidak berubah.
+
 ## Susunan
 
 | Folder | Isi |
