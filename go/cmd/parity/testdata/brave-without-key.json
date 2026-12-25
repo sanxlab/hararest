@@ -1,0 +1,12 @@
+{
+  "Scenarios": [
+    {
+      "Name": "no key",
+      "Requests": [
+        {"Path": "/api/brave/search?q=test"},
+        {"Path": "/api/brave/search?q=test&num=21"},
+        {"Path": "/api/brave/search"}
+      ]
+    }
+  ]
+}

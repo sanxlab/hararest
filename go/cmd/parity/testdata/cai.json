@@ -1,0 +1,620 @@
+{
+  "Env": {"CAI_TOKEN": "fixture-token"},
+  "Scenarios": [
+    {
+      "Name": "characters",
+      "Upstream": [
+        {"Host": "neo.character.ai", "Path": "/search/v1/character", "JSON": {"characters": [{"external_id": "sample-id-1", "participant__name": " Sample One ", "name": "Other", "user__username": "maker_1", "participant__num_interactions": "12000000", "title": "A sample <b>title</b> & more"}, {"external_id": "sample-id-2", "participant__name": "", "name": "Sample Dua 🎵", "author_info": {"username": "maker_2"}, "num_interactions": 3.5}, {"external_id": "sample-id-3", "name": 5}, "text", null, {"name": "Without ID"}, [], {"external_id": "sample-id-4", "name": "Sample Four", "user__username": {}, "author_info": "x", "num_interactions": "many", "title": 7}, {"external_id": "sample-id-5", "name": "Sample Five\n", "participant__num_interactions": null, "num_interactions": " 1.5e3 "}, {"external_id": "sample-id-6", "name": "Sample Six", "participant__num_interactions": 9007199254740993}, {"external_id": "sample-id-7", "name": "Beyond the limit"}, {"external_id": "sample-id-8", "name": "Beyond the limit"}]}},
+        {"Host": "feed.api.character.ai", "Path": "/api/feed/recommended", "Method": "POST", "JSON": {"contents": [{"character_item": {"external_id": "sample-id-1", "participant__name": "Sample One", "user__username": "maker_1", "participant__num_interactions": 5, "title": "Hi"}}, {"banner": {}}, null, {"character_item": {"external_id": "sample-id-2", "name": "Sample Two"}}, {"character_item": {"external_id": "sample-id-3", "name": "Sample Three"}}]}}
+      ],
+      "Requests": [
+        {"Name": "search", "Path": "/api/cai/characters?q=sample"},
+        {"Name": "search with odd characters", "Path": "/api/cai/characters?q=%20sample+one%20%26%20two%2Fthree%3F%F0%9F%8E%B5*~!'()"},
+        {"Name": "search with a limit", "Path": "/api/cai/characters?q=sample&limit=2"},
+        {"Name": "limit counts what is left out", "Path": "/api/cai/characters?q=sample&limit=4"},
+        {"Name": "popular", "Path": "/api/cai/characters"},
+        {"Name": "popular with a limit", "Path": "/api/cai/characters?limit=2"},
+        {"Name": "limit counts what is no character", "Path": "/api/cai/characters?limit=3"},
+        {"Name": "blank query", "Path": "/api/cai/characters?q=%20%20"},
+        {"Name": "empty query", "Path": "/api/cai/characters?q="},
+        {"Name": "repeated query", "Path": "/api/cai/characters?q=a&q=b"},
+        {"Name": "limit as a decimal", "Path": "/api/cai/characters?q=sample&limit=2.0"},
+        {"Name": "limit with an exponent", "Path": "/api/cai/characters?q=sample&limit=1e0"},
+        {"Name": "limit with blanks", "Path": "/api/cai/characters?q=sample&limit=%202%20"},
+        {"Name": "other parameter", "Path": "/api/cai/characters?q=sample&page=2&page=3"},
+        {"Name": "HEAD", "Path": "/api/cai/characters?q=sample", "Method": "HEAD"}
+      ]
+    },
+    {
+      "Name": "invalid searches",
+      "Upstream": [
+      ],
+      "Requests": [
+        {"Name": "limit empty", "Path": "/api/cai/characters?q=sample&limit="},
+        {"Name": "limit 0", "Path": "/api/cai/characters?q=sample&limit=0"},
+        {"Name": "limit -1", "Path": "/api/cai/characters?q=sample&limit=-1"},
+        {"Name": "limit 11", "Path": "/api/cai/characters?q=sample&limit=11"},
+        {"Name": "limit 1.5", "Path": "/api/cai/characters?q=sample&limit=1.5"},
+        {"Name": "limit x", "Path": "/api/cai/characters?q=sample&limit=x"},
+        {"Name": "limit NaN", "Path": "/api/cai/characters?q=sample&limit=NaN"},
+        {"Name": "limit Infinity", "Path": "/api/cai/characters?q=sample&limit=Infinity"},
+        {"Name": "limit 2x", "Path": "/api/cai/characters?q=sample&limit=2x"},
+        {"Name": "repeated limit", "Path": "/api/cai/characters?limit=2&limit=3"},
+        {"Name": "long query", "Path": "/api/cai/characters?q=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},
+        {"Name": "long emoji query", "Path": "/api/cai/characters?q=%F0%9F%8E%B5%F0%9F%8E%B5%F0%9F%8E%B5%F0%9F%8E%B5%F0%9F%8E%B5%F0%9F%8E%B5%F0%9F%8E%B5%F0%9F%8E%B5%F0%9F%8E%B5%F0%9F%8E%B5%F0%9F%8E%B5%F0%9F%8E%B5%F0%9F%8E%B5%F0%9F%8E%B5%F0%9F%8E%B5%F0%9F%8E%B5%F0%9F%8E%B5%F0%9F%8E%B5%F0%9F%8E%B5%F0%9F%8E%B5%F0%9F%8E%B5%F0%9F%8E%B5%F0%9F%8E%B5%F0%9F%8E%B5%F0%9F%8E%B5%F0%9F%8E%B5%F0%9F%8E%B5%F0%9F%8E%B5%F0%9F%8E%B5%F0%9F%8E%B5%F0%9F%8E%B5%F0%9F%8E%B5%F0%9F%8E%B5%F0%9F%8E%B5%F0%9F%8E%B5%F0%9F%8E%B5%F0%9F%8E%B5%F0%9F%8E%B5%F0%9F%8E%B5%F0%9F%8E%B5%F0%9F%8E%B5%F0%9F%8E%B5%F0%9F%8E%B5%F0%9F%8E%B5%F0%9F%8E%B5%F0%9F%8E%B5%F0%9F%8E%B5%F0%9F%8E%B5%F0%9F%8E%B5%F0%9F%8E%B5%F0%9F%8E%B5"},
+        {"Name": "long query and wrong limit", "Path": "/api/cai/characters?limit=0&q=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},
+        {"Name": "no key", "Path": "/api/cai/characters?q=sample", "Headers": {"X-API-Key": ""}}
+      ]
+    },
+    {
+      "Name": "unknown paths",
+      "Ignore": {"header Ratelimit-Limit": "Node goes on to the limit for all other paths.", "header Ratelimit-Policy": "Node goes on to the limit for all other paths.", "header Ratelimit-Remaining": "Node goes on to the limit for all other paths."},
+      "Upstream": [
+      ],
+      "Requests": [
+        {"Name": "wrong method", "Path": "/api/cai/characters", "Method": "POST", "JSON": {}},
+        {"Name": "unknown path", "Path": "/api/cai/other"},
+        {"Name": "messages of a chat", "Path": "/api/cai/chats/0508820d-2346-4b7e-9a94-b26693e755a5/messages"}
+      ]
+    },
+    {
+      "Name": "null in the feed",
+      "Ignore": {"data.characters": "Node counts null as a character before it leaves it out."},
+      "Upstream": [
+        {"Host": "feed.api.character.ai", "Path": "/api/feed/recommended", "Method": "POST", "JSON": {"contents": [{"character_item": null}, {"character_item": {"external_id": "sample-id-1", "name": "Sample One"}}]}}
+      ],
+      "Requests": [
+        {"Name": "popular", "Path": "/api/cai/characters"},
+        {"Name": "popular with a limit", "Path": "/api/cai/characters?limit=1"}
+      ]
+    },
+    {
+      "Name": "searches: 401",
+      "Upstream": [
+        {"Host": "neo.character.ai", "Path": "/search/v1/character", "Status": 401, "JSON": {"detail": "Invalid token."}},
+        {"Host": "feed.api.character.ai", "Path": "/api/feed/recommended", "Method": "POST", "Status": 401, "JSON": {"detail": "Invalid token."}}
+      ],
+      "Requests": [
+        {"Name": "search", "Path": "/api/cai/characters?q=sample"},
+        {"Name": "popular", "Path": "/api/cai/characters"}
+      ]
+    },
+    {
+      "Name": "searches: 403",
+      "Upstream": [
+        {"Host": "neo.character.ai", "Path": "/search/v1/character", "Status": 403, "Text": "<html>blocked</html>"},
+        {"Host": "feed.api.character.ai", "Path": "/api/feed/recommended", "Method": "POST", "Status": 403, "Text": "<html>blocked</html>"}
+      ],
+      "Requests": [
+        {"Name": "search", "Path": "/api/cai/characters?q=sample"},
+        {"Name": "popular", "Path": "/api/cai/characters"}
+      ]
+    },
+    {
+      "Name": "searches: 404",
+      "Upstream": [
+        {"Host": "neo.character.ai", "Path": "/search/v1/character", "Status": 404, "JSON": {"detail": "Not found."}},
+        {"Host": "feed.api.character.ai", "Path": "/api/feed/recommended", "Method": "POST", "Status": 404, "JSON": {"detail": "Not found."}}
+      ],
+      "Requests": [
+        {"Name": "search", "Path": "/api/cai/characters?q=sample"},
+        {"Name": "popular", "Path": "/api/cai/characters"}
+      ]
+    },
+    {
+      "Name": "searches: 429",
+      "Upstream": [
+        {"Host": "neo.character.ai", "Path": "/search/v1/character", "Status": 429, "Text": "slow down"},
+        {"Host": "feed.api.character.ai", "Path": "/api/feed/recommended", "Method": "POST", "Status": 429, "Text": "slow down"}
+      ],
+      "Requests": [
+        {"Name": "search", "Path": "/api/cai/characters?q=sample"},
+        {"Name": "popular", "Path": "/api/cai/characters"}
+      ]
+    },
+    {
+      "Name": "searches: 500",
+      "Upstream": [
+        {"Host": "neo.character.ai", "Path": "/search/v1/character", "Status": 500, "Text": "broken"},
+        {"Host": "feed.api.character.ai", "Path": "/api/feed/recommended", "Method": "POST", "Status": 500, "Text": "broken"}
+      ],
+      "Requests": [
+        {"Name": "search", "Path": "/api/cai/characters?q=sample"},
+        {"Name": "popular", "Path": "/api/cai/characters"}
+      ]
+    },
+    {
+      "Name": "searches: 204",
+      "Upstream": [
+        {"Host": "neo.character.ai", "Path": "/search/v1/character", "Status": 204},
+        {"Host": "feed.api.character.ai", "Path": "/api/feed/recommended", "Method": "POST", "Status": 204}
+      ],
+      "Requests": [
+        {"Name": "search", "Path": "/api/cai/characters?q=sample"},
+        {"Name": "popular", "Path": "/api/cai/characters"}
+      ]
+    },
+    {
+      "Name": "searches: dropped",
+      "Fresh": true,
+      "Upstream": [
+        {"Host": "neo.character.ai", "Path": "/search/v1/character", "Drop": true},
+        {"Host": "feed.api.character.ai", "Path": "/api/feed/recommended", "Method": "POST", "Drop": true}
+      ],
+      "Requests": [
+        {"Name": "search", "Path": "/api/cai/characters?q=sample"},
+        {"Name": "popular", "Path": "/api/cai/characters"}
+      ]
+    },
+    {
+      "Name": "searches: invalid JSON",
+      "Upstream": [
+        {"Host": "neo.character.ai", "Path": "/search/v1/character", "Text": "<html></html>"},
+        {"Host": "feed.api.character.ai", "Path": "/api/feed/recommended", "Method": "POST", "Text": "<html></html>"}
+      ],
+      "Requests": [
+        {"Name": "search", "Path": "/api/cai/characters?q=sample"},
+        {"Name": "popular", "Path": "/api/cai/characters"}
+      ]
+    },
+    {
+      "Name": "searches: more than JSON",
+      "Upstream": [
+        {"Host": "neo.character.ai", "Path": "/search/v1/character", "Text": "{\"characters\":[],\"contents\":[]} more"},
+        {"Host": "feed.api.character.ai", "Path": "/api/feed/recommended", "Method": "POST", "Text": "{\"characters\":[],\"contents\":[]} more"}
+      ],
+      "Requests": [
+        {"Name": "search", "Path": "/api/cai/characters?q=sample"},
+        {"Name": "popular", "Path": "/api/cai/characters"}
+      ]
+    },
+    {
+      "Name": "searches: empty body",
+      "Upstream": [
+        {"Host": "neo.character.ai", "Path": "/search/v1/character", "Text": ""},
+        {"Host": "feed.api.character.ai", "Path": "/api/feed/recommended", "Method": "POST", "Text": ""}
+      ],
+      "Requests": [
+        {"Name": "search", "Path": "/api/cai/characters?q=sample"},
+        {"Name": "popular", "Path": "/api/cai/characters"}
+      ]
+    },
+    {
+      "Name": "searches: empty object",
+      "Upstream": [
+        {"Host": "neo.character.ai", "Path": "/search/v1/character", "JSON": {}},
+        {"Host": "feed.api.character.ai", "Path": "/api/feed/recommended", "Method": "POST", "JSON": {}}
+      ],
+      "Requests": [
+        {"Name": "search", "Path": "/api/cai/characters?q=sample"},
+        {"Name": "popular", "Path": "/api/cai/characters"}
+      ]
+    },
+    {
+      "Name": "searches: list",
+      "Upstream": [
+        {"Host": "neo.character.ai", "Path": "/search/v1/character", "JSON": [1]},
+        {"Host": "feed.api.character.ai", "Path": "/api/feed/recommended", "Method": "POST", "JSON": [1]}
+      ],
+      "Requests": [
+        {"Name": "search", "Path": "/api/cai/characters?q=sample"},
+        {"Name": "popular", "Path": "/api/cai/characters"}
+      ]
+    },
+    {
+      "Name": "searches: null",
+      "Upstream": [
+        {"Host": "neo.character.ai", "Path": "/search/v1/character", "Text": "null"},
+        {"Host": "feed.api.character.ai", "Path": "/api/feed/recommended", "Method": "POST", "Text": "null"}
+      ],
+      "Requests": [
+        {"Name": "search", "Path": "/api/cai/characters?q=sample"},
+        {"Name": "popular", "Path": "/api/cai/characters"}
+      ]
+    },
+    {
+      "Name": "searches: odd types",
+      "Upstream": [
+        {"Host": "neo.character.ai", "Path": "/search/v1/character", "JSON": {"characters": {"0": {}}, "contents": "x"}},
+        {"Host": "feed.api.character.ai", "Path": "/api/feed/recommended", "Method": "POST", "JSON": {"characters": {"0": {}}, "contents": "x"}}
+      ],
+      "Requests": [
+        {"Name": "search", "Path": "/api/cai/characters?q=sample"},
+        {"Name": "popular", "Path": "/api/cai/characters"}
+      ]
+    },
+    {
+      "Name": "a second attempt",
+      "Upstream": [
+        {"Host": "neo.character.ai", "Path": "/search/v1/character", "Drop": true, "Times": 1},
+        {"Host": "neo.character.ai", "Path": "/search/v1/character", "JSON": {"characters": [{"external_id": "sample-id-1", "participant__name": " Sample One ", "name": "Other", "user__username": "maker_1", "participant__num_interactions": "12000000", "title": "A sample <b>title</b> & more"}, {"external_id": "sample-id-2", "participant__name": "", "name": "Sample Dua 🎵", "author_info": {"username": "maker_2"}, "num_interactions": 3.5}, {"external_id": "sample-id-3", "name": 5}, "text", null, {"name": "Without ID"}, [], {"external_id": "sample-id-4", "name": "Sample Four", "user__username": {}, "author_info": "x", "num_interactions": "many", "title": 7}, {"external_id": "sample-id-5", "name": "Sample Five\n", "participant__num_interactions": null, "num_interactions": " 1.5e3 "}, {"external_id": "sample-id-6", "name": "Sample Six", "participant__num_interactions": 9007199254740993}, {"external_id": "sample-id-7", "name": "Beyond the limit"}, {"external_id": "sample-id-8", "name": "Beyond the limit"}]}}
+      ],
+      "Requests": [
+        {"Name": "search", "Path": "/api/cai/characters?q=sample&limit=1"}
+      ]
+    },
+    {
+      "Name": "invalid jobs",
+      "Upstream": [
+      ],
+      "Requests": [
+        {"Name": "chat without a body", "Path": "/api/cai/chats", "Method": "POST"},
+        {"Name": "chat as text", "Path": "/api/cai/chats", "Text": "characterId=sample_character", "Headers": {"Content-Type": "text/plain"}},
+        {"Name": "broken JSON", "Path": "/api/cai/chats", "Text": "{\"characterId\":", "Headers": {"Content-Type": "application/json"}},
+        {"Name": "chat with {}", "Path": "/api/cai/chats", "JSON": {}},
+        {"Name": "chat with []", "Path": "/api/cai/chats", "JSON": []},
+        {"Name": "chat with {\"characterId\": null}", "Path": "/api/cai/chats", "JSON": {"characterId": null}},
+        {"Name": "chat with {\"characterId\": 12345678}", "Path": "/api/cai/chats", "JSON": {"characterId": 12345678}},
+        {"Name": "chat with {\"characterId\": \"short\"}", "Path": "/api/cai/chats", "JSON": {"characterId": "short"}},
+        {"Name": "chat with {\"characterId\": \"sample character\"}", "Path": "/api/cai/chats", "JSON": {"characterId": "sample character"}},
+        {"Name": "chat with {\"characterId\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "Path": "/api/cai/chats", "JSON": {"characterId": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}},
+        {"Name": "chat with {\"characterId\": [\"sample_character\"]}", "Path": "/api/cai/chats", "JSON": {"characterId": ["sample_character"]}},
+        {"Name": "chat with {\"CharacterId\": \"sample_character\"}", "Path": "/api/cai/chats", "JSON": {"CharacterId": "sample_character"}},
+        {"Name": "chat with {\"characterId\": \"sample_character\\n\"}", "Path": "/api/cai/chats", "JSON": {"characterId": "sample_character\n"}},
+        {"Name": "chat with a short key", "Path": "/api/cai/chats", "JSON": {"characterId": "sample_character"}, "Headers": {"Idempotency-Key": "short"}},
+        {"Name": "message without a key", "Path": "/api/cai/chats/0508820d-2346-4b7e-9a94-b26693e755a5/messages", "JSON": {"characterId": "sample_character", "text": "halo"}},
+        {"Name": "message with an empty key", "Path": "/api/cai/chats/0508820d-2346-4b7e-9a94-b26693e755a5/messages", "Headers": {"Idempotency-Key": ""}, "JSON": {"characterId": "sample_character", "text": "halo"}},
+        {"Name": "message with a short key", "Path": "/api/cai/chats/0508820d-2346-4b7e-9a94-b26693e755a5/messages", "Headers": {"Idempotency-Key": "short"}, "JSON": {"characterId": "sample_character", "text": "halo"}},
+        {"Name": "message with an odd key", "Path": "/api/cai/chats/0508820d-2346-4b7e-9a94-b26693e755a5/messages", "Headers": {"Idempotency-Key": "parity key with blanks"}, "JSON": {"characterId": "sample_character", "text": "halo"}},
+        {"Name": "message for no chat", "Path": "/api/cai/chats/sample/messages", "Headers": {"Idempotency-Key": "parity-key-0000000000000001"}, "JSON": {"characterId": "sample_character", "text": "halo"}},
+        {"Name": "message for a long chat", "Path": "/api/cai/chats/0508820d-2346-4b7e-9a94-b26693e755a50/messages", "Headers": {"Idempotency-Key": "parity-key-0000000000000002"}, "JSON": {"characterId": "sample_character", "text": "halo"}},
+        {"Name": "message without a character", "Path": "/api/cai/chats/0508820d-2346-4b7e-9a94-b26693e755a5/messages", "Headers": {"Idempotency-Key": "parity-key-0000000000000003"}, "JSON": {"text": "halo"}},
+        {"Name": "message for an odd character", "Path": "/api/cai/chats/0508820d-2346-4b7e-9a94-b26693e755a5/messages", "Headers": {"Idempotency-Key": "parity-key-0000000000000004"}, "JSON": {"characterId": "sample/character", "text": "halo"}},
+        {"Name": "message without a text", "Path": "/api/cai/chats/0508820d-2346-4b7e-9a94-b26693e755a5/messages", "Headers": {"Idempotency-Key": "parity-key-0000000000000005"}, "JSON": {"characterId": "sample_character"}},
+        {"Name": "message with a number", "Path": "/api/cai/chats/0508820d-2346-4b7e-9a94-b26693e755a5/messages", "Headers": {"Idempotency-Key": "parity-key-0000000000000006"}, "JSON": {"characterId": "sample_character", "text": 5}},
+        {"Name": "message with blanks", "Path": "/api/cai/chats/0508820d-2346-4b7e-9a94-b26693e755a5/messages", "Headers": {"Idempotency-Key": "parity-key-0000000000000007"}, "JSON": {"characterId": "sample_character", "text": " \n\t "}},
+        {"Name": "long message", "Path": "/api/cai/chats/0508820d-2346-4b7e-9a94-b26693e755a5/messages", "Headers": {"Idempotency-Key": "parity-key-0000000000000008"}, "JSON": {"characterId": "sample_character", "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}},
+        {"Name": "long emoji message", "Path": "/api/cai/chats/0508820d-2346-4b7e-9a94-b26693e755a5/messages", "Headers": {"Idempotency-Key": "parity-key-0000000000000009"}, "JSON": {"characterId": "sample_character", "text": "🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵"}}
+      ]
+    },
+    {
+      "Name": "character: 401",
+      "Ignore": {"data.createdAt": "clock", "data.expiresAt": "clock", "header Ratelimit-Remaining": "A job is polled as often as it takes."},
+      "Upstream": [
+        {"Host": "neo.character.ai", "Path": "/character/v1/get_character_info", "Method": "POST", "Status": 401, "JSON": {}}
+      ],
+      "Requests": [
+        {"Name": "start a chat", "Path": "/api/cai/chats", "JSON": {"characterId": "sample_character"}, "Job": true}
+      ]
+    },
+    {
+      "Name": "character: 404",
+      "Ignore": {"data.createdAt": "clock", "data.expiresAt": "clock", "header Ratelimit-Remaining": "A job is polled as often as it takes."},
+      "Upstream": [
+        {"Host": "neo.character.ai", "Path": "/character/v1/get_character_info", "Method": "POST", "Status": 404, "JSON": {"status": "not found"}}
+      ],
+      "Requests": [
+        {"Name": "start a chat", "Path": "/api/cai/chats", "JSON": {"characterId": "sample_character"}, "Job": true}
+      ]
+    },
+    {
+      "Name": "character: 429",
+      "Ignore": {"data.createdAt": "clock", "data.expiresAt": "clock", "header Ratelimit-Remaining": "A job is polled as often as it takes."},
+      "Upstream": [
+        {"Host": "neo.character.ai", "Path": "/character/v1/get_character_info", "Method": "POST", "Status": 429, "Text": ""}
+      ],
+      "Requests": [
+        {"Name": "start a chat", "Path": "/api/cai/chats", "JSON": {"characterId": "sample_character"}, "Job": true}
+      ]
+    },
+    {
+      "Name": "character: 500",
+      "Ignore": {"data.createdAt": "clock", "data.expiresAt": "clock", "header Ratelimit-Remaining": "A job is polled as often as it takes."},
+      "Upstream": [
+        {"Host": "neo.character.ai", "Path": "/character/v1/get_character_info", "Method": "POST", "Status": 500, "Text": ""}
+      ],
+      "Requests": [
+        {"Name": "start a chat", "Path": "/api/cai/chats", "JSON": {"characterId": "sample_character"}, "Job": true}
+      ]
+    },
+    {
+      "Name": "character: dropped",
+      "Ignore": {"data.createdAt": "clock", "data.expiresAt": "clock", "header Ratelimit-Remaining": "A job is polled as often as it takes."},
+      "Upstream": [
+        {"Host": "neo.character.ai", "Path": "/character/v1/get_character_info", "Method": "POST", "Drop": true}
+      ],
+      "Requests": [
+        {"Name": "start a chat", "Path": "/api/cai/chats", "JSON": {"characterId": "sample_character"}, "Job": true}
+      ]
+    },
+    {
+      "Name": "character: invalid JSON",
+      "Ignore": {"data.createdAt": "clock", "data.expiresAt": "clock", "header Ratelimit-Remaining": "A job is polled as often as it takes."},
+      "Upstream": [
+        {"Host": "neo.character.ai", "Path": "/character/v1/get_character_info", "Method": "POST", "Text": "{"}
+      ],
+      "Requests": [
+        {"Name": "start a chat", "Path": "/api/cai/chats", "JSON": {"characterId": "sample_character"}, "Job": true}
+      ]
+    },
+    {
+      "Name": "character: without a name",
+      "Ignore": {"data.createdAt": "clock", "data.expiresAt": "clock", "header Ratelimit-Remaining": "A job is polled as often as it takes."},
+      "Upstream": [
+        {"Host": "neo.character.ai", "Path": "/character/v1/get_character_info", "Method": "POST", "JSON": {"character": {"name": " "}}}
+      ],
+      "Requests": [
+        {"Name": "start a chat", "Path": "/api/cai/chats", "JSON": {"characterId": "sample_character"}, "Job": true}
+      ]
+    },
+    {
+      "Name": "character: no character",
+      "Ignore": {"data.createdAt": "clock", "data.expiresAt": "clock", "header Ratelimit-Remaining": "A job is polled as often as it takes."},
+      "Upstream": [
+        {"Host": "neo.character.ai", "Path": "/character/v1/get_character_info", "Method": "POST", "JSON": {"character": []}}
+      ],
+      "Requests": [
+        {"Name": "start a chat", "Path": "/api/cai/chats", "JSON": {"characterId": "sample_character"}, "Job": true}
+      ]
+    },
+    {
+      "Name": "account: 401",
+      "Fresh": true,
+      "Ignore": {"data.createdAt": "clock", "data.expiresAt": "clock", "header Ratelimit-Remaining": "A job is polled as often as it takes."},
+      "Upstream": [
+        {"Host": "neo.character.ai", "Path": "/character/v1/get_character_info", "Method": "POST", "JSON": {"character": {"external_id": "sample_character", "name": "Sample Character"}}},
+        {"Host": "neo.character.ai", "Path": "/user/", "Status": 401, "JSON": {}}
+      ],
+      "Requests": [
+        {"Name": "send a message", "Path": "/api/cai/chats/0508820d-2346-4b7e-9a94-b26693e755a5/messages", "Headers": {"Idempotency-Key": "parity-key-0000000000000010"}, "JSON": {"characterId": "sample_character", "text": "halo"}, "Job": true}
+      ]
+    },
+    {
+      "Name": "account for a chat: 401",
+      "Fresh": true,
+      "Ignore": {"data.createdAt": "clock", "data.expiresAt": "clock", "header Ratelimit-Remaining": "A job is polled as often as it takes."},
+      "Upstream": [
+        {"Host": "neo.character.ai", "Path": "/character/v1/get_character_info", "Method": "POST", "JSON": {"character": {"external_id": "sample_character", "name": "Sample Character"}}},
+        {"Host": "neo.character.ai", "Path": "/user/", "Status": 401, "JSON": {}}
+      ],
+      "Requests": [
+        {"Name": "start a chat", "Path": "/api/cai/chats", "JSON": {"characterId": "sample_character"}, "Job": true}
+      ]
+    },
+    {
+      "Name": "account: 500",
+      "Fresh": true,
+      "Ignore": {"data.createdAt": "clock", "data.expiresAt": "clock", "header Ratelimit-Remaining": "A job is polled as often as it takes."},
+      "Upstream": [
+        {"Host": "neo.character.ai", "Path": "/character/v1/get_character_info", "Method": "POST", "JSON": {"character": {"external_id": "sample_character", "name": "Sample Character"}}},
+        {"Host": "neo.character.ai", "Path": "/user/", "Status": 500, "Text": ""}
+      ],
+      "Requests": [
+        {"Name": "send a message", "Path": "/api/cai/chats/0508820d-2346-4b7e-9a94-b26693e755a5/messages", "Headers": {"Idempotency-Key": "parity-key-0000000000000011"}, "JSON": {"characterId": "sample_character", "text": "halo"}, "Job": true}
+      ]
+    },
+    {
+      "Name": "account for a chat: 500",
+      "Fresh": true,
+      "Ignore": {"data.createdAt": "clock", "data.expiresAt": "clock", "header Ratelimit-Remaining": "A job is polled as often as it takes."},
+      "Upstream": [
+        {"Host": "neo.character.ai", "Path": "/character/v1/get_character_info", "Method": "POST", "JSON": {"character": {"external_id": "sample_character", "name": "Sample Character"}}},
+        {"Host": "neo.character.ai", "Path": "/user/", "Status": 500, "Text": ""}
+      ],
+      "Requests": [
+        {"Name": "start a chat", "Path": "/api/cai/chats", "JSON": {"characterId": "sample_character"}, "Job": true}
+      ]
+    },
+    {
+      "Name": "account: 429",
+      "Fresh": true,
+      "Ignore": {"data.createdAt": "clock", "data.expiresAt": "clock", "header Ratelimit-Remaining": "A job is polled as often as it takes."},
+      "Upstream": [
+        {"Host": "neo.character.ai", "Path": "/character/v1/get_character_info", "Method": "POST", "JSON": {"character": {"external_id": "sample_character", "name": "Sample Character"}}},
+        {"Host": "neo.character.ai", "Path": "/user/", "Status": 429, "Text": ""}
+      ],
+      "Requests": [
+        {"Name": "send a message", "Path": "/api/cai/chats/0508820d-2346-4b7e-9a94-b26693e755a5/messages", "Headers": {"Idempotency-Key": "parity-key-0000000000000012"}, "JSON": {"characterId": "sample_character", "text": "halo"}, "Job": true}
+      ]
+    },
+    {
+      "Name": "account for a chat: 429",
+      "Fresh": true,
+      "Ignore": {"data.createdAt": "clock", "data.expiresAt": "clock", "header Ratelimit-Remaining": "A job is polled as often as it takes."},
+      "Upstream": [
+        {"Host": "neo.character.ai", "Path": "/character/v1/get_character_info", "Method": "POST", "JSON": {"character": {"external_id": "sample_character", "name": "Sample Character"}}},
+        {"Host": "neo.character.ai", "Path": "/user/", "Status": 429, "Text": ""}
+      ],
+      "Requests": [
+        {"Name": "start a chat", "Path": "/api/cai/chats", "JSON": {"characterId": "sample_character"}, "Job": true}
+      ]
+    },
+    {
+      "Name": "account: dropped",
+      "Fresh": true,
+      "Ignore": {"data.createdAt": "clock", "data.expiresAt": "clock", "header Ratelimit-Remaining": "A job is polled as often as it takes."},
+      "Upstream": [
+        {"Host": "neo.character.ai", "Path": "/character/v1/get_character_info", "Method": "POST", "JSON": {"character": {"external_id": "sample_character", "name": "Sample Character"}}},
+        {"Host": "neo.character.ai", "Path": "/user/", "Drop": true}
+      ],
+      "Requests": [
+        {"Name": "send a message", "Path": "/api/cai/chats/0508820d-2346-4b7e-9a94-b26693e755a5/messages", "Headers": {"Idempotency-Key": "parity-key-0000000000000013"}, "JSON": {"characterId": "sample_character", "text": "halo"}, "Job": true}
+      ]
+    },
+    {
+      "Name": "account for a chat: dropped",
+      "Fresh": true,
+      "Ignore": {"data.createdAt": "clock", "data.expiresAt": "clock", "header Ratelimit-Remaining": "A job is polled as often as it takes.", "requests": "Go repeats a GET once more when a kept connection was closed."},
+      "Upstream": [
+        {"Host": "neo.character.ai", "Path": "/character/v1/get_character_info", "Method": "POST", "JSON": {"character": {"external_id": "sample_character", "name": "Sample Character"}}},
+        {"Host": "neo.character.ai", "Path": "/user/", "Drop": true}
+      ],
+      "Requests": [
+        {"Name": "start a chat", "Path": "/api/cai/chats", "JSON": {"characterId": "sample_character"}, "Job": true}
+      ]
+    },
+    {
+      "Name": "account: invalid JSON",
+      "Fresh": true,
+      "Ignore": {"data.createdAt": "clock", "data.expiresAt": "clock", "header Ratelimit-Remaining": "A job is polled as often as it takes."},
+      "Upstream": [
+        {"Host": "neo.character.ai", "Path": "/character/v1/get_character_info", "Method": "POST", "JSON": {"character": {"external_id": "sample_character", "name": "Sample Character"}}},
+        {"Host": "neo.character.ai", "Path": "/user/", "Text": "<html>"}
+      ],
+      "Requests": [
+        {"Name": "send a message", "Path": "/api/cai/chats/0508820d-2346-4b7e-9a94-b26693e755a5/messages", "Headers": {"Idempotency-Key": "parity-key-0000000000000014"}, "JSON": {"characterId": "sample_character", "text": "halo"}, "Job": true}
+      ]
+    },
+    {
+      "Name": "account for a chat: invalid JSON",
+      "Fresh": true,
+      "Ignore": {"data.createdAt": "clock", "data.expiresAt": "clock", "header Ratelimit-Remaining": "A job is polled as often as it takes."},
+      "Upstream": [
+        {"Host": "neo.character.ai", "Path": "/character/v1/get_character_info", "Method": "POST", "JSON": {"character": {"external_id": "sample_character", "name": "Sample Character"}}},
+        {"Host": "neo.character.ai", "Path": "/user/", "Text": "<html>"}
+      ],
+      "Requests": [
+        {"Name": "start a chat", "Path": "/api/cai/chats", "JSON": {"characterId": "sample_character"}, "Job": true}
+      ]
+    },
+    {
+      "Name": "account: without a number",
+      "Fresh": true,
+      "Ignore": {"data.createdAt": "clock", "data.expiresAt": "clock", "header Ratelimit-Remaining": "A job is polled as often as it takes."},
+      "Upstream": [
+        {"Host": "neo.character.ai", "Path": "/character/v1/get_character_info", "Method": "POST", "JSON": {"character": {"external_id": "sample_character", "name": "Sample Character"}}},
+        {"Host": "neo.character.ai", "Path": "/user/", "JSON": {"user": {"user": {"username": "sample_user"}}}}
+      ],
+      "Requests": [
+        {"Name": "send a message", "Path": "/api/cai/chats/0508820d-2346-4b7e-9a94-b26693e755a5/messages", "Headers": {"Idempotency-Key": "parity-key-0000000000000015"}, "JSON": {"characterId": "sample_character", "text": "halo"}, "Job": true}
+      ]
+    },
+    {
+      "Name": "account for a chat: without a number",
+      "Fresh": true,
+      "Ignore": {"data.createdAt": "clock", "data.expiresAt": "clock", "header Ratelimit-Remaining": "A job is polled as often as it takes."},
+      "Upstream": [
+        {"Host": "neo.character.ai", "Path": "/character/v1/get_character_info", "Method": "POST", "JSON": {"character": {"external_id": "sample_character", "name": "Sample Character"}}},
+        {"Host": "neo.character.ai", "Path": "/user/", "JSON": {"user": {"user": {"username": "sample_user"}}}}
+      ],
+      "Requests": [
+        {"Name": "start a chat", "Path": "/api/cai/chats", "JSON": {"characterId": "sample_character"}, "Job": true}
+      ]
+    },
+    {
+      "Name": "account: anonymous",
+      "Fresh": true,
+      "Ignore": {"data.createdAt": "clock", "data.expiresAt": "clock", "header Ratelimit-Remaining": "A job is polled as often as it takes."},
+      "Upstream": [
+        {"Host": "neo.character.ai", "Path": "/character/v1/get_character_info", "Method": "POST", "JSON": {"character": {"external_id": "sample_character", "name": "Sample Character"}}},
+        {"Host": "neo.character.ai", "Path": "/user/", "JSON": {"user": {"user": {"id": "", "name": "x"}, "id": 7}}}
+      ],
+      "Requests": [
+        {"Name": "send a message", "Path": "/api/cai/chats/0508820d-2346-4b7e-9a94-b26693e755a5/messages", "Headers": {"Idempotency-Key": "parity-key-0000000000000016"}, "JSON": {"characterId": "sample_character", "text": "halo"}, "Job": true}
+      ]
+    },
+    {
+      "Name": "account for a chat: anonymous",
+      "Fresh": true,
+      "Ignore": {"data.createdAt": "clock", "data.expiresAt": "clock", "header Ratelimit-Remaining": "A job is polled as often as it takes."},
+      "Upstream": [
+        {"Host": "neo.character.ai", "Path": "/character/v1/get_character_info", "Method": "POST", "JSON": {"character": {"external_id": "sample_character", "name": "Sample Character"}}},
+        {"Host": "neo.character.ai", "Path": "/user/", "JSON": {"user": {"user": {"id": "", "name": "x"}, "id": 7}}}
+      ],
+      "Requests": [
+        {"Name": "start a chat", "Path": "/api/cai/chats", "JSON": {"characterId": "sample_character"}, "Job": true}
+      ]
+    },
+    {
+      "Name": "socket: 401",
+      "Fresh": true,
+      "Ignore": {"data.createdAt": "clock", "data.expiresAt": "clock", "header Ratelimit-Remaining": "A job is polled as often as it takes.", "requests": "The handshake holds a random key; Go tests check its other headers."},
+      "Upstream": [
+        {"Host": "neo.character.ai", "Path": "/character/v1/get_character_info", "Method": "POST", "JSON": {"character": {"external_id": "sample_character", "name": "Sample Character"}}},
+        {"Host": "neo.character.ai", "Path": "/user/", "JSON": {"user": {"user": {"id": 42, "username": "sample_user", "name": ""}}}},
+        {"Host": "neo.character.ai", "Path": "/connection/websocket", "Status": 401, "Text": ""}
+      ],
+      "Requests": [
+        {"Name": "start a chat", "Path": "/api/cai/chats", "JSON": {"characterId": "sample_character"}, "Job": true},
+        {"Name": "send a message", "Path": "/api/cai/chats/0508820d-2346-4b7e-9a94-b26693e755a5/messages", "Headers": {"Idempotency-Key": "parity-key-0000000000000017"}, "JSON": {"characterId": "sample_character", "text": "halo"}, "Job": true}
+      ]
+    },
+    {
+      "Name": "socket: 403",
+      "Fresh": true,
+      "Ignore": {"data.createdAt": "clock", "data.expiresAt": "clock", "header Ratelimit-Remaining": "A job is polled as often as it takes.", "requests": "The handshake holds a random key; Go tests check its other headers."},
+      "Upstream": [
+        {"Host": "neo.character.ai", "Path": "/character/v1/get_character_info", "Method": "POST", "JSON": {"character": {"external_id": "sample_character", "name": "Sample Character"}}},
+        {"Host": "neo.character.ai", "Path": "/user/", "JSON": {"user": {"user": {"id": 42, "username": "sample_user", "name": ""}}}},
+        {"Host": "neo.character.ai", "Path": "/connection/websocket", "Status": 403, "Text": "<html>blocked</html>"}
+      ],
+      "Requests": [
+        {"Name": "start a chat", "Path": "/api/cai/chats", "JSON": {"characterId": "sample_character"}, "Job": true},
+        {"Name": "send a message", "Path": "/api/cai/chats/0508820d-2346-4b7e-9a94-b26693e755a5/messages", "Headers": {"Idempotency-Key": "parity-key-0000000000000018"}, "JSON": {"characterId": "sample_character", "text": "halo"}, "Job": true}
+      ]
+    },
+    {
+      "Name": "socket: 404",
+      "Fresh": true,
+      "Ignore": {"data.createdAt": "clock", "data.expiresAt": "clock", "header Ratelimit-Remaining": "A job is polled as often as it takes.", "requests": "The handshake holds a random key; Go tests check its other headers."},
+      "Upstream": [
+        {"Host": "neo.character.ai", "Path": "/character/v1/get_character_info", "Method": "POST", "JSON": {"character": {"external_id": "sample_character", "name": "Sample Character"}}},
+        {"Host": "neo.character.ai", "Path": "/user/", "JSON": {"user": {"user": {"id": 42, "username": "sample_user", "name": ""}}}},
+        {"Host": "neo.character.ai", "Path": "/connection/websocket", "Status": 404, "Text": ""}
+      ],
+      "Requests": [
+        {"Name": "start a chat", "Path": "/api/cai/chats", "JSON": {"characterId": "sample_character"}, "Job": true},
+        {"Name": "send a message", "Path": "/api/cai/chats/0508820d-2346-4b7e-9a94-b26693e755a5/messages", "Headers": {"Idempotency-Key": "parity-key-0000000000000019"}, "JSON": {"characterId": "sample_character", "text": "halo"}, "Job": true}
+      ]
+    },
+    {
+      "Name": "socket: 200",
+      "Fresh": true,
+      "Ignore": {"data.createdAt": "clock", "data.expiresAt": "clock", "header Ratelimit-Remaining": "A job is polled as often as it takes.", "requests": "The handshake holds a random key; Go tests check its other headers."},
+      "Upstream": [
+        {"Host": "neo.character.ai", "Path": "/character/v1/get_character_info", "Method": "POST", "JSON": {"character": {"external_id": "sample_character", "name": "Sample Character"}}},
+        {"Host": "neo.character.ai", "Path": "/user/", "JSON": {"user": {"user": {"id": 42, "username": "sample_user", "name": ""}}}},
+        {"Host": "neo.character.ai", "Path": "/connection/websocket", "JSON": {}}
+      ],
+      "Requests": [
+        {"Name": "start a chat", "Path": "/api/cai/chats", "JSON": {"characterId": "sample_character"}, "Job": true},
+        {"Name": "send a message", "Path": "/api/cai/chats/0508820d-2346-4b7e-9a94-b26693e755a5/messages", "Headers": {"Idempotency-Key": "parity-key-0000000000000020"}, "JSON": {"characterId": "sample_character", "text": "halo"}, "Job": true}
+      ]
+    },
+    {
+      "Name": "socket: 502",
+      "Fresh": true,
+      "Ignore": {"data.createdAt": "clock", "data.expiresAt": "clock", "header Ratelimit-Remaining": "A job is polled as often as it takes.", "requests": "The handshake holds a random key; Go tests check its other headers."},
+      "Upstream": [
+        {"Host": "neo.character.ai", "Path": "/character/v1/get_character_info", "Method": "POST", "JSON": {"character": {"external_id": "sample_character", "name": "Sample Character"}}},
+        {"Host": "neo.character.ai", "Path": "/user/", "JSON": {"user": {"user": {"id": 42, "username": "sample_user", "name": ""}}}},
+        {"Host": "neo.character.ai", "Path": "/connection/websocket", "Status": 502, "Text": ""}
+      ],
+      "Requests": [
+        {"Name": "start a chat", "Path": "/api/cai/chats", "JSON": {"characterId": "sample_character"}, "Job": true},
+        {"Name": "send a message", "Path": "/api/cai/chats/0508820d-2346-4b7e-9a94-b26693e755a5/messages", "Headers": {"Idempotency-Key": "parity-key-0000000000000021"}, "JSON": {"characterId": "sample_character", "text": "halo"}, "Job": true}
+      ]
+    },
+    {
+      "Name": "socket: dropped",
+      "Fresh": true,
+      "Ignore": {"data.createdAt": "clock", "data.expiresAt": "clock", "header Ratelimit-Remaining": "A job is polled as often as it takes.", "requests": "The handshake holds a random key; Go tests check its other headers."},
+      "Upstream": [
+        {"Host": "neo.character.ai", "Path": "/character/v1/get_character_info", "Method": "POST", "JSON": {"character": {"external_id": "sample_character", "name": "Sample Character"}}},
+        {"Host": "neo.character.ai", "Path": "/user/", "JSON": {"user": {"user": {"id": 42, "username": "sample_user", "name": ""}}}},
+        {"Host": "neo.character.ai", "Path": "/connection/websocket", "Drop": true}
+      ],
+      "Requests": [
+        {"Name": "start a chat", "Path": "/api/cai/chats", "JSON": {"characterId": "sample_character"}, "Job": true},
+        {"Name": "send a message", "Path": "/api/cai/chats/0508820d-2346-4b7e-9a94-b26693e755a5/messages", "Headers": {"Idempotency-Key": "parity-key-0000000000000022"}, "JSON": {"characterId": "sample_character", "text": "halo"}, "Job": true}
+      ]
+    },
+    {
+      "Name": "repeated keys",
+      "Fresh": true,
+      "Ignore": {"data.createdAt": "clock", "data.expiresAt": "clock", "header Ratelimit-Remaining": "A job is polled as often as it takes.", "requests": "The handshake holds a random key; Go tests check its other headers."},
+      "Upstream": [
+        {"Host": "neo.character.ai", "Path": "/character/v1/get_character_info", "Method": "POST", "JSON": {"character": {"external_id": "sample_character", "name": "Sample Character"}}},
+        {"Host": "neo.character.ai", "Path": "/user/", "JSON": {"user": {"user": {"id": 42, "username": "sample_user", "name": ""}}}},
+        {"Host": "neo.character.ai", "Path": "/connection/websocket", "Status": 401, "Text": ""}
+      ],
+      "Requests": [
+        {"Name": "message", "Path": "/api/cai/chats/0508820d-2346-4b7e-9a94-b26693e755a5/messages", "Headers": {"Idempotency-Key": "parity-key-0000000000999999"}, "JSON": {"characterId": "sample_character", "text": "halo"}, "Job": true},
+        {"Name": "same message again", "Path": "/api/cai/chats/0508820d-2346-4b7e-9a94-b26693e755a5/messages", "Headers": {"Idempotency-Key": "parity-key-0000000000999999"}, "JSON": {"characterId": "sample_character", "text": "halo"}, "Job": true},
+        {"Name": "other text", "Path": "/api/cai/chats/0508820d-2346-4b7e-9a94-b26693e755a5/messages", "Headers": {"Idempotency-Key": "parity-key-0000000000999999"}, "JSON": {"characterId": "sample_character", "text": "other"}},
+        {"Name": "other character", "Path": "/api/cai/chats/0508820d-2346-4b7e-9a94-b26693e755a5/messages", "Headers": {"Idempotency-Key": "parity-key-0000000000999999"}, "JSON": {"characterId": "other_character", "text": "halo"}},
+        {"Name": "chat with the key of a message", "Path": "/api/cai/chats", "Headers": {"Idempotency-Key": "parity-key-0000000000999999"}, "JSON": {"characterId": "sample_character"}}
+      ]
+    }
+  ]
+}

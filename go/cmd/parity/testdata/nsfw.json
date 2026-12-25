@@ -1,0 +1,1103 @@
+{
+  "Env": {"RULE34_USER_ID": " 12345 ", "RULE34_API_KEY": "fixture-key"},
+  "Scenarios": [
+    {
+      "Name": "answers",
+      "Upstream": [
+        {"Host": "api.rule34.xxx", "Path": "/index.php", "JSON": [{"id": 101, "tags": "sample_tag other_tag", "file_url": "https://img.test/sample.jpg", "score": 12, "hash": "00ff", "parent_id": 0, "has_notes": false, "source": "", "ratio": 1.5}, {"id": 102, "tags": "sample_tag é 🎵 <b> & \" \\ /", "file_url": null, "nested": {"b": [], "a": {}}}]},
+        {"Host": "danbooru.donmai.us", "Path": "/posts.json", "JSON": [{"id": 101, "tags": "sample_tag other_tag", "file_url": "https://img.test/sample.jpg", "score": 12, "hash": "00ff", "parent_id": 0, "has_notes": false, "source": "", "ratio": 1.5}, {"id": 102, "tags": "sample_tag é 🎵 <b> & \" \\ /", "file_url": null, "nested": {"b": [], "a": {}}}]},
+        {"Host": "api.waifu.im", "Path": "/images", "JSON": {"items": [{"id": 1, "url": "https://img.test/1.png", "isNsfw": false}], "pageNumber": 1}},
+        {"Host": "nhentai.net", "Path": "/api/v2/galleries/*", "JSON": {"id": 123, "title": {"english": "Sample title"}, "num_pages": 2}},
+        {"Host": "nhentai.net", "Path": "/api/v2/search", "JSON": {"result": [{"id": 123, "english_title": "Sample title"}], "num_pages": 1}},
+        {"Host": "purrbot.site", "Path": "/api/img/nsfw/*", "JSON": {"error": false, "link": "https://img.test/1.gif", "time": 2}}
+      ],
+      "Requests": [
+        {"Name": "rule34", "Path": "/api/nsfw/rule34?tags=sample_tag"},
+        {"Name": "danbooru", "Path": "/api/nsfw/danbooru?tags=sample_tag"},
+        {"Name": "waifu", "Path": "/api/nsfw/waifu?tag=sample"},
+        {"Name": "gallery", "Path": "/api/nsfw/nhentai/gallery/123"},
+        {"Name": "search", "Path": "/api/nsfw/nhentai/search?query=sample+title"},
+        {"Name": "purrbot", "Path": "/api/nsfw/purrbot/sample"},
+        {"Name": "rule34 with everything", "Path": "/api/nsfw/rule34?tags=%20sample_tag+other%26tag*~!'()+&limit=1000&pid=1000"},
+        {"Name": "rule34 with the first page", "Path": "/api/nsfw/rule34?tags=sample_tag&pid=0&limit=1"},
+        {"Name": "rule34 with zeros", "Path": "/api/nsfw/rule34?tags=sample_tag&pid=0005&limit=005"},
+        {"Name": "rule34 with other parameters", "Path": "/api/nsfw/rule34?tags=sample_tag&page=other&user_id=1&api_key=2"},
+        {"Name": "danbooru with everything", "Path": "/api/nsfw/danbooru?tags=%20sample_tag+other%26tag*~!'()+&limit=200"},
+        {"Name": "danbooru with emoji", "Path": "/api/nsfw/danbooru?tags=%F0%9F%8E%B5"},
+        {"Name": "waifu that is safe", "Path": "/api/nsfw/waifu?tag=sample&nsfw=false"},
+        {"Name": "waifu that is not", "Path": "/api/nsfw/waifu?tag=sample+tag&nsfw=true"},
+        {"Name": "search with odd characters", "Path": "/api/nsfw/nhentai/search?query=%22sample%22+tag%3Aa%2Fb%3Fc%23d%25"},
+        {"Name": "purrbot with capitals", "Path": "/api/nsfw/purrbot/Sample_Tag-2"},
+        {"Name": "encoded category", "Path": "/api/nsfw/purrbot/s%61mple"},
+        {"Name": "encoded number", "Path": "/api/nsfw/nhentai/gallery/%31%32"},
+        {"Name": "HEAD", "Path": "/api/nsfw/purrbot/sample", "Method": "HEAD"}
+      ]
+    },
+    {
+      "Name": "invalid requests",
+      "Upstream": [
+      ],
+      "Requests": [
+        {"Name": "/rule34", "Path": "/api/nsfw/rule34"},
+        {"Name": "/rule34?tags=", "Path": "/api/nsfw/rule34?tags="},
+        {"Name": "/rule34?tags=+", "Path": "/api/nsfw/rule34?tags=+"},
+        {"Name": "/rule34?tags=a&tags=b", "Path": "/api/nsfw/rule34?tags=a&tags=b"},
+        {"Name": "/danbooru", "Path": "/api/nsfw/danbooru"},
+        {"Name": "/danbooru?tags=", "Path": "/api/nsfw/danbooru?tags="},
+        {"Name": "/waifu", "Path": "/api/nsfw/waifu"},
+        {"Name": "/waifu?tag=", "Path": "/api/nsfw/waifu?tag="},
+        {"Name": "/nhentai/search", "Path": "/api/nsfw/nhentai/search"},
+        {"Name": "/nhentai/search?query=", "Path": "/api/nsfw/nhentai/search?query="},
+        {"Name": "/nhentai/gallery", "Path": "/api/nsfw/nhentai/gallery"},
+        {"Name": "/nhentai/gallery/0", "Path": "/api/nsfw/nhentai/gallery/0"},
+        {"Name": "/nhentai/gallery/012", "Path": "/api/nsfw/nhentai/gallery/012"},
+        {"Name": "/nhentai/gallery/abc123", "Path": "/api/nsfw/nhentai/gallery/abc123"},
+        {"Name": "/nhentai/gallery/-1", "Path": "/api/nsfw/nhentai/gallery/-1"},
+        {"Name": "/nhentai/gallery/1.5", "Path": "/api/nsfw/nhentai/gallery/1.5"},
+        {"Name": "/nhentai/gallery/12%0A", "Path": "/api/nsfw/nhentai/gallery/12%0A"},
+        {"Name": "/nhentai/pdf/abc", "Path": "/api/nsfw/nhentai/pdf/abc"},
+        {"Name": "/nhentai/pdf/0", "Path": "/api/nsfw/nhentai/pdf/0"},
+        {"Name": "/nhentai/pdf/12%2F3", "Path": "/api/nsfw/nhentai/pdf/12%2F3"},
+        {"Name": "/purrbot", "Path": "/api/nsfw/purrbot"},
+        {"Name": "/purrbot/1sample", "Path": "/api/nsfw/purrbot/1sample"},
+        {"Name": "/purrbot/bad%2Fcategory", "Path": "/api/nsfw/purrbot/bad%2Fcategory"},
+        {"Name": "/purrbot/sample.gif", "Path": "/api/nsfw/purrbot/sample.gif"},
+        {"Name": "/purrbot/s%C3%A9", "Path": "/api/nsfw/purrbot/s%C3%A9"},
+        {"Name": "/other", "Path": "/api/nsfw/other"},
+        {"Name": "/purrbot/sample/other", "Path": "/api/nsfw/purrbot/sample/other"},
+        {"Name": "rule34 limit=0", "Path": "/api/nsfw/rule34?tags=sample_tag&limit=0"},
+        {"Name": "rule34 limit=-1", "Path": "/api/nsfw/rule34?tags=sample_tag&limit=-1"},
+        {"Name": "rule34 limit=1001", "Path": "/api/nsfw/rule34?tags=sample_tag&limit=1001"},
+        {"Name": "rule34 limit=1.5", "Path": "/api/nsfw/rule34?tags=sample_tag&limit=1.5"},
+        {"Name": "rule34 limit=x", "Path": "/api/nsfw/rule34?tags=sample_tag&limit=x"},
+        {"Name": "rule34 limit=1e2", "Path": "/api/nsfw/rule34?tags=sample_tag&limit=1e2"},
+        {"Name": "rule34 limit=%2B5", "Path": "/api/nsfw/rule34?tags=sample_tag&limit=%2B5"},
+        {"Name": "rule34 limit=", "Path": "/api/nsfw/rule34?tags=sample_tag&limit="},
+        {"Name": "rule34 limit=1&limit=2", "Path": "/api/nsfw/rule34?tags=sample_tag&limit=1&limit=2"},
+        {"Name": "rule34 pid=-1", "Path": "/api/nsfw/rule34?tags=sample_tag&pid=-1"},
+        {"Name": "rule34 pid=1001", "Path": "/api/nsfw/rule34?tags=sample_tag&pid=1001"},
+        {"Name": "rule34 pid=x", "Path": "/api/nsfw/rule34?tags=sample_tag&pid=x"},
+        {"Name": "rule34 pid=1.0", "Path": "/api/nsfw/rule34?tags=sample_tag&pid=1.0"},
+        {"Name": "rule34 pid=%2B1", "Path": "/api/nsfw/rule34?tags=sample_tag&pid=%2B1"},
+        {"Name": "rule34 pid=%201", "Path": "/api/nsfw/rule34?tags=sample_tag&pid=%201"},
+        {"Name": "rule34 pid=", "Path": "/api/nsfw/rule34?tags=sample_tag&pid="},
+        {"Name": "rule34 pid=99999999999999999999", "Path": "/api/nsfw/rule34?tags=sample_tag&pid=99999999999999999999"},
+        {"Name": "rule34 limit=0&pid=x", "Path": "/api/nsfw/rule34?tags=sample_tag&limit=0&pid=x"},
+        {"Name": "danbooru limit=0", "Path": "/api/nsfw/danbooru?tags=sample_tag&limit=0"},
+        {"Name": "danbooru limit=201", "Path": "/api/nsfw/danbooru?tags=sample_tag&limit=201"},
+        {"Name": "danbooru limit=NaN", "Path": "/api/nsfw/danbooru?tags=sample_tag&limit=NaN"},
+        {"Name": "waifu nsfw=maybe", "Path": "/api/nsfw/waifu?tag=sample&nsfw=maybe"},
+        {"Name": "waifu nsfw=TRUE", "Path": "/api/nsfw/waifu?tag=sample&nsfw=TRUE"},
+        {"Name": "waifu nsfw=", "Path": "/api/nsfw/waifu?tag=sample&nsfw="},
+        {"Name": "waifu nsfw=1", "Path": "/api/nsfw/waifu?tag=sample&nsfw=1"},
+        {"Name": "POST", "Path": "/api/nsfw/rule34?tags=sample_tag", "Method": "POST"}
+      ]
+    },
+    {
+      "Name": "providers: 404",
+      "Upstream": [
+        {"Host": "api.rule34.xxx", "Path": "*", "Status": 404, "JSON": {"error": "not found"}},
+        {"Host": "api.waifu.im", "Path": "*", "Status": 404, "JSON": {"error": "not found"}},
+        {"Host": "danbooru.donmai.us", "Path": "*", "Status": 404, "JSON": {"error": "not found"}},
+        {"Host": "nhentai.net", "Path": "*", "Status": 404, "JSON": {"error": "not found"}},
+        {"Host": "purrbot.site", "Path": "*", "Status": 404, "JSON": {"error": "not found"}}
+      ],
+      "Requests": [
+        {"Name": "rule34", "Path": "/api/nsfw/rule34?tags=sample_tag"},
+        {"Name": "danbooru", "Path": "/api/nsfw/danbooru?tags=sample_tag"},
+        {"Name": "waifu", "Path": "/api/nsfw/waifu?tag=sample"},
+        {"Name": "gallery", "Path": "/api/nsfw/nhentai/gallery/123"},
+        {"Name": "search", "Path": "/api/nsfw/nhentai/search?query=sample+title"},
+        {"Name": "purrbot", "Path": "/api/nsfw/purrbot/sample"}
+      ]
+    },
+    {
+      "Name": "providers: 403",
+      "Upstream": [
+        {"Host": "api.rule34.xxx", "Path": "*", "Status": 403, "Text": "<html>blocked</html>"},
+        {"Host": "api.waifu.im", "Path": "*", "Status": 403, "Text": "<html>blocked</html>"},
+        {"Host": "danbooru.donmai.us", "Path": "*", "Status": 403, "Text": "<html>blocked</html>"},
+        {"Host": "nhentai.net", "Path": "*", "Status": 403, "Text": "<html>blocked</html>"},
+        {"Host": "purrbot.site", "Path": "*", "Status": 403, "Text": "<html>blocked</html>"}
+      ],
+      "Requests": [
+        {"Name": "rule34", "Path": "/api/nsfw/rule34?tags=sample_tag"},
+        {"Name": "danbooru", "Path": "/api/nsfw/danbooru?tags=sample_tag"},
+        {"Name": "waifu", "Path": "/api/nsfw/waifu?tag=sample"},
+        {"Name": "gallery", "Path": "/api/nsfw/nhentai/gallery/123"},
+        {"Name": "search", "Path": "/api/nsfw/nhentai/search?query=sample+title"},
+        {"Name": "purrbot", "Path": "/api/nsfw/purrbot/sample"}
+      ]
+    },
+    {
+      "Name": "providers: 429",
+      "Upstream": [
+        {"Host": "api.rule34.xxx", "Path": "*", "Status": 429, "Text": "slow down"},
+        {"Host": "api.waifu.im", "Path": "*", "Status": 429, "Text": "slow down"},
+        {"Host": "danbooru.donmai.us", "Path": "*", "Status": 429, "Text": "slow down"},
+        {"Host": "nhentai.net", "Path": "*", "Status": 429, "Text": "slow down"},
+        {"Host": "purrbot.site", "Path": "*", "Status": 429, "Text": "slow down"}
+      ],
+      "Requests": [
+        {"Name": "rule34", "Path": "/api/nsfw/rule34?tags=sample_tag"},
+        {"Name": "danbooru", "Path": "/api/nsfw/danbooru?tags=sample_tag"},
+        {"Name": "waifu", "Path": "/api/nsfw/waifu?tag=sample"},
+        {"Name": "gallery", "Path": "/api/nsfw/nhentai/gallery/123"},
+        {"Name": "search", "Path": "/api/nsfw/nhentai/search?query=sample+title"},
+        {"Name": "purrbot", "Path": "/api/nsfw/purrbot/sample"}
+      ]
+    },
+    {
+      "Name": "providers: 500",
+      "Upstream": [
+        {"Host": "api.rule34.xxx", "Path": "*", "Status": 500, "Text": "broken"},
+        {"Host": "api.waifu.im", "Path": "*", "Status": 500, "Text": "broken"},
+        {"Host": "danbooru.donmai.us", "Path": "*", "Status": 500, "Text": "broken"},
+        {"Host": "nhentai.net", "Path": "*", "Status": 500, "Text": "broken"},
+        {"Host": "purrbot.site", "Path": "*", "Status": 500, "Text": "broken"}
+      ],
+      "Requests": [
+        {"Name": "rule34", "Path": "/api/nsfw/rule34?tags=sample_tag"},
+        {"Name": "danbooru", "Path": "/api/nsfw/danbooru?tags=sample_tag"},
+        {"Name": "waifu", "Path": "/api/nsfw/waifu?tag=sample"},
+        {"Name": "gallery", "Path": "/api/nsfw/nhentai/gallery/123"},
+        {"Name": "search", "Path": "/api/nsfw/nhentai/search?query=sample+title"},
+        {"Name": "purrbot", "Path": "/api/nsfw/purrbot/sample"}
+      ]
+    },
+    {
+      "Name": "providers: 503",
+      "Upstream": [
+        {"Host": "api.rule34.xxx", "Path": "*", "Status": 503, "Text": "busy"},
+        {"Host": "api.waifu.im", "Path": "*", "Status": 503, "Text": "busy"},
+        {"Host": "danbooru.donmai.us", "Path": "*", "Status": 503, "Text": "busy"},
+        {"Host": "nhentai.net", "Path": "*", "Status": 503, "Text": "busy"},
+        {"Host": "purrbot.site", "Path": "*", "Status": 503, "Text": "busy"}
+      ],
+      "Requests": [
+        {"Name": "rule34", "Path": "/api/nsfw/rule34?tags=sample_tag"},
+        {"Name": "danbooru", "Path": "/api/nsfw/danbooru?tags=sample_tag"},
+        {"Name": "waifu", "Path": "/api/nsfw/waifu?tag=sample"},
+        {"Name": "gallery", "Path": "/api/nsfw/nhentai/gallery/123"},
+        {"Name": "search", "Path": "/api/nsfw/nhentai/search?query=sample+title"},
+        {"Name": "purrbot", "Path": "/api/nsfw/purrbot/sample"}
+      ]
+    },
+    {
+      "Name": "providers: 302",
+      "Upstream": [
+        {"Host": "api.rule34.xxx", "Path": "*", "Status": 302, "Headers": {"Location": "https://purrbot.site/api/other"}, "Text": ""},
+        {"Host": "api.waifu.im", "Path": "*", "Status": 302, "Headers": {"Location": "https://purrbot.site/api/other"}, "Text": ""},
+        {"Host": "danbooru.donmai.us", "Path": "*", "Status": 302, "Headers": {"Location": "https://purrbot.site/api/other"}, "Text": ""},
+        {"Host": "nhentai.net", "Path": "*", "Status": 302, "Headers": {"Location": "https://purrbot.site/api/other"}, "Text": ""},
+        {"Host": "purrbot.site", "Path": "*", "Status": 302, "Headers": {"Location": "https://purrbot.site/api/other"}, "Text": ""}
+      ],
+      "Requests": [
+        {"Name": "rule34", "Path": "/api/nsfw/rule34?tags=sample_tag"},
+        {"Name": "danbooru", "Path": "/api/nsfw/danbooru?tags=sample_tag"},
+        {"Name": "waifu", "Path": "/api/nsfw/waifu?tag=sample"},
+        {"Name": "gallery", "Path": "/api/nsfw/nhentai/gallery/123"},
+        {"Name": "search", "Path": "/api/nsfw/nhentai/search?query=sample+title"},
+        {"Name": "purrbot", "Path": "/api/nsfw/purrbot/sample"}
+      ]
+    },
+    {
+      "Name": "providers: 204",
+      "Upstream": [
+        {"Host": "api.rule34.xxx", "Path": "*", "Status": 204},
+        {"Host": "api.waifu.im", "Path": "*", "Status": 204},
+        {"Host": "danbooru.donmai.us", "Path": "*", "Status": 204},
+        {"Host": "nhentai.net", "Path": "*", "Status": 204},
+        {"Host": "purrbot.site", "Path": "*", "Status": 204}
+      ],
+      "Requests": [
+        {"Name": "rule34", "Path": "/api/nsfw/rule34?tags=sample_tag"},
+        {"Name": "danbooru", "Path": "/api/nsfw/danbooru?tags=sample_tag"},
+        {"Name": "waifu", "Path": "/api/nsfw/waifu?tag=sample"},
+        {"Name": "gallery", "Path": "/api/nsfw/nhentai/gallery/123"},
+        {"Name": "search", "Path": "/api/nsfw/nhentai/search?query=sample+title"},
+        {"Name": "purrbot", "Path": "/api/nsfw/purrbot/sample"}
+      ]
+    },
+    {
+      "Name": "providers: dropped",
+      "Fresh": true,
+      "Upstream": [
+        {"Host": "api.rule34.xxx", "Path": "*", "Drop": true},
+        {"Host": "api.waifu.im", "Path": "*", "Drop": true},
+        {"Host": "danbooru.donmai.us", "Path": "*", "Drop": true},
+        {"Host": "nhentai.net", "Path": "*", "Drop": true},
+        {"Host": "purrbot.site", "Path": "*", "Drop": true}
+      ],
+      "Requests": [
+        {"Name": "rule34", "Path": "/api/nsfw/rule34?tags=sample_tag"},
+        {"Name": "danbooru", "Path": "/api/nsfw/danbooru?tags=sample_tag"},
+        {"Name": "waifu", "Path": "/api/nsfw/waifu?tag=sample"},
+        {"Name": "gallery", "Path": "/api/nsfw/nhentai/gallery/123"},
+        {"Name": "search", "Path": "/api/nsfw/nhentai/search?query=sample+title"},
+        {"Name": "purrbot", "Path": "/api/nsfw/purrbot/sample"}
+      ]
+    },
+    {
+      "Name": "providers: invalid JSON",
+      "Upstream": [
+        {"Host": "api.rule34.xxx", "Path": "*", "Text": "{\"a\":"},
+        {"Host": "api.waifu.im", "Path": "*", "Text": "{\"a\":"},
+        {"Host": "danbooru.donmai.us", "Path": "*", "Text": "{\"a\":"},
+        {"Host": "nhentai.net", "Path": "*", "Text": "{\"a\":"},
+        {"Host": "purrbot.site", "Path": "*", "Text": "{\"a\":"}
+      ],
+      "Requests": [
+        {"Name": "rule34", "Path": "/api/nsfw/rule34?tags=sample_tag"},
+        {"Name": "danbooru", "Path": "/api/nsfw/danbooru?tags=sample_tag"},
+        {"Name": "waifu", "Path": "/api/nsfw/waifu?tag=sample"},
+        {"Name": "gallery", "Path": "/api/nsfw/nhentai/gallery/123"},
+        {"Name": "search", "Path": "/api/nsfw/nhentai/search?query=sample+title"},
+        {"Name": "purrbot", "Path": "/api/nsfw/purrbot/sample"}
+      ]
+    },
+    {
+      "Name": "providers: HTML",
+      "Upstream": [
+        {"Host": "api.rule34.xxx", "Path": "*", "Text": "<html>blocked</html>"},
+        {"Host": "api.waifu.im", "Path": "*", "Text": "<html>blocked</html>"},
+        {"Host": "danbooru.donmai.us", "Path": "*", "Text": "<html>blocked</html>"},
+        {"Host": "nhentai.net", "Path": "*", "Text": "<html>blocked</html>"},
+        {"Host": "purrbot.site", "Path": "*", "Text": "<html>blocked</html>"}
+      ],
+      "Requests": [
+        {"Name": "rule34", "Path": "/api/nsfw/rule34?tags=sample_tag"},
+        {"Name": "danbooru", "Path": "/api/nsfw/danbooru?tags=sample_tag"},
+        {"Name": "waifu", "Path": "/api/nsfw/waifu?tag=sample"},
+        {"Name": "gallery", "Path": "/api/nsfw/nhentai/gallery/123"},
+        {"Name": "search", "Path": "/api/nsfw/nhentai/search?query=sample+title"},
+        {"Name": "purrbot", "Path": "/api/nsfw/purrbot/sample"}
+      ]
+    },
+    {
+      "Name": "providers: challenge",
+      "Upstream": [
+        {"Host": "api.rule34.xxx", "Path": "*", "Text": "Just a moment..."},
+        {"Host": "api.waifu.im", "Path": "*", "Text": "Just a moment..."},
+        {"Host": "danbooru.donmai.us", "Path": "*", "Text": "Just a moment..."},
+        {"Host": "nhentai.net", "Path": "*", "Text": "Just a moment..."},
+        {"Host": "purrbot.site", "Path": "*", "Text": "Just a moment..."}
+      ],
+      "Requests": [
+        {"Name": "rule34", "Path": "/api/nsfw/rule34?tags=sample_tag"},
+        {"Name": "danbooru", "Path": "/api/nsfw/danbooru?tags=sample_tag"},
+        {"Name": "waifu", "Path": "/api/nsfw/waifu?tag=sample"},
+        {"Name": "gallery", "Path": "/api/nsfw/nhentai/gallery/123"},
+        {"Name": "search", "Path": "/api/nsfw/nhentai/search?query=sample+title"},
+        {"Name": "purrbot", "Path": "/api/nsfw/purrbot/sample"}
+      ]
+    },
+    {
+      "Name": "providers: no key",
+      "Upstream": [
+        {"Host": "api.rule34.xxx", "Path": "*", "JSON": "Missing authentication. Go to the site for more information"},
+        {"Host": "api.waifu.im", "Path": "*", "JSON": "Missing authentication. Go to the site for more information"},
+        {"Host": "danbooru.donmai.us", "Path": "*", "JSON": "Missing authentication. Go to the site for more information"},
+        {"Host": "nhentai.net", "Path": "*", "JSON": "Missing authentication. Go to the site for more information"},
+        {"Host": "purrbot.site", "Path": "*", "JSON": "Missing authentication. Go to the site for more information"}
+      ],
+      "Requests": [
+        {"Name": "rule34", "Path": "/api/nsfw/rule34?tags=sample_tag"},
+        {"Name": "danbooru", "Path": "/api/nsfw/danbooru?tags=sample_tag"},
+        {"Name": "waifu", "Path": "/api/nsfw/waifu?tag=sample"},
+        {"Name": "gallery", "Path": "/api/nsfw/nhentai/gallery/123"},
+        {"Name": "search", "Path": "/api/nsfw/nhentai/search?query=sample+title"},
+        {"Name": "purrbot", "Path": "/api/nsfw/purrbot/sample"}
+      ]
+    },
+    {
+      "Name": "providers: old API",
+      "Upstream": [
+        {"Host": "api.rule34.xxx", "Path": "*", "Text": "Use new API"},
+        {"Host": "api.waifu.im", "Path": "*", "Text": "Use new API"},
+        {"Host": "danbooru.donmai.us", "Path": "*", "Text": "Use new API"},
+        {"Host": "nhentai.net", "Path": "*", "Text": "Use new API"},
+        {"Host": "purrbot.site", "Path": "*", "Text": "Use new API"}
+      ],
+      "Requests": [
+        {"Name": "rule34", "Path": "/api/nsfw/rule34?tags=sample_tag"},
+        {"Name": "danbooru", "Path": "/api/nsfw/danbooru?tags=sample_tag"},
+        {"Name": "waifu", "Path": "/api/nsfw/waifu?tag=sample"},
+        {"Name": "gallery", "Path": "/api/nsfw/nhentai/gallery/123"},
+        {"Name": "search", "Path": "/api/nsfw/nhentai/search?query=sample+title"},
+        {"Name": "purrbot", "Path": "/api/nsfw/purrbot/sample"}
+      ]
+    },
+    {
+      "Name": "providers: empty body",
+      "Upstream": [
+        {"Host": "api.rule34.xxx", "Path": "*", "Text": ""},
+        {"Host": "api.waifu.im", "Path": "*", "Text": ""},
+        {"Host": "danbooru.donmai.us", "Path": "*", "Text": ""},
+        {"Host": "nhentai.net", "Path": "*", "Text": ""},
+        {"Host": "purrbot.site", "Path": "*", "Text": ""}
+      ],
+      "Requests": [
+        {"Name": "rule34", "Path": "/api/nsfw/rule34?tags=sample_tag"},
+        {"Name": "danbooru", "Path": "/api/nsfw/danbooru?tags=sample_tag"},
+        {"Name": "waifu", "Path": "/api/nsfw/waifu?tag=sample"},
+        {"Name": "gallery", "Path": "/api/nsfw/nhentai/gallery/123"},
+        {"Name": "search", "Path": "/api/nsfw/nhentai/search?query=sample+title"},
+        {"Name": "purrbot", "Path": "/api/nsfw/purrbot/sample"}
+      ]
+    },
+    {
+      "Name": "providers: blank body",
+      "Upstream": [
+        {"Host": "api.rule34.xxx", "Path": "*", "Text": " \n"},
+        {"Host": "api.waifu.im", "Path": "*", "Text": " \n"},
+        {"Host": "danbooru.donmai.us", "Path": "*", "Text": " \n"},
+        {"Host": "nhentai.net", "Path": "*", "Text": " \n"},
+        {"Host": "purrbot.site", "Path": "*", "Text": " \n"}
+      ],
+      "Requests": [
+        {"Name": "rule34", "Path": "/api/nsfw/rule34?tags=sample_tag"},
+        {"Name": "danbooru", "Path": "/api/nsfw/danbooru?tags=sample_tag"},
+        {"Name": "waifu", "Path": "/api/nsfw/waifu?tag=sample"},
+        {"Name": "gallery", "Path": "/api/nsfw/nhentai/gallery/123"},
+        {"Name": "search", "Path": "/api/nsfw/nhentai/search?query=sample+title"},
+        {"Name": "purrbot", "Path": "/api/nsfw/purrbot/sample"}
+      ]
+    },
+    {
+      "Name": "providers: empty list",
+      "Upstream": [
+        {"Host": "api.rule34.xxx", "Path": "*", "JSON": []},
+        {"Host": "api.waifu.im", "Path": "*", "JSON": []},
+        {"Host": "danbooru.donmai.us", "Path": "*", "JSON": []},
+        {"Host": "nhentai.net", "Path": "*", "JSON": []},
+        {"Host": "purrbot.site", "Path": "*", "JSON": []}
+      ],
+      "Requests": [
+        {"Name": "rule34", "Path": "/api/nsfw/rule34?tags=sample_tag"},
+        {"Name": "danbooru", "Path": "/api/nsfw/danbooru?tags=sample_tag"},
+        {"Name": "waifu", "Path": "/api/nsfw/waifu?tag=sample"},
+        {"Name": "gallery", "Path": "/api/nsfw/nhentai/gallery/123"},
+        {"Name": "search", "Path": "/api/nsfw/nhentai/search?query=sample+title"},
+        {"Name": "purrbot", "Path": "/api/nsfw/purrbot/sample"}
+      ]
+    },
+    {
+      "Name": "providers: empty object",
+      "Upstream": [
+        {"Host": "api.rule34.xxx", "Path": "*", "JSON": {}},
+        {"Host": "api.waifu.im", "Path": "*", "JSON": {}},
+        {"Host": "danbooru.donmai.us", "Path": "*", "JSON": {}},
+        {"Host": "nhentai.net", "Path": "*", "JSON": {}},
+        {"Host": "purrbot.site", "Path": "*", "JSON": {}}
+      ],
+      "Requests": [
+        {"Name": "rule34", "Path": "/api/nsfw/rule34?tags=sample_tag"},
+        {"Name": "danbooru", "Path": "/api/nsfw/danbooru?tags=sample_tag"},
+        {"Name": "waifu", "Path": "/api/nsfw/waifu?tag=sample"},
+        {"Name": "gallery", "Path": "/api/nsfw/nhentai/gallery/123"},
+        {"Name": "search", "Path": "/api/nsfw/nhentai/search?query=sample+title"},
+        {"Name": "purrbot", "Path": "/api/nsfw/purrbot/sample"}
+      ]
+    },
+    {
+      "Name": "providers: null",
+      "Upstream": [
+        {"Host": "api.rule34.xxx", "Path": "*", "Text": "null"},
+        {"Host": "api.waifu.im", "Path": "*", "Text": "null"},
+        {"Host": "danbooru.donmai.us", "Path": "*", "Text": "null"},
+        {"Host": "nhentai.net", "Path": "*", "Text": "null"},
+        {"Host": "purrbot.site", "Path": "*", "Text": "null"}
+      ],
+      "Requests": [
+        {"Name": "rule34", "Path": "/api/nsfw/rule34?tags=sample_tag"},
+        {"Name": "danbooru", "Path": "/api/nsfw/danbooru?tags=sample_tag"},
+        {"Name": "waifu", "Path": "/api/nsfw/waifu?tag=sample"},
+        {"Name": "gallery", "Path": "/api/nsfw/nhentai/gallery/123"},
+        {"Name": "search", "Path": "/api/nsfw/nhentai/search?query=sample+title"},
+        {"Name": "purrbot", "Path": "/api/nsfw/purrbot/sample"}
+      ]
+    },
+    {
+      "Name": "providers: text",
+      "Upstream": [
+        {"Host": "api.rule34.xxx", "Path": "*", "JSON": "sample"},
+        {"Host": "api.waifu.im", "Path": "*", "JSON": "sample"},
+        {"Host": "danbooru.donmai.us", "Path": "*", "JSON": "sample"},
+        {"Host": "nhentai.net", "Path": "*", "JSON": "sample"},
+        {"Host": "purrbot.site", "Path": "*", "JSON": "sample"}
+      ],
+      "Requests": [
+        {"Name": "rule34", "Path": "/api/nsfw/rule34?tags=sample_tag"},
+        {"Name": "danbooru", "Path": "/api/nsfw/danbooru?tags=sample_tag"},
+        {"Name": "waifu", "Path": "/api/nsfw/waifu?tag=sample"},
+        {"Name": "gallery", "Path": "/api/nsfw/nhentai/gallery/123"},
+        {"Name": "search", "Path": "/api/nsfw/nhentai/search?query=sample+title"},
+        {"Name": "purrbot", "Path": "/api/nsfw/purrbot/sample"}
+      ]
+    },
+    {
+      "Name": "providers: number",
+      "Upstream": [
+        {"Host": "api.rule34.xxx", "Path": "*", "Text": "5"},
+        {"Host": "api.waifu.im", "Path": "*", "Text": "5"},
+        {"Host": "danbooru.donmai.us", "Path": "*", "Text": "5"},
+        {"Host": "nhentai.net", "Path": "*", "Text": "5"},
+        {"Host": "purrbot.site", "Path": "*", "Text": "5"}
+      ],
+      "Requests": [
+        {"Name": "rule34", "Path": "/api/nsfw/rule34?tags=sample_tag"},
+        {"Name": "danbooru", "Path": "/api/nsfw/danbooru?tags=sample_tag"},
+        {"Name": "waifu", "Path": "/api/nsfw/waifu?tag=sample"},
+        {"Name": "gallery", "Path": "/api/nsfw/nhentai/gallery/123"},
+        {"Name": "search", "Path": "/api/nsfw/nhentai/search?query=sample+title"},
+        {"Name": "purrbot", "Path": "/api/nsfw/purrbot/sample"}
+      ]
+    },
+    {
+      "Name": "providers: object with Cloudflare",
+      "Upstream": [
+        {"Host": "api.rule34.xxx", "Path": "*", "JSON": {"source": "Cloudflare"}},
+        {"Host": "api.waifu.im", "Path": "*", "JSON": {"source": "Cloudflare"}},
+        {"Host": "danbooru.donmai.us", "Path": "*", "JSON": {"source": "Cloudflare"}},
+        {"Host": "nhentai.net", "Path": "*", "JSON": {"source": "Cloudflare"}},
+        {"Host": "purrbot.site", "Path": "*", "JSON": {"source": "Cloudflare"}}
+      ],
+      "Requests": [
+        {"Name": "rule34", "Path": "/api/nsfw/rule34?tags=sample_tag"},
+        {"Name": "danbooru", "Path": "/api/nsfw/danbooru?tags=sample_tag"},
+        {"Name": "waifu", "Path": "/api/nsfw/waifu?tag=sample"},
+        {"Name": "gallery", "Path": "/api/nsfw/nhentai/gallery/123"},
+        {"Name": "search", "Path": "/api/nsfw/nhentai/search?query=sample+title"},
+        {"Name": "purrbot", "Path": "/api/nsfw/purrbot/sample"}
+      ]
+    },
+    {
+      "Name": "providers: too large",
+      "Upstream": [
+        {"Host": "api.rule34.xxx", "Path": "*", "Size": 5242881},
+        {"Host": "api.waifu.im", "Path": "*", "Size": 5242881},
+        {"Host": "danbooru.donmai.us", "Path": "*", "Size": 5242881},
+        {"Host": "nhentai.net", "Path": "*", "Size": 5242881},
+        {"Host": "purrbot.site", "Path": "*", "Size": 5242881}
+      ],
+      "Requests": [
+        {"Name": "rule34", "Path": "/api/nsfw/rule34?tags=sample_tag"},
+        {"Name": "danbooru", "Path": "/api/nsfw/danbooru?tags=sample_tag"},
+        {"Name": "waifu", "Path": "/api/nsfw/waifu?tag=sample"},
+        {"Name": "gallery", "Path": "/api/nsfw/nhentai/gallery/123"},
+        {"Name": "search", "Path": "/api/nsfw/nhentai/search?query=sample+title"},
+        {"Name": "purrbot", "Path": "/api/nsfw/purrbot/sample"}
+      ]
+    },
+    {
+      "Name": "a PDF",
+      "Ignore": {"body": "The JPEG encoders differ. Go tests check the PDF.", "header Content-Length": "The JPEG encoders differ.", "header Etag": "Made from the length and the time.", "header Last-Modified": "clock"},
+      "Upstream": [
+        {"Host": "cin.guru", "Path": "/v/123", "Headers": {"Content-Type": "text/html; charset=utf-8"}, "Text": "<!DOCTYPE html><html><head><title>Sample &amp; more</title></head><body><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\": {\"pageProps\": {\"data\": {\"id\": 123, \"media_id\": \"9\", \"title\": {\"english\": \"Sample Title\", \"japanese\": \"\", \"pretty\": \"\"}, \"images\": {\"cover\": {}, \"pages\": [{\"t\": \"https://img.test/progressive.jpg\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/gray-progressive.jpg\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/lossy.webp\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/lossless.webp\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/transparent.webp\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/palette.png\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/cmyk.jpg\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/wide.png\", \"w\": 1, \"h\": 1}]}, \"num_pages\": 9}}}}</script></body></html>"},
+        {"Host": "img.test", "Path": "/progressive.jpg", "File": "nsfw/progressive.jpg"},
+        {"Host": "img.test", "Path": "/gray-progressive.jpg", "File": "nsfw/gray-progressive.jpg"},
+        {"Host": "img.test", "Path": "/lossy.webp", "File": "nsfw/lossy.webp"},
+        {"Host": "img.test", "Path": "/lossless.webp", "File": "nsfw/lossless.webp"},
+        {"Host": "img.test", "Path": "/transparent.webp", "File": "nsfw/transparent.webp"},
+        {"Host": "img.test", "Path": "/palette.png", "File": "nsfw/palette.png"},
+        {"Host": "img.test", "Path": "/squares.gif", "File": "nsfw/squares.gif"},
+        {"Host": "img.test", "Path": "/cmyk.jpg", "File": "nsfw/cmyk.jpg"},
+        {"Host": "img.test", "Path": "/wide.png", "File": "nsfw/wide.png"}
+      ],
+      "Requests": [
+        {"Name": "PDF", "Path": "/api/nsfw/nhentai/pdf/123"},
+        {"Name": "HEAD", "Path": "/api/nsfw/nhentai/pdf/123", "Method": "HEAD"}
+      ]
+    },
+    {
+      "Name": "a PDF after redirects",
+      "Ignore": {"body": "The JPEG encoders differ. Go tests check the PDF.", "header Content-Length": "The JPEG encoders differ.", "header Etag": "Made from the length and the time.", "header Last-Modified": "clock"},
+      "Upstream": [
+        {"Host": "cin.guru", "Path": "/v/123", "Headers": {"Location": "/w/123"}, "Text": "", "Status": 301, "Times": 1},
+        {"Host": "cin.guru", "Path": "/w/123", "Headers": {"Content-Type": "text/html; charset=utf-8"}, "Text": "<!DOCTYPE html><html><head><title>Sample &amp; more</title></head><body><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\": {\"pageProps\": {\"data\": {\"id\": 123, \"media_id\": \"9\", \"title\": {\"english\": \"Sample Title\", \"japanese\": \"\", \"pretty\": \"\"}, \"images\": {\"cover\": {}, \"pages\": [{\"t\": \"https://img.test/moved\", \"w\": 1, \"h\": 1}]}, \"num_pages\": 1}}}}</script></body></html>"},
+        {"Host": "cin.guru", "Path": "/v/123", "Headers": {"Content-Type": "text/html; charset=utf-8"}, "Text": "<!DOCTYPE html><html><head><title>Sample &amp; more</title></head><body><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\": {\"pageProps\": {\"data\": {\"id\": 123, \"media_id\": \"9\", \"title\": {\"english\": \"Sample Title\", \"japanese\": \"\", \"pretty\": \"\"}, \"images\": {\"cover\": {}, \"pages\": [{\"t\": \"https://img.test/moved\", \"w\": 1, \"h\": 1}]}, \"num_pages\": 1}}}}</script></body></html>"},
+        {"Host": "img.test", "Path": "/moved", "Status": 302, "Headers": {"Location": "https://cdn.test/a"}, "Text": ""},
+        {"Host": "cdn.test", "Path": "/a", "Status": 307, "Headers": {"Location": "/b"}, "Text": ""},
+        {"Host": "cdn.test", "Path": "/b", "Status": 308, "Headers": {"Location": "https://img.test/squares.gif"}, "Text": ""},
+        {"Host": "img.test", "Path": "/progressive.jpg", "File": "nsfw/progressive.jpg"},
+        {"Host": "img.test", "Path": "/gray-progressive.jpg", "File": "nsfw/gray-progressive.jpg"},
+        {"Host": "img.test", "Path": "/lossy.webp", "File": "nsfw/lossy.webp"},
+        {"Host": "img.test", "Path": "/lossless.webp", "File": "nsfw/lossless.webp"},
+        {"Host": "img.test", "Path": "/transparent.webp", "File": "nsfw/transparent.webp"},
+        {"Host": "img.test", "Path": "/palette.png", "File": "nsfw/palette.png"},
+        {"Host": "img.test", "Path": "/squares.gif", "File": "nsfw/squares.gif"},
+        {"Host": "img.test", "Path": "/cmyk.jpg", "File": "nsfw/cmyk.jpg"},
+        {"Host": "img.test", "Path": "/wide.png", "File": "nsfw/wide.png"}
+      ],
+      "Requests": [
+        {"Name": "PDF", "Path": "/api/nsfw/nhentai/pdf/123"}
+      ]
+    },
+    {
+      "Name": "a PDF after too many redirects",
+      "Upstream": [
+        {"Host": "cin.guru", "Path": "/v/123", "Headers": {"Content-Type": "text/html; charset=utf-8"}, "Text": "<!DOCTYPE html><html><head><title>Sample &amp; more</title></head><body><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\": {\"pageProps\": {\"data\": {\"id\": 123, \"media_id\": \"9\", \"title\": {\"english\": \"Sample Title\", \"japanese\": \"\", \"pretty\": \"\"}, \"images\": {\"cover\": {}, \"pages\": [{\"t\": \"https://img.test/0\", \"w\": 1, \"h\": 1}]}, \"num_pages\": 1}}}}</script></body></html>"},
+        {"Host": "img.test", "Path": "/0", "Status": 302, "Headers": {"Location": "/1"}, "Text": ""},
+        {"Host": "img.test", "Path": "/1", "Status": 302, "Headers": {"Location": "/2"}, "Text": ""},
+        {"Host": "img.test", "Path": "/2", "Status": 302, "Headers": {"Location": "/3"}, "Text": ""},
+        {"Host": "img.test", "Path": "/3", "Status": 302, "Headers": {"Location": "/4"}, "Text": ""},
+        {"Host": "img.test", "Path": "/4", "File": "nsfw/squares.gif"}
+      ],
+      "Requests": [
+        {"Name": "PDF", "Path": "/api/nsfw/nhentai/pdf/123"}
+      ]
+    },
+    {
+      "Name": "a PDF called Judul: Uji/Coba",
+      "Ignore": {"body": "The JPEG encoders differ. Go tests check the PDF.", "header Content-Length": "The JPEG encoders differ.", "header Etag": "Made from the length and the time.", "header Last-Modified": "clock"},
+      "Upstream": [
+        {"Host": "cin.guru", "Path": "/v/123", "Headers": {"Content-Type": "text/html; charset=utf-8"}, "Text": "<!DOCTYPE html><html><head><title>Sample &amp; more</title></head><body><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\": {\"pageProps\": {\"data\": {\"id\": 123, \"media_id\": \"9\", \"title\": {\"english\": \"Judul: Uji/Coba\", \"japanese\": \"\", \"pretty\": \"\"}, \"images\": {\"cover\": {}, \"pages\": [{\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}]}, \"num_pages\": 1}}}}</script></body></html>"},
+        {"Host": "img.test", "Path": "/progressive.jpg", "File": "nsfw/progressive.jpg"},
+        {"Host": "img.test", "Path": "/gray-progressive.jpg", "File": "nsfw/gray-progressive.jpg"},
+        {"Host": "img.test", "Path": "/lossy.webp", "File": "nsfw/lossy.webp"},
+        {"Host": "img.test", "Path": "/lossless.webp", "File": "nsfw/lossless.webp"},
+        {"Host": "img.test", "Path": "/transparent.webp", "File": "nsfw/transparent.webp"},
+        {"Host": "img.test", "Path": "/palette.png", "File": "nsfw/palette.png"},
+        {"Host": "img.test", "Path": "/squares.gif", "File": "nsfw/squares.gif"},
+        {"Host": "img.test", "Path": "/cmyk.jpg", "File": "nsfw/cmyk.jpg"},
+        {"Host": "img.test", "Path": "/wide.png", "File": "nsfw/wide.png"}
+      ],
+      "Requests": [
+        {"Name": "PDF", "Path": "/api/nsfw/nhentai/pdf/123"}
+      ]
+    },
+    {
+      "Name": "a PDF called [Sample Circle (Sample Name)] ",
+      "Ignore": {"body": "The JPEG encoders differ. Go tests check the PDF.", "header Content-Length": "The JPEG encoders differ.", "header Etag": "Made from the length and the time.", "header Last-Modified": "clock"},
+      "Upstream": [
+        {"Host": "cin.guru", "Path": "/v/123", "Headers": {"Content-Type": "text/html; charset=utf-8"}, "Text": "<!DOCTYPE html><html><head><title>Sample &amp; more</title></head><body><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\": {\"pageProps\": {\"data\": {\"id\": 123, \"media_id\": \"9\", \"title\": {\"english\": \"[Sample Circle (Sample Name)] Sample Title 2 ~More~ [English] {Sample} & \\\"Co\\\"\", \"japanese\": \"\", \"pretty\": \"\"}, \"images\": {\"cover\": {}, \"pages\": [{\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}]}, \"num_pages\": 1}}}}</script></body></html>"},
+        {"Host": "img.test", "Path": "/progressive.jpg", "File": "nsfw/progressive.jpg"},
+        {"Host": "img.test", "Path": "/gray-progressive.jpg", "File": "nsfw/gray-progressive.jpg"},
+        {"Host": "img.test", "Path": "/lossy.webp", "File": "nsfw/lossy.webp"},
+        {"Host": "img.test", "Path": "/lossless.webp", "File": "nsfw/lossless.webp"},
+        {"Host": "img.test", "Path": "/transparent.webp", "File": "nsfw/transparent.webp"},
+        {"Host": "img.test", "Path": "/palette.png", "File": "nsfw/palette.png"},
+        {"Host": "img.test", "Path": "/squares.gif", "File": "nsfw/squares.gif"},
+        {"Host": "img.test", "Path": "/cmyk.jpg", "File": "nsfw/cmyk.jpg"},
+        {"Host": "img.test", "Path": "/wide.png", "File": "nsfw/wide.png"}
+      ],
+      "Requests": [
+        {"Name": "PDF", "Path": "/api/nsfw/nhentai/pdf/123"}
+      ]
+    },
+    {
+      "Name": "a PDF called xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "Ignore": {"body": "The JPEG encoders differ. Go tests check the PDF.", "header Content-Length": "The JPEG encoders differ.", "header Etag": "Made from the length and the time.", "header Last-Modified": "clock"},
+      "Upstream": [
+        {"Host": "cin.guru", "Path": "/v/123", "Headers": {"Content-Type": "text/html; charset=utf-8"}, "Text": "<!DOCTYPE html><html><head><title>Sample &amp; more</title></head><body><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\": {\"pageProps\": {\"data\": {\"id\": 123, \"media_id\": \"9\", \"title\": {\"english\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx yz\", \"japanese\": \"\", \"pretty\": \"\"}, \"images\": {\"cover\": {}, \"pages\": [{\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}]}, \"num_pages\": 1}}}}</script></body></html>"},
+        {"Host": "img.test", "Path": "/progressive.jpg", "File": "nsfw/progressive.jpg"},
+        {"Host": "img.test", "Path": "/gray-progressive.jpg", "File": "nsfw/gray-progressive.jpg"},
+        {"Host": "img.test", "Path": "/lossy.webp", "File": "nsfw/lossy.webp"},
+        {"Host": "img.test", "Path": "/lossless.webp", "File": "nsfw/lossless.webp"},
+        {"Host": "img.test", "Path": "/transparent.webp", "File": "nsfw/transparent.webp"},
+        {"Host": "img.test", "Path": "/palette.png", "File": "nsfw/palette.png"},
+        {"Host": "img.test", "Path": "/squares.gif", "File": "nsfw/squares.gif"},
+        {"Host": "img.test", "Path": "/cmyk.jpg", "File": "nsfw/cmyk.jpg"},
+        {"Host": "img.test", "Path": "/wide.png", "File": "nsfw/wide.png"}
+      ],
+      "Requests": [
+        {"Name": "PDF", "Path": "/api/nsfw/nhentai/pdf/123"}
+      ]
+    },
+    {
+      "Name": "a PDF called 例え",
+      "Ignore": {"body": "The JPEG encoders differ. Go tests check the PDF.", "header Content-Length": "The JPEG encoders differ.", "header Etag": "Made from the length and the time.", "header Last-Modified": "clock"},
+      "Upstream": [
+        {"Host": "cin.guru", "Path": "/v/123", "Headers": {"Content-Type": "text/html; charset=utf-8"}, "Text": "<!DOCTYPE html><html><head><title>Sample &amp; more</title></head><body><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\": {\"pageProps\": {\"data\": {\"id\": 123, \"media_id\": \"9\", \"title\": {\"english\": \"例え\", \"japanese\": \"\", \"pretty\": \"\"}, \"images\": {\"cover\": {}, \"pages\": [{\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}]}, \"num_pages\": 1}}}}</script></body></html>"},
+        {"Host": "img.test", "Path": "/progressive.jpg", "File": "nsfw/progressive.jpg"},
+        {"Host": "img.test", "Path": "/gray-progressive.jpg", "File": "nsfw/gray-progressive.jpg"},
+        {"Host": "img.test", "Path": "/lossy.webp", "File": "nsfw/lossy.webp"},
+        {"Host": "img.test", "Path": "/lossless.webp", "File": "nsfw/lossless.webp"},
+        {"Host": "img.test", "Path": "/transparent.webp", "File": "nsfw/transparent.webp"},
+        {"Host": "img.test", "Path": "/palette.png", "File": "nsfw/palette.png"},
+        {"Host": "img.test", "Path": "/squares.gif", "File": "nsfw/squares.gif"},
+        {"Host": "img.test", "Path": "/cmyk.jpg", "File": "nsfw/cmyk.jpg"},
+        {"Host": "img.test", "Path": "/wide.png", "File": "nsfw/wide.png"}
+      ],
+      "Requests": [
+        {"Name": "PDF", "Path": "/api/nsfw/nhentai/pdf/123"}
+      ]
+    },
+    {
+      "Name": "a PDF called nothing",
+      "Ignore": {"body": "The JPEG encoders differ. Go tests check the PDF.", "header Content-Length": "The JPEG encoders differ.", "header Etag": "Made from the length and the time.", "header Last-Modified": "clock"},
+      "Upstream": [
+        {"Host": "cin.guru", "Path": "/v/123", "Headers": {"Content-Type": "text/html; charset=utf-8"}, "Text": "<!DOCTYPE html><html><head><title>Sample &amp; more</title></head><body><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\": {\"pageProps\": {\"data\": {\"id\": 123, \"media_id\": \"9\", \"title\": {\"english\": \"\", \"japanese\": \"\", \"pretty\": \"\"}, \"images\": {\"cover\": {}, \"pages\": [{\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}]}, \"num_pages\": 1}}}}</script></body></html>"},
+        {"Host": "img.test", "Path": "/progressive.jpg", "File": "nsfw/progressive.jpg"},
+        {"Host": "img.test", "Path": "/gray-progressive.jpg", "File": "nsfw/gray-progressive.jpg"},
+        {"Host": "img.test", "Path": "/lossy.webp", "File": "nsfw/lossy.webp"},
+        {"Host": "img.test", "Path": "/lossless.webp", "File": "nsfw/lossless.webp"},
+        {"Host": "img.test", "Path": "/transparent.webp", "File": "nsfw/transparent.webp"},
+        {"Host": "img.test", "Path": "/palette.png", "File": "nsfw/palette.png"},
+        {"Host": "img.test", "Path": "/squares.gif", "File": "nsfw/squares.gif"},
+        {"Host": "img.test", "Path": "/cmyk.jpg", "File": "nsfw/cmyk.jpg"},
+        {"Host": "img.test", "Path": "/wide.png", "File": "nsfw/wide.png"}
+      ],
+      "Requests": [
+        {"Name": "PDF", "Path": "/api/nsfw/nhentai/pdf/123"}
+      ]
+    },
+    {
+      "Name": "a PDF called  . ",
+      "Ignore": {"body": "The JPEG encoders differ. Go tests check the PDF.", "header Content-Length": "The JPEG encoders differ.", "header Etag": "Made from the length and the time.", "header Last-Modified": "clock"},
+      "Upstream": [
+        {"Host": "cin.guru", "Path": "/v/123", "Headers": {"Content-Type": "text/html; charset=utf-8"}, "Text": "<!DOCTYPE html><html><head><title>Sample &amp; more</title></head><body><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\": {\"pageProps\": {\"data\": {\"id\": 123, \"media_id\": \"9\", \"title\": {\"english\": \" . \", \"japanese\": \"\", \"pretty\": \"\"}, \"images\": {\"cover\": {}, \"pages\": [{\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}]}, \"num_pages\": 1}}}}</script></body></html>"},
+        {"Host": "img.test", "Path": "/progressive.jpg", "File": "nsfw/progressive.jpg"},
+        {"Host": "img.test", "Path": "/gray-progressive.jpg", "File": "nsfw/gray-progressive.jpg"},
+        {"Host": "img.test", "Path": "/lossy.webp", "File": "nsfw/lossy.webp"},
+        {"Host": "img.test", "Path": "/lossless.webp", "File": "nsfw/lossless.webp"},
+        {"Host": "img.test", "Path": "/transparent.webp", "File": "nsfw/transparent.webp"},
+        {"Host": "img.test", "Path": "/palette.png", "File": "nsfw/palette.png"},
+        {"Host": "img.test", "Path": "/squares.gif", "File": "nsfw/squares.gif"},
+        {"Host": "img.test", "Path": "/cmyk.jpg", "File": "nsfw/cmyk.jpg"},
+        {"Host": "img.test", "Path": "/wide.png", "File": "nsfw/wide.png"}
+      ],
+      "Requests": [
+        {"Name": "PDF", "Path": "/api/nsfw/nhentai/pdf/123"}
+      ]
+    },
+    {
+      "Name": "a PDF with another title",
+      "Ignore": {"body": "The JPEG encoders differ. Go tests check the PDF.", "header Content-Length": "The JPEG encoders differ.", "header Etag": "Made from the length and the time.", "header Last-Modified": "clock"},
+      "Upstream": [
+        {"Host": "cin.guru", "Path": "/v/123", "Headers": {"Content-Type": "text/html; charset=utf-8"}, "Text": "<!DOCTYPE html><html><head><title>Sample &amp; more</title></head><body><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\": {\"pageProps\": {\"data\": {\"id\": 123, \"media_id\": \"9\", \"title\": {\"english\": \"Long\", \"pretty\": \"Short\"}, \"images\": {\"cover\": {}, \"pages\": [{\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}]}, \"num_pages\": 1}}}}</script></body></html>"},
+        {"Host": "img.test", "Path": "/progressive.jpg", "File": "nsfw/progressive.jpg"},
+        {"Host": "img.test", "Path": "/gray-progressive.jpg", "File": "nsfw/gray-progressive.jpg"},
+        {"Host": "img.test", "Path": "/lossy.webp", "File": "nsfw/lossy.webp"},
+        {"Host": "img.test", "Path": "/lossless.webp", "File": "nsfw/lossless.webp"},
+        {"Host": "img.test", "Path": "/transparent.webp", "File": "nsfw/transparent.webp"},
+        {"Host": "img.test", "Path": "/palette.png", "File": "nsfw/palette.png"},
+        {"Host": "img.test", "Path": "/squares.gif", "File": "nsfw/squares.gif"},
+        {"Host": "img.test", "Path": "/cmyk.jpg", "File": "nsfw/cmyk.jpg"},
+        {"Host": "img.test", "Path": "/wide.png", "File": "nsfw/wide.png"}
+      ],
+      "Requests": [
+        {"Name": "PDF", "Path": "/api/nsfw/nhentai/pdf/123"}
+      ]
+    },
+    {
+      "Name": "the site of the PDF: 404",
+      "Upstream": [
+        {"Host": "cin.guru", "Path": "*", "Status": 404}
+      ],
+      "Requests": [
+        {"Name": "PDF", "Path": "/api/nsfw/nhentai/pdf/123"}
+      ]
+    },
+    {
+      "Name": "an image of the PDF: 404",
+      "Upstream": [
+        {"Host": "cin.guru", "Path": "/v/123", "Headers": {"Content-Type": "text/html; charset=utf-8"}, "Text": "<!DOCTYPE html><html><head><title>Sample &amp; more</title></head><body><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\": {\"pageProps\": {\"data\": {\"id\": 123, \"media_id\": \"9\", \"title\": {\"english\": \"Sample Title\", \"japanese\": \"\", \"pretty\": \"\"}, \"images\": {\"cover\": {}, \"pages\": [{\"t\": \"https://img.test/x\", \"w\": 1, \"h\": 1}]}, \"num_pages\": 1}}}}</script></body></html>"},
+        {"Host": "img.test", "Path": "/x", "Status": 404}
+      ],
+      "Requests": [
+        {"Name": "PDF", "Path": "/api/nsfw/nhentai/pdf/123"}
+      ]
+    },
+    {
+      "Name": "the site of the PDF: 403",
+      "Upstream": [
+        {"Host": "cin.guru", "Path": "*", "Status": 403}
+      ],
+      "Requests": [
+        {"Name": "PDF", "Path": "/api/nsfw/nhentai/pdf/123"}
+      ]
+    },
+    {
+      "Name": "an image of the PDF: 403",
+      "Upstream": [
+        {"Host": "cin.guru", "Path": "/v/123", "Headers": {"Content-Type": "text/html; charset=utf-8"}, "Text": "<!DOCTYPE html><html><head><title>Sample &amp; more</title></head><body><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\": {\"pageProps\": {\"data\": {\"id\": 123, \"media_id\": \"9\", \"title\": {\"english\": \"Sample Title\", \"japanese\": \"\", \"pretty\": \"\"}, \"images\": {\"cover\": {}, \"pages\": [{\"t\": \"https://img.test/x\", \"w\": 1, \"h\": 1}]}, \"num_pages\": 1}}}}</script></body></html>"},
+        {"Host": "img.test", "Path": "/x", "Status": 403}
+      ],
+      "Requests": [
+        {"Name": "PDF", "Path": "/api/nsfw/nhentai/pdf/123"}
+      ]
+    },
+    {
+      "Name": "the site of the PDF: 429",
+      "Upstream": [
+        {"Host": "cin.guru", "Path": "*", "Status": 429}
+      ],
+      "Requests": [
+        {"Name": "PDF", "Path": "/api/nsfw/nhentai/pdf/123"}
+      ]
+    },
+    {
+      "Name": "an image of the PDF: 429",
+      "Upstream": [
+        {"Host": "cin.guru", "Path": "/v/123", "Headers": {"Content-Type": "text/html; charset=utf-8"}, "Text": "<!DOCTYPE html><html><head><title>Sample &amp; more</title></head><body><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\": {\"pageProps\": {\"data\": {\"id\": 123, \"media_id\": \"9\", \"title\": {\"english\": \"Sample Title\", \"japanese\": \"\", \"pretty\": \"\"}, \"images\": {\"cover\": {}, \"pages\": [{\"t\": \"https://img.test/x\", \"w\": 1, \"h\": 1}]}, \"num_pages\": 1}}}}</script></body></html>"},
+        {"Host": "img.test", "Path": "/x", "Status": 429}
+      ],
+      "Requests": [
+        {"Name": "PDF", "Path": "/api/nsfw/nhentai/pdf/123"}
+      ]
+    },
+    {
+      "Name": "the site of the PDF: 500",
+      "Upstream": [
+        {"Host": "cin.guru", "Path": "*", "Status": 500}
+      ],
+      "Requests": [
+        {"Name": "PDF", "Path": "/api/nsfw/nhentai/pdf/123"}
+      ]
+    },
+    {
+      "Name": "an image of the PDF: 500",
+      "Upstream": [
+        {"Host": "cin.guru", "Path": "/v/123", "Headers": {"Content-Type": "text/html; charset=utf-8"}, "Text": "<!DOCTYPE html><html><head><title>Sample &amp; more</title></head><body><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\": {\"pageProps\": {\"data\": {\"id\": 123, \"media_id\": \"9\", \"title\": {\"english\": \"Sample Title\", \"japanese\": \"\", \"pretty\": \"\"}, \"images\": {\"cover\": {}, \"pages\": [{\"t\": \"https://img.test/x\", \"w\": 1, \"h\": 1}]}, \"num_pages\": 1}}}}</script></body></html>"},
+        {"Host": "img.test", "Path": "/x", "Status": 500}
+      ],
+      "Requests": [
+        {"Name": "PDF", "Path": "/api/nsfw/nhentai/pdf/123"}
+      ]
+    },
+    {
+      "Name": "the site of the PDF: dropped",
+      "Fresh": true,
+      "Upstream": [
+        {"Host": "cin.guru", "Path": "*", "Drop": true}
+      ],
+      "Requests": [
+        {"Name": "PDF", "Path": "/api/nsfw/nhentai/pdf/123"}
+      ]
+    },
+    {
+      "Name": "an image of the PDF: dropped",
+      "Fresh": true,
+      "Upstream": [
+        {"Host": "cin.guru", "Path": "/v/123", "Headers": {"Content-Type": "text/html; charset=utf-8"}, "Text": "<!DOCTYPE html><html><head><title>Sample &amp; more</title></head><body><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\": {\"pageProps\": {\"data\": {\"id\": 123, \"media_id\": \"9\", \"title\": {\"english\": \"Sample Title\", \"japanese\": \"\", \"pretty\": \"\"}, \"images\": {\"cover\": {}, \"pages\": [{\"t\": \"https://img.test/x\", \"w\": 1, \"h\": 1}]}, \"num_pages\": 1}}}}</script></body></html>"},
+        {"Host": "img.test", "Path": "/x", "Drop": true}
+      ],
+      "Requests": [
+        {"Name": "PDF", "Path": "/api/nsfw/nhentai/pdf/123"}
+      ]
+    },
+    {
+      "Name": "the site of the PDF: redirect without a place",
+      "Upstream": [
+        {"Host": "cin.guru", "Path": "*", "Status": 302}
+      ],
+      "Requests": [
+        {"Name": "PDF", "Path": "/api/nsfw/nhentai/pdf/123"}
+      ]
+    },
+    {
+      "Name": "an image of the PDF: redirect without a place",
+      "Upstream": [
+        {"Host": "cin.guru", "Path": "/v/123", "Headers": {"Content-Type": "text/html; charset=utf-8"}, "Text": "<!DOCTYPE html><html><head><title>Sample &amp; more</title></head><body><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\": {\"pageProps\": {\"data\": {\"id\": 123, \"media_id\": \"9\", \"title\": {\"english\": \"Sample Title\", \"japanese\": \"\", \"pretty\": \"\"}, \"images\": {\"cover\": {}, \"pages\": [{\"t\": \"https://img.test/x\", \"w\": 1, \"h\": 1}]}, \"num_pages\": 1}}}}</script></body></html>"},
+        {"Host": "img.test", "Path": "/x", "Status": 302}
+      ],
+      "Requests": [
+        {"Name": "PDF", "Path": "/api/nsfw/nhentai/pdf/123"}
+      ]
+    },
+    {
+      "Name": "the site of the PDF: empty",
+      "Upstream": [
+        {"Host": "cin.guru", "Path": "*", "Text": ""}
+      ],
+      "Requests": [
+        {"Name": "PDF", "Path": "/api/nsfw/nhentai/pdf/123"}
+      ]
+    },
+    {
+      "Name": "an image of the PDF: empty",
+      "Upstream": [
+        {"Host": "cin.guru", "Path": "/v/123", "Headers": {"Content-Type": "text/html; charset=utf-8"}, "Text": "<!DOCTYPE html><html><head><title>Sample &amp; more</title></head><body><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\": {\"pageProps\": {\"data\": {\"id\": 123, \"media_id\": \"9\", \"title\": {\"english\": \"Sample Title\", \"japanese\": \"\", \"pretty\": \"\"}, \"images\": {\"cover\": {}, \"pages\": [{\"t\": \"https://img.test/x\", \"w\": 1, \"h\": 1}]}, \"num_pages\": 1}}}}</script></body></html>"},
+        {"Host": "img.test", "Path": "/x", "Text": ""}
+      ],
+      "Requests": [
+        {"Name": "PDF", "Path": "/api/nsfw/nhentai/pdf/123"}
+      ]
+    },
+    {
+      "Name": "the site of the PDF: text",
+      "Upstream": [
+        {"Host": "cin.guru", "Path": "*", "Text": "Just a moment..."}
+      ],
+      "Requests": [
+        {"Name": "PDF", "Path": "/api/nsfw/nhentai/pdf/123"}
+      ]
+    },
+    {
+      "Name": "an image of the PDF: text",
+      "Upstream": [
+        {"Host": "cin.guru", "Path": "/v/123", "Headers": {"Content-Type": "text/html; charset=utf-8"}, "Text": "<!DOCTYPE html><html><head><title>Sample &amp; more</title></head><body><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\": {\"pageProps\": {\"data\": {\"id\": 123, \"media_id\": \"9\", \"title\": {\"english\": \"Sample Title\", \"japanese\": \"\", \"pretty\": \"\"}, \"images\": {\"cover\": {}, \"pages\": [{\"t\": \"https://img.test/x\", \"w\": 1, \"h\": 1}]}, \"num_pages\": 1}}}}</script></body></html>"},
+        {"Host": "img.test", "Path": "/x", "Text": "Just a moment..."}
+      ],
+      "Requests": [
+        {"Name": "PDF", "Path": "/api/nsfw/nhentai/pdf/123"}
+      ]
+    },
+    {
+      "Name": "the page of the PDF: no data",
+      "Upstream": [
+        {"Host": "cin.guru", "Path": "/v/123", "Headers": {"Content-Type": "text/html; charset=utf-8"}, "Text": "<html><script id=\"other\">{}</script></html>"},
+        {"Host": "img.test", "Path": "/progressive.jpg", "File": "nsfw/progressive.jpg"},
+        {"Host": "img.test", "Path": "/gray-progressive.jpg", "File": "nsfw/gray-progressive.jpg"},
+        {"Host": "img.test", "Path": "/lossy.webp", "File": "nsfw/lossy.webp"},
+        {"Host": "img.test", "Path": "/lossless.webp", "File": "nsfw/lossless.webp"},
+        {"Host": "img.test", "Path": "/transparent.webp", "File": "nsfw/transparent.webp"},
+        {"Host": "img.test", "Path": "/palette.png", "File": "nsfw/palette.png"},
+        {"Host": "img.test", "Path": "/squares.gif", "File": "nsfw/squares.gif"},
+        {"Host": "img.test", "Path": "/cmyk.jpg", "File": "nsfw/cmyk.jpg"},
+        {"Host": "img.test", "Path": "/wide.png", "File": "nsfw/wide.png"}
+      ],
+      "Requests": [
+        {"Name": "PDF", "Path": "/api/nsfw/nhentai/pdf/123"}
+      ]
+    },
+    {
+      "Name": "the page of the PDF: empty data",
+      "Upstream": [
+        {"Host": "cin.guru", "Path": "/v/123", "Headers": {"Content-Type": "text/html; charset=utf-8"}, "Text": "<!DOCTYPE html><html><head><title>Sample &amp; more</title></head><body><script id=\"__NEXT_DATA__\" type=\"application/json\"></script></body></html>"},
+        {"Host": "img.test", "Path": "/progressive.jpg", "File": "nsfw/progressive.jpg"},
+        {"Host": "img.test", "Path": "/gray-progressive.jpg", "File": "nsfw/gray-progressive.jpg"},
+        {"Host": "img.test", "Path": "/lossy.webp", "File": "nsfw/lossy.webp"},
+        {"Host": "img.test", "Path": "/lossless.webp", "File": "nsfw/lossless.webp"},
+        {"Host": "img.test", "Path": "/transparent.webp", "File": "nsfw/transparent.webp"},
+        {"Host": "img.test", "Path": "/palette.png", "File": "nsfw/palette.png"},
+        {"Host": "img.test", "Path": "/squares.gif", "File": "nsfw/squares.gif"},
+        {"Host": "img.test", "Path": "/cmyk.jpg", "File": "nsfw/cmyk.jpg"},
+        {"Host": "img.test", "Path": "/wide.png", "File": "nsfw/wide.png"}
+      ],
+      "Requests": [
+        {"Name": "PDF", "Path": "/api/nsfw/nhentai/pdf/123"}
+      ]
+    },
+    {
+      "Name": "the page of the PDF: broken data",
+      "Upstream": [
+        {"Host": "cin.guru", "Path": "/v/123", "Headers": {"Content-Type": "text/html; charset=utf-8"}, "Text": "<!DOCTYPE html><html><head><title>Sample &amp; more</title></head><body><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\":</script></body></html>"},
+        {"Host": "img.test", "Path": "/progressive.jpg", "File": "nsfw/progressive.jpg"},
+        {"Host": "img.test", "Path": "/gray-progressive.jpg", "File": "nsfw/gray-progressive.jpg"},
+        {"Host": "img.test", "Path": "/lossy.webp", "File": "nsfw/lossy.webp"},
+        {"Host": "img.test", "Path": "/lossless.webp", "File": "nsfw/lossless.webp"},
+        {"Host": "img.test", "Path": "/transparent.webp", "File": "nsfw/transparent.webp"},
+        {"Host": "img.test", "Path": "/palette.png", "File": "nsfw/palette.png"},
+        {"Host": "img.test", "Path": "/squares.gif", "File": "nsfw/squares.gif"},
+        {"Host": "img.test", "Path": "/cmyk.jpg", "File": "nsfw/cmyk.jpg"},
+        {"Host": "img.test", "Path": "/wide.png", "File": "nsfw/wide.png"}
+      ],
+      "Requests": [
+        {"Name": "PDF", "Path": "/api/nsfw/nhentai/pdf/123"}
+      ]
+    },
+    {
+      "Name": "the page of the PDF: no gallery",
+      "Upstream": [
+        {"Host": "cin.guru", "Path": "/v/123", "Headers": {"Content-Type": "text/html; charset=utf-8"}, "Text": "<!DOCTYPE html><html><head><title>Sample &amp; more</title></head><body><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\":{\"pageProps\":{\"statusCode\":404}}}</script></body></html>"},
+        {"Host": "img.test", "Path": "/progressive.jpg", "File": "nsfw/progressive.jpg"},
+        {"Host": "img.test", "Path": "/gray-progressive.jpg", "File": "nsfw/gray-progressive.jpg"},
+        {"Host": "img.test", "Path": "/lossy.webp", "File": "nsfw/lossy.webp"},
+        {"Host": "img.test", "Path": "/lossless.webp", "File": "nsfw/lossless.webp"},
+        {"Host": "img.test", "Path": "/transparent.webp", "File": "nsfw/transparent.webp"},
+        {"Host": "img.test", "Path": "/palette.png", "File": "nsfw/palette.png"},
+        {"Host": "img.test", "Path": "/squares.gif", "File": "nsfw/squares.gif"},
+        {"Host": "img.test", "Path": "/cmyk.jpg", "File": "nsfw/cmyk.jpg"},
+        {"Host": "img.test", "Path": "/wide.png", "File": "nsfw/wide.png"}
+      ],
+      "Requests": [
+        {"Name": "PDF", "Path": "/api/nsfw/nhentai/pdf/123"}
+      ]
+    },
+    {
+      "Name": "the page of the PDF: null",
+      "Upstream": [
+        {"Host": "cin.guru", "Path": "/v/123", "Headers": {"Content-Type": "text/html; charset=utf-8"}, "Text": "<!DOCTYPE html><html><head><title>Sample &amp; more</title></head><body><script id=\"__NEXT_DATA__\" type=\"application/json\">null</script></body></html>"},
+        {"Host": "img.test", "Path": "/progressive.jpg", "File": "nsfw/progressive.jpg"},
+        {"Host": "img.test", "Path": "/gray-progressive.jpg", "File": "nsfw/gray-progressive.jpg"},
+        {"Host": "img.test", "Path": "/lossy.webp", "File": "nsfw/lossy.webp"},
+        {"Host": "img.test", "Path": "/lossless.webp", "File": "nsfw/lossless.webp"},
+        {"Host": "img.test", "Path": "/transparent.webp", "File": "nsfw/transparent.webp"},
+        {"Host": "img.test", "Path": "/palette.png", "File": "nsfw/palette.png"},
+        {"Host": "img.test", "Path": "/squares.gif", "File": "nsfw/squares.gif"},
+        {"Host": "img.test", "Path": "/cmyk.jpg", "File": "nsfw/cmyk.jpg"},
+        {"Host": "img.test", "Path": "/wide.png", "File": "nsfw/wide.png"}
+      ],
+      "Requests": [
+        {"Name": "PDF", "Path": "/api/nsfw/nhentai/pdf/123"}
+      ]
+    },
+    {
+      "Name": "the page of the PDF: null as gallery",
+      "Upstream": [
+        {"Host": "cin.guru", "Path": "/v/123", "Headers": {"Content-Type": "text/html; charset=utf-8"}, "Text": "<!DOCTYPE html><html><head><title>Sample &amp; more</title></head><body><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\":{\"pageProps\":{\"data\":null}}}</script></body></html>"},
+        {"Host": "img.test", "Path": "/progressive.jpg", "File": "nsfw/progressive.jpg"},
+        {"Host": "img.test", "Path": "/gray-progressive.jpg", "File": "nsfw/gray-progressive.jpg"},
+        {"Host": "img.test", "Path": "/lossy.webp", "File": "nsfw/lossy.webp"},
+        {"Host": "img.test", "Path": "/lossless.webp", "File": "nsfw/lossless.webp"},
+        {"Host": "img.test", "Path": "/transparent.webp", "File": "nsfw/transparent.webp"},
+        {"Host": "img.test", "Path": "/palette.png", "File": "nsfw/palette.png"},
+        {"Host": "img.test", "Path": "/squares.gif", "File": "nsfw/squares.gif"},
+        {"Host": "img.test", "Path": "/cmyk.jpg", "File": "nsfw/cmyk.jpg"},
+        {"Host": "img.test", "Path": "/wide.png", "File": "nsfw/wide.png"}
+      ],
+      "Requests": [
+        {"Name": "PDF", "Path": "/api/nsfw/nhentai/pdf/123"}
+      ]
+    },
+    {
+      "Name": "the page of the PDF: no pages",
+      "Upstream": [
+        {"Host": "cin.guru", "Path": "/v/123", "Headers": {"Content-Type": "text/html; charset=utf-8"}, "Text": "<!DOCTYPE html><html><head><title>Sample &amp; more</title></head><body><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\": {\"pageProps\": {\"data\": {\"id\": 123, \"media_id\": \"9\", \"title\": {\"english\": \"Sample Title\", \"japanese\": \"\", \"pretty\": \"\"}, \"images\": {\"cover\": {}, \"pages\": []}, \"num_pages\": 0}}}}</script></body></html>"},
+        {"Host": "img.test", "Path": "/progressive.jpg", "File": "nsfw/progressive.jpg"},
+        {"Host": "img.test", "Path": "/gray-progressive.jpg", "File": "nsfw/gray-progressive.jpg"},
+        {"Host": "img.test", "Path": "/lossy.webp", "File": "nsfw/lossy.webp"},
+        {"Host": "img.test", "Path": "/lossless.webp", "File": "nsfw/lossless.webp"},
+        {"Host": "img.test", "Path": "/transparent.webp", "File": "nsfw/transparent.webp"},
+        {"Host": "img.test", "Path": "/palette.png", "File": "nsfw/palette.png"},
+        {"Host": "img.test", "Path": "/squares.gif", "File": "nsfw/squares.gif"},
+        {"Host": "img.test", "Path": "/cmyk.jpg", "File": "nsfw/cmyk.jpg"},
+        {"Host": "img.test", "Path": "/wide.png", "File": "nsfw/wide.png"}
+      ],
+      "Requests": [
+        {"Name": "PDF", "Path": "/api/nsfw/nhentai/pdf/123"}
+      ]
+    },
+    {
+      "Name": "the page of the PDF: no images",
+      "Upstream": [
+        {"Host": "cin.guru", "Path": "/v/123", "Headers": {"Content-Type": "text/html; charset=utf-8"}, "Text": "<!DOCTYPE html><html><head><title>Sample &amp; more</title></head><body><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\":{\"pageProps\":{\"data\":{\"id\":1}}}}</script></body></html>"},
+        {"Host": "img.test", "Path": "/progressive.jpg", "File": "nsfw/progressive.jpg"},
+        {"Host": "img.test", "Path": "/gray-progressive.jpg", "File": "nsfw/gray-progressive.jpg"},
+        {"Host": "img.test", "Path": "/lossy.webp", "File": "nsfw/lossy.webp"},
+        {"Host": "img.test", "Path": "/lossless.webp", "File": "nsfw/lossless.webp"},
+        {"Host": "img.test", "Path": "/transparent.webp", "File": "nsfw/transparent.webp"},
+        {"Host": "img.test", "Path": "/palette.png", "File": "nsfw/palette.png"},
+        {"Host": "img.test", "Path": "/squares.gif", "File": "nsfw/squares.gif"},
+        {"Host": "img.test", "Path": "/cmyk.jpg", "File": "nsfw/cmyk.jpg"},
+        {"Host": "img.test", "Path": "/wide.png", "File": "nsfw/wide.png"}
+      ],
+      "Requests": [
+        {"Name": "PDF", "Path": "/api/nsfw/nhentai/pdf/123"}
+      ]
+    },
+    {
+      "Name": "the page of the PDF: too many pages",
+      "Upstream": [
+        {"Host": "cin.guru", "Path": "/v/123", "Headers": {"Content-Type": "text/html; charset=utf-8"}, "Text": "<!DOCTYPE html><html><head><title>Sample &amp; more</title></head><body><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\": {\"pageProps\": {\"data\": {\"id\": 123, \"media_id\": \"9\", \"title\": {\"english\": \"Sample Title\", \"japanese\": \"\", \"pretty\": \"\"}, \"images\": {\"cover\": {}, \"pages\": [{\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}, {\"t\": \"https://img.test/squares.gif\", \"w\": 1, \"h\": 1}]}, \"num_pages\": 301}}}}</script></body></html>"},
+        {"Host": "img.test", "Path": "/progressive.jpg", "File": "nsfw/progressive.jpg"},
+        {"Host": "img.test", "Path": "/gray-progressive.jpg", "File": "nsfw/gray-progressive.jpg"},
+        {"Host": "img.test", "Path": "/lossy.webp", "File": "nsfw/lossy.webp"},
+        {"Host": "img.test", "Path": "/lossless.webp", "File": "nsfw/lossless.webp"},
+        {"Host": "img.test", "Path": "/transparent.webp", "File": "nsfw/transparent.webp"},
+        {"Host": "img.test", "Path": "/palette.png", "File": "nsfw/palette.png"},
+        {"Host": "img.test", "Path": "/squares.gif", "File": "nsfw/squares.gif"},
+        {"Host": "img.test", "Path": "/cmyk.jpg", "File": "nsfw/cmyk.jpg"},
+        {"Host": "img.test", "Path": "/wide.png", "File": "nsfw/wide.png"}
+      ],
+      "Requests": [
+        {"Name": "PDF", "Path": "/api/nsfw/nhentai/pdf/123"}
+      ]
+    },
+    {
+      "Name": "the page of the PDF: address without a host",
+      "Upstream": [
+        {"Host": "cin.guru", "Path": "/v/123", "Headers": {"Content-Type": "text/html; charset=utf-8"}, "Text": "<!DOCTYPE html><html><head><title>Sample &amp; more</title></head><body><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\": {\"pageProps\": {\"data\": {\"id\": 123, \"media_id\": \"9\", \"title\": {\"english\": \"Sample Title\", \"japanese\": \"\", \"pretty\": \"\"}, \"images\": {\"cover\": {}, \"pages\": [{\"t\": \"/squares.gif\", \"w\": 1, \"h\": 1}]}, \"num_pages\": 1}}}}</script></body></html>"},
+        {"Host": "img.test", "Path": "/progressive.jpg", "File": "nsfw/progressive.jpg"},
+        {"Host": "img.test", "Path": "/gray-progressive.jpg", "File": "nsfw/gray-progressive.jpg"},
+        {"Host": "img.test", "Path": "/lossy.webp", "File": "nsfw/lossy.webp"},
+        {"Host": "img.test", "Path": "/lossless.webp", "File": "nsfw/lossless.webp"},
+        {"Host": "img.test", "Path": "/transparent.webp", "File": "nsfw/transparent.webp"},
+        {"Host": "img.test", "Path": "/palette.png", "File": "nsfw/palette.png"},
+        {"Host": "img.test", "Path": "/squares.gif", "File": "nsfw/squares.gif"},
+        {"Host": "img.test", "Path": "/cmyk.jpg", "File": "nsfw/cmyk.jpg"},
+        {"Host": "img.test", "Path": "/wide.png", "File": "nsfw/wide.png"}
+      ],
+      "Requests": [
+        {"Name": "PDF", "Path": "/api/nsfw/nhentai/pdf/123"}
+      ]
+    },
+    {
+      "Name": "the page of the PDF: address of another kind",
+      "Upstream": [
+        {"Host": "cin.guru", "Path": "/v/123", "Headers": {"Content-Type": "text/html; charset=utf-8"}, "Text": "<!DOCTYPE html><html><head><title>Sample &amp; more</title></head><body><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\": {\"pageProps\": {\"data\": {\"id\": 123, \"media_id\": \"9\", \"title\": {\"english\": \"Sample Title\", \"japanese\": \"\", \"pretty\": \"\"}, \"images\": {\"cover\": {}, \"pages\": [{\"t\": \"ftp://img.test/squares.gif\", \"w\": 1, \"h\": 1}]}, \"num_pages\": 1}}}}</script></body></html>"},
+        {"Host": "img.test", "Path": "/progressive.jpg", "File": "nsfw/progressive.jpg"},
+        {"Host": "img.test", "Path": "/gray-progressive.jpg", "File": "nsfw/gray-progressive.jpg"},
+        {"Host": "img.test", "Path": "/lossy.webp", "File": "nsfw/lossy.webp"},
+        {"Host": "img.test", "Path": "/lossless.webp", "File": "nsfw/lossless.webp"},
+        {"Host": "img.test", "Path": "/transparent.webp", "File": "nsfw/transparent.webp"},
+        {"Host": "img.test", "Path": "/palette.png", "File": "nsfw/palette.png"},
+        {"Host": "img.test", "Path": "/squares.gif", "File": "nsfw/squares.gif"},
+        {"Host": "img.test", "Path": "/cmyk.jpg", "File": "nsfw/cmyk.jpg"},
+        {"Host": "img.test", "Path": "/wide.png", "File": "nsfw/wide.png"}
+      ],
+      "Requests": [
+        {"Name": "PDF", "Path": "/api/nsfw/nhentai/pdf/123"}
+      ]
+    },
+    {
+      "Name": "the page of the PDF: empty address",
+      "Upstream": [
+        {"Host": "cin.guru", "Path": "/v/123", "Headers": {"Content-Type": "text/html; charset=utf-8"}, "Text": "<!DOCTYPE html><html><head><title>Sample &amp; more</title></head><body><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\": {\"pageProps\": {\"data\": {\"id\": 123, \"media_id\": \"9\", \"title\": {\"english\": \"Sample Title\", \"japanese\": \"\", \"pretty\": \"\"}, \"images\": {\"cover\": {}, \"pages\": [{\"t\": \"\", \"w\": 1, \"h\": 1}]}, \"num_pages\": 1}}}}</script></body></html>"},
+        {"Host": "img.test", "Path": "/progressive.jpg", "File": "nsfw/progressive.jpg"},
+        {"Host": "img.test", "Path": "/gray-progressive.jpg", "File": "nsfw/gray-progressive.jpg"},
+        {"Host": "img.test", "Path": "/lossy.webp", "File": "nsfw/lossy.webp"},
+        {"Host": "img.test", "Path": "/lossless.webp", "File": "nsfw/lossless.webp"},
+        {"Host": "img.test", "Path": "/transparent.webp", "File": "nsfw/transparent.webp"},
+        {"Host": "img.test", "Path": "/palette.png", "File": "nsfw/palette.png"},
+        {"Host": "img.test", "Path": "/squares.gif", "File": "nsfw/squares.gif"},
+        {"Host": "img.test", "Path": "/cmyk.jpg", "File": "nsfw/cmyk.jpg"},
+        {"Host": "img.test", "Path": "/wide.png", "File": "nsfw/wide.png"}
+      ],
+      "Requests": [
+        {"Name": "PDF", "Path": "/api/nsfw/nhentai/pdf/123"}
+      ]
+    },
+    {
+      "Name": "the page of the PDF: no address",
+      "Upstream": [
+        {"Host": "cin.guru", "Path": "/v/123", "Headers": {"Content-Type": "text/html; charset=utf-8"}, "Text": "<!DOCTYPE html><html><head><title>Sample &amp; more</title></head><body><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\":{\"pageProps\":{\"data\":{\"title\":{},\"images\":{\"pages\":[{}]}}}}}</script></body></html>"},
+        {"Host": "img.test", "Path": "/progressive.jpg", "File": "nsfw/progressive.jpg"},
+        {"Host": "img.test", "Path": "/gray-progressive.jpg", "File": "nsfw/gray-progressive.jpg"},
+        {"Host": "img.test", "Path": "/lossy.webp", "File": "nsfw/lossy.webp"},
+        {"Host": "img.test", "Path": "/lossless.webp", "File": "nsfw/lossless.webp"},
+        {"Host": "img.test", "Path": "/transparent.webp", "File": "nsfw/transparent.webp"},
+        {"Host": "img.test", "Path": "/palette.png", "File": "nsfw/palette.png"},
+        {"Host": "img.test", "Path": "/squares.gif", "File": "nsfw/squares.gif"},
+        {"Host": "img.test", "Path": "/cmyk.jpg", "File": "nsfw/cmyk.jpg"},
+        {"Host": "img.test", "Path": "/wide.png", "File": "nsfw/wide.png"}
+      ],
+      "Requests": [
+        {"Name": "PDF", "Path": "/api/nsfw/nhentai/pdf/123"}
+      ]
+    },
+    {
+      "Name": "a PDF with an image that is too large",
+      "Upstream": [
+        {"Host": "cin.guru", "Path": "/v/123", "Headers": {"Content-Type": "text/html; charset=utf-8"}, "Text": "<!DOCTYPE html><html><head><title>Sample &amp; more</title></head><body><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\": {\"pageProps\": {\"data\": {\"id\": 123, \"media_id\": \"9\", \"title\": {\"english\": \"Sample Title\", \"japanese\": \"\", \"pretty\": \"\"}, \"images\": {\"cover\": {}, \"pages\": [{\"t\": \"https://img.test/x\", \"w\": 1, \"h\": 1}]}, \"num_pages\": 1}}}}</script></body></html>"},
+        {"Host": "img.test", "Path": "/x", "Size": 20971521}
+      ],
+      "Requests": [
+        {"Name": "PDF", "Path": "/api/nsfw/nhentai/pdf/123"}
+      ]
+    },
+    {
+      "Name": "a PDF with an image that is cut",
+      "Upstream": [
+        {"Host": "cin.guru", "Path": "/v/123", "Headers": {"Content-Type": "text/html; charset=utf-8"}, "Text": "<!DOCTYPE html><html><head><title>Sample &amp; more</title></head><body><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\": {\"pageProps\": {\"data\": {\"id\": 123, \"media_id\": \"9\", \"title\": {\"english\": \"Sample Title\", \"japanese\": \"\", \"pretty\": \"\"}, \"images\": {\"cover\": {}, \"pages\": [{\"t\": \"https://img.test/x\", \"w\": 1, \"h\": 1}]}, \"num_pages\": 1}}}}</script></body></html>"},
+        {"Host": "img.test", "Path": "/x", "File": "nsfw/cut.jpg"}
+      ],
+      "Requests": [
+        {"Name": "PDF", "Path": "/api/nsfw/nhentai/pdf/123"}
+      ]
+    },
+    {
+      "Name": "a PDF with an image that is too many pixels",
+      "Upstream": [
+        {"Host": "cin.guru", "Path": "/v/123", "Headers": {"Content-Type": "text/html; charset=utf-8"}, "Text": "<!DOCTYPE html><html><head><title>Sample &amp; more</title></head><body><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\": {\"pageProps\": {\"data\": {\"id\": 123, \"media_id\": \"9\", \"title\": {\"english\": \"Sample Title\", \"japanese\": \"\", \"pretty\": \"\"}, \"images\": {\"cover\": {}, \"pages\": [{\"t\": \"https://img.test/x\", \"w\": 1, \"h\": 1}]}, \"num_pages\": 1}}}}</script></body></html>"},
+        {"Host": "img.test", "Path": "/x", "File": "nsfw/huge.png"}
+      ],
+      "Requests": [
+        {"Name": "PDF", "Path": "/api/nsfw/nhentai/pdf/123"}
+      ]
+    }
+  ]
+}

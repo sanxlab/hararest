@@ -1,0 +1,268 @@
+{
+ "styles": {
+  "messages": [
+   {
+    "from": {
+     "id": 123,
+     "name": "Kotonehara",
+     "photo": {
+      "url": ""
+     }
+    },
+    "text": "tebal miring garis coret kode spoiler tautan",
+    "entities": [
+     {
+      "type": "bold",
+      "offset": 0,
+      "length": 5
+     },
+     {
+      "type": "italic",
+      "offset": 6,
+      "length": 6
+     },
+     {
+      "type": "underline",
+      "offset": 13,
+      "length": 5
+     },
+     {
+      "type": "strikethrough",
+      "offset": 19,
+      "length": 5
+     },
+     {
+      "type": "code",
+      "offset": 25,
+      "length": 4
+     },
+     {
+      "type": "spoiler",
+      "offset": 30,
+      "length": 7
+     },
+     {
+      "type": "url",
+      "offset": 38,
+      "length": 6
+     }
+    ]
+   }
+  ],
+  "backgroundColor": "#292232"
+ },
+ "reply": {
+  "messages": [
+   {
+    "from": {
+     "id": 7,
+     "name": "Kotonehara",
+     "photo": {
+      "url": "https://img.test/photo"
+     }
+    },
+    "text": "Setuju banget! 👋",
+    "entities": [],
+    "replyMessage": {
+     "name": "Teman Lama",
+     "text": "Besok kita kumpul jam sembilan pagi ya, jangan sampai telat semuanya",
+     "chatId": 0
+    }
+   }
+  ],
+  "backgroundColor": "#1F2C34"
+ },
+ "photo": {
+  "messages": [
+   {
+    "from": {
+     "id": 123,
+     "name": "Kotonehara",
+     "photo": {
+      "url": ""
+     }
+    },
+    "text": "Lihat ini",
+    "entities": [],
+    "media": {
+     "url": "https://img.test/photo"
+    }
+   }
+  ]
+ },
+ "photoOnly": {
+  "messages": [
+   {
+    "from": {
+     "id": 123,
+     "name": "",
+     "photo": {
+      "url": ""
+     }
+    },
+    "text": "",
+    "entities": [],
+    "media": {
+     "url": "https://img.test/photo"
+    }
+   }
+  ],
+  "backgroundColor": "#123456"
+ },
+ "languages": {
+  "messages": [
+   {
+    "from": {
+     "id": 123,
+     "name": "~ おおはら ことね",
+     "photo": {
+      "url": ""
+     }
+    },
+    "text": "日本語のテキスト、「かぎ括弧」と。한국어 텍스트 中文字符",
+    "entities": []
+   }
+  ]
+ },
+ "rightToLeft": {
+  "messages": [
+   {
+    "from": {
+     "id": 123,
+     "name": "محمد",
+     "photo": {
+      "url": ""
+     }
+    },
+    "text": "مرحبا بالعالم، هذا نص طويل قليلا للاختبار 123",
+    "entities": []
+   }
+  ]
+ },
+ "longName": {
+  "messages": [
+   {
+    "from": {
+     "id": 123,
+     "name": "Nama Yang Sangat Panjang Sekali Sampai Tidak Muat Di Gelembung Ini",
+     "photo": {
+      "url": ""
+     }
+    },
+    "text": "ok",
+    "entities": []
+   }
+  ],
+  "backgroundColor": "#1F2C34"
+ },
+ "quotation": {
+  "messages": [
+   {
+    "from": {
+     "id": 123,
+     "name": "Kotonehara",
+     "photo": {
+      "url": ""
+     }
+    },
+    "text": "awal\nini kutipan panjang yang dikutip\nakhir pesan",
+    "entities": [
+     {
+      "type": "blockquote",
+      "offset": 5,
+      "length": 33
+     }
+    ]
+   }
+  ],
+  "backgroundColor": "#1F2C34"
+ },
+ "conversation": {
+  "messages": [
+   {
+    "from": {
+     "id": 1,
+     "name": "A",
+     "photo": {
+      "url": ""
+     }
+    },
+    "text": "Satu",
+    "entities": []
+   },
+   {
+    "from": {
+     "id": 1,
+     "name": "A",
+     "photo": {
+      "url": ""
+     }
+    },
+    "text": "Dua dari orang yang sama",
+    "entities": []
+   },
+   {
+    "from": {
+     "id": 2,
+     "name": "Budi Santoso",
+     "photo": {
+      "url": ""
+     }
+    },
+    "text": "Tiga dari orang lain",
+    "entities": []
+   }
+  ]
+ },
+ "tooLong": {
+  "messages": [
+   {
+    "from": {
+     "id": 123,
+     "name": "Kotonehara",
+     "photo": {
+      "url": ""
+     }
+    },
+    "text": "Ini pesan yang agak panjang supaya terbagi menjadi beberapa baris, lengkap dengan tanda baca (seperti ini); lalu selesai. Ini pesan yang agak panjang supaya terbagi menjadi beberapa baris, lengkap dengan tanda baca (seperti ini); lalu selesai. Ini pesan yang agak panjang supaya terbagi menjadi beberapa baris, lengkap dengan tanda baca (seperti ini); lalu selesai. Ini pesan yang agak panjang supaya terbagi menjadi beberapa baris, lengkap dengan tanda baca (seperti ini); lalu selesai. Ini pesan yang agak panjang supaya terbagi menjadi beberapa baris, lengkap dengan tanda baca (seperti ini); lalu selesai. Ini pesan yang agak panjang supaya terbagi menjadi beberapa baris, lengkap dengan tanda baca (seperti ini); lalu selesai. ",
+    "entities": []
+   }
+  ],
+  "scale": 1.5
+ },
+ "image": {
+  "messages": [
+   {
+    "from": {
+     "id": 123,
+     "name": "Kotonehara",
+     "photo": {
+      "url": ""
+     }
+    },
+    "text": "Ini pesan yang agak panjang supaya terbagi menjadi beberapa baris, lengkap dengan tanda baca (seperti ini); lalu selesai.",
+    "entities": []
+   }
+  ],
+  "type": "image",
+  "scale": 1
+ },
+ "story": {
+  "messages": [
+   {
+    "from": {
+     "id": 123,
+     "name": "Kotonehara",
+     "photo": {
+      "url": ""
+     }
+    },
+    "text": "Ini pesan yang agak panjang supaya terbagi menjadi beberapa baris, lengkap dengan tanda baca (seperti ini); lalu selesai.",
+    "entities": []
+   }
+  ],
+  "type": "stories",
+  "scale": 1.5,
+  "backgroundColor": "#1F2C34"
+ }
+}

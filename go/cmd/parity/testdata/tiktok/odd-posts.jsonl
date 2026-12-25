@@ -1,0 +1,11 @@
+
+null
+[]
+"teks"
+{"id": 5, "title": "nomor"}
+{"id": "bukan nomor"}
+{"id": "101", "title": "Hanya judul", "description": "", "duration": 10.5, "timestamp": null, "view_count": "5", "repost_count": -0.5, "comment_count": 1.49, "track": null, "artists": ["A", null, 5, "", "B"], "uploader": null, "uploader_id": 5, "channel": ["x"], "thumbnails": [{"id": "originCover", "url": "https://p16.tiktokcdn.com/first.jpeg"}, null, "x"]}
+{"id": "102", "title": 5, "description": null, "artists": "A", "thumbnails": {"id": "cover", "url": "https://p16.tiktokcdn.com/x.jpeg"}}
+{"id": "103", "thumbnails": []}
+{"id": "104", "thumbnails": [null, {"id": "cover"}]}
+{"id": "105", "tit

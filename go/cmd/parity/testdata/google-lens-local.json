@@ -1,0 +1,85 @@
+{
+  "Env": {"NODE_ENV": "development", "GOOGLE_LENS_WORKER_URL": "", "GOOGLE_LENS_PYTHON": "{dir}/bin/python", "GOOGLE_LENS_PROFILE_DIR": "/profile", "GOOGLE_LENS_CHROMIUM": "/chromium"},
+  "Scenarios": [
+    {
+      "Name": "pictures that the program gets", 
+      "Ignore": {"requests": "the temporary folder has a random name; the answer shows the arguments and the picture", "data.createdAt": "the time of the run", "data.expiresAt": "the time of the run", "header Ratelimit-Remaining": "asking for the job counts too, and how often that happens depends on the speed"}, 
+      "Programs": [
+        {"Name": "python", "Args": "google_lens_scraper", "Script": "exec node -e '\nconst sharp = require(\"/app/node_modules/sharp\"), [script, file, flag, mode] = process.argv.slice(1);\n(async () => {\n  const { format, width, height, channels, exif } = await sharp(file).metadata();\n  const cells = await sharp(file).greyscale().resize(16, 8, { fit: \"fill\" }).raw().toBuffer();\n  const seen = [process.argv.length - 1, script.split(\"/\").pop(), flag, file.split(\"/\").pop(), format, width + \"x\" + height, channels, exif ? \"EXIF\" : \"no EXIF\", process.env.GOOGLE_LENS_PROFILE_DIR, process.env.GOOGLE_LENS_CHROMIUM];\n  console.log(JSON.stringify({ mode, lensPage: seen.join(\" \"), visualMatches: [...cells].map(value => (value > 127 ? \"#\" : \".\")).join(\"\").match(/.{16}/g), imagesOnPage: [], externalLinks: [] }));\n})();' -- \"$@\""}
+      ], 
+      "Requests": [
+        {"Name": "chat.jpg", "Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/jpeg"}, "File": "ocr/chat.jpg", "Job": true},
+        {"Name": "turned.jpg", "Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/jpeg"}, "File": "ocr/turned.jpg", "Job": true},
+        {"Name": "photo.webp", "Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/webp"}, "File": "ocr/photo.webp", "Job": true},
+        {"Name": "clear.webp", "Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/webp"}, "File": "ocr/clear.webp", "Job": true},
+        {"Name": "animated.webp", "Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/webp"}, "File": "ocr/animated.webp", "Job": true},
+        {"Name": "clear.png", "Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/png"}, "File": "ocr/clear.png", "Job": true},
+        {"Name": "greyclear.png", "Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/png"}, "File": "ocr/greyclear.png", "Job": true},
+        {"Name": "interlaced.png", "Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/png"}, "File": "ocr/interlaced.png", "Job": true},
+        {"Name": "lossless.webp", "Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/webp"}, "File": "ocr/lossless.webp", "Job": true},
+        {"Name": "wide.png", "Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/png"}, "File": "ocr/wide.png", "Job": true},
+        {"Name": "chat.jpg?mode=ai", "Method": "POST", "Path": "/api/google-lens?mode=ai", "Headers": {"Content-Type": "image/jpeg"}, "File": "ocr/chat.jpg", "Job": true}
+      ]
+    },
+    {
+      "Name": "program: verification", 
+      "Ignore": {"requests": "the temporary folder has a random name; the answer shows the arguments and the picture", "data.createdAt": "the time of the run", "data.expiresAt": "the time of the run", "header Ratelimit-Remaining": "asking for the job counts too, and how often that happens depends on the speed"}, 
+      "Programs": [
+        {"Name": "python", "Args": "", "Script": "echo \"Error: captcha\" >&2; exit 1"}
+      ], 
+      "Requests": [
+        {"Name": "verification", "Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/webp"}, "File": "ocr/lossless.webp", "Job": true}
+      ]
+    },
+    {
+      "Name": "program: failure", 
+      "Ignore": {"requests": "the temporary folder has a random name; the answer shows the arguments and the picture", "data.createdAt": "the time of the run", "data.expiresAt": "the time of the run", "header Ratelimit-Remaining": "asking for the job counts too, and how often that happens depends on the speed"}, 
+      "Programs": [
+        {"Name": "python", "Args": "", "Script": "echo Traceback >&2; exit 1"}
+      ], 
+      "Requests": [
+        {"Name": "failure", "Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/webp"}, "File": "ocr/lossless.webp", "Job": true}
+      ]
+    },
+    {
+      "Name": "program: no JSON", 
+      "Ignore": {"requests": "the temporary folder has a random name; the answer shows the arguments and the picture", "data.createdAt": "the time of the run", "data.expiresAt": "the time of the run", "header Ratelimit-Remaining": "asking for the job counts too, and how often that happens depends on the speed"}, 
+      "Programs": [
+        {"Name": "python", "Args": "", "Script": "echo found"}
+      ], 
+      "Requests": [
+        {"Name": "no JSON", "Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/webp"}, "File": "ocr/lossless.webp", "Job": true}
+      ]
+    },
+    {
+      "Name": "program: no lists", 
+      "Ignore": {"requests": "the temporary folder has a random name; the answer shows the arguments and the picture", "data.createdAt": "the time of the run", "data.expiresAt": "the time of the run", "header Ratelimit-Remaining": "asking for the job counts too, and how often that happens depends on the speed"}, 
+      "Programs": [
+        {"Name": "python", "Args": "", "Script": "echo '{\"mode\":\"visual\"}'"}
+      ], 
+      "Requests": [
+        {"Name": "no lists", "Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/webp"}, "File": "ocr/lossless.webp", "Job": true}
+      ]
+    },
+    {
+      "Name": "program: nothing", 
+      "Ignore": {"requests": "the temporary folder has a random name; the answer shows the arguments and the picture", "data.createdAt": "the time of the run", "data.expiresAt": "the time of the run", "header Ratelimit-Remaining": "asking for the job counts too, and how often that happens depends on the speed"}, 
+      "Programs": [
+        {"Name": "python", "Args": "", "Script": "true"}
+      ], 
+      "Requests": [
+        {"Name": "nothing", "Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/webp"}, "File": "ocr/lossless.webp", "Job": true}
+      ]
+    },
+    {
+      "Name": "program: too much", 
+      "Ignore": {"requests": "the temporary folder has a random name; the answer shows the arguments and the picture", "data.createdAt": "the time of the run", "data.expiresAt": "the time of the run", "header Ratelimit-Remaining": "asking for the job counts too, and how often that happens depends on the speed"}, 
+      "Programs": [
+        {"Name": "python", "Args": "", "Script": "head -c 3000000 /dev/zero | tr '\\0' a"}
+      ], 
+      "Requests": [
+        {"Name": "too much", "Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/webp"}, "File": "ocr/lossless.webp", "Job": true}
+      ]
+    }
+  ]
+}

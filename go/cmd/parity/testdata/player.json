@@ -1,0 +1,121 @@
+{
+  "Scenarios": [
+    {
+      "Name": "sessions that are refused",
+      "Requests": [
+        {"Name": "no body", "Path": "/api/player/sessions", "Method": "POST"},
+        {"Name": "text", "Path": "/api/player/sessions", "Text": "{\"query\":\"song\"}", "Headers": {"Content-Type": "text/plain"}},
+        {"Name": "broken JSON", "Path": "/api/player/sessions", "Text": "{\"query\":", "Headers": {"Content-Type": "application/json"}},
+        {"Name": "empty object", "Path": "/api/player/sessions", "JSON": {}},
+        {"Name": "list", "Path": "/api/player/sessions", "JSON": []},
+        {"Name": "null query", "Path": "/api/player/sessions", "JSON": {"query": null, "baseUrl": "http://127.0.0.1:1337"}},
+        {"Name": "blank query", "Path": "/api/player/sessions", "JSON": {"query": "  ", "baseUrl": "http://127.0.0.1:1337"}},
+        {"Name": "list as query", "Path": "/api/player/sessions", "JSON": {"query": ["song"], "baseUrl": "http://127.0.0.1:1337"}},
+        {"Name": "number as query", "Path": "/api/player/sessions", "JSON": {"query": 5, "baseUrl": "http://127.0.0.1:1337"}},
+        {"Name": "capitals", "Path": "/api/player/sessions", "JSON": {"Query": "song", "baseUrl": "http://127.0.0.1:1337"}},
+        {"Name": "long query", "Path": "/api/player/sessions", "JSON": {"query": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "baseUrl": "http://127.0.0.1:1337"}},
+        {"Name": "long emoji query", "Path": "/api/player/sessions", "JSON": {"query": "🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵", "baseUrl": "http://127.0.0.1:1337"}},
+        {"Name": "no address", "Path": "/api/player/sessions", "JSON": {"query": "song"}},
+        {"Name": "null address", "Path": "/api/player/sessions", "JSON": {"query": "song", "baseUrl": null}},
+        {"Name": "number as address", "Path": "/api/player/sessions", "JSON": {"query": "song", "baseUrl": 80}},
+        {"Name": "address without scheme", "Path": "/api/player/sessions", "JSON": {"query": "song", "baseUrl": "example.com"}},
+        {"Name": "script as address", "Path": "/api/player/sessions", "JSON": {"query": "song", "baseUrl": "javascript:alert(1)"}},
+        {"Name": "address with password", "Path": "/api/player/sessions", "JSON": {"query": "song", "baseUrl": "https://user:pass@example.com"}},
+        {"Name": "address with path", "Path": "/api/player/sessions", "JSON": {"query": "song", "baseUrl": "https://example.com/path"}},
+        {"Name": "address with query", "Path": "/api/player/sessions", "JSON": {"query": "song", "baseUrl": "https://example.com/?key=secret"}},
+        {"Name": "address with fragment", "Path": "/api/player/sessions", "JSON": {"query": "song", "baseUrl": "https://example.com/#top"}},
+        {"Name": "only a scheme", "Path": "/api/player/sessions", "JSON": {"query": "song", "baseUrl": "https://"}},
+        {"Name": "other site", "Path": "/api/player/sessions", "JSON": {"query": "https://example.com/private", "baseUrl": "http://127.0.0.1:1337"}},
+        {"Name": "lookalike", "Path": "/api/player/sessions", "JSON": {"query": " HTTPS://YouTube.com.example.com/watch?v=1 ", "baseUrl": "http://127.0.0.1:1337"}},
+        {"Name": "unknown name", "Path": "/api/player/sessions", "JSON": {"query": "https://nothing.invalid/", "baseUrl": "http://127.0.0.1:1337"}},
+        {"Name": "song with password", "Path": "/api/player/sessions", "JSON": {"query": "https://user:pass@www.youtube.com/watch?v=jNQXAC9IVRw", "baseUrl": "http://127.0.0.1:1337"}},
+        {"Name": "song on another port", "Path": "/api/player/sessions", "JSON": {"query": "https://www.youtube.com:8443/watch?v=jNQXAC9IVRw", "baseUrl": "http://127.0.0.1:1337"}},
+        {"Name": "blank parameter", "Path": "/api/player/sessions?a=", "JSON": {"query": "song", "baseUrl": "http://127.0.0.1:1337"}},
+        {"Name": "without key", "Path": "/api/player/sessions", "JSON": {"query": "song", "baseUrl": "http://127.0.0.1:1337"}, "Headers": {"X-API-Key": ""}},
+        {"Name": "reading", "Path": "/api/player/sessions"},
+        {"Name": "other endpoint", "Path": "/api/player/other", "JSON": {"query": "song"}}
+      ]
+    },
+    {
+      "Name": "a song that does not exist",
+      "Ignore": {"requests": "The YouTube module asks for the song."},
+      "Programs": [
+        {"Name": "yt-dlp", "Args": "", "Script": "exit 0"}
+      ],
+      "Requests": [
+        {"Name": "search", "Path": "/api/player/sessions", "JSON": {"query": "no such song", "baseUrl": "http://127.0.0.1:1337"}},
+        {"Name": "address with blanks", "Path": "/api/player/sessions", "JSON": {"query": "no such song", "baseUrl": " HTTP://LOCALHOST:80/ "}},
+        {"Name": "other scheme", "Path": "/api/player/sessions", "JSON": {"query": "ftp://example.com/song", "baseUrl": "http://127.0.0.1:1337"}}
+      ]
+    },
+    {
+      "Name": "pages that are gone",
+      "Requests": [
+        {"Path": "/player/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+        {"Path": "/player/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/"},
+        {"Path": "/PLAYER/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+        {"Path": "/player/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "Method": "HEAD"},
+        {"Path": "/player/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"},
+        {"Path": "/player/x?a=&a="},
+        {"Path": "/player/%41%2f"},
+        {"Name": "known tag", "Path": "/player/x", "Headers": {"If-None-Match": "*"}},
+        {"Path": "/player"},
+        {"Path": "/player/"},
+        {"Path": "/player/x/y"},
+        {"Path": "/player/x", "Method": "POST"},
+        {"Name": "without key", "Path": "/player/x", "Headers": {"X-API-Key": ""}}
+      ]
+    },
+    {
+      "Name": "jobs that are refused",
+      "Requests": [
+        {"Name": "no body", "Path": "/api/player/jobs", "Method": "POST"},
+        {"Name": "empty object", "Path": "/api/player/jobs", "JSON": {}},
+        {"Name": "list", "Path": "/api/player/jobs", "JSON": []},
+        {"Name": "blank query", "Path": "/api/player/jobs", "JSON": {"query": " "}},
+        {"Name": "number as query", "Path": "/api/player/jobs", "JSON": {"query": 5}},
+        {"Name": "long query", "Path": "/api/player/jobs", "JSON": {"query": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}},
+        {"Name": "unknown field", "Path": "/api/player/jobs", "JSON": {"query": "song", "limit": 1}},
+        {"Name": "capitals", "Path": "/api/player/jobs", "JSON": {"Query": "song"}},
+        {"Name": "null address", "Path": "/api/player/jobs", "JSON": {"query": "song", "baseUrl": null}},
+        {"Name": "long address", "Path": "/api/player/jobs", "JSON": {"query": "song", "baseUrl": "https://xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}},
+        {"Name": "short key", "Path": "/api/player/jobs", "JSON": {"query": "song"}, "Headers": {"Idempotency-Key": "short"}},
+        {"Name": "without key", "Path": "/api/player/jobs", "JSON": {"query": "song"}, "Headers": {"X-API-Key": ""}},
+        {"Name": "reading", "Path": "/api/player/jobs"}
+      ]
+    },
+    {
+      "Name": "jobs that fail",
+      "Ignore": {"data.createdAt": "clock", "data.expiresAt": "clock", "requests": "The YouTube module asks for the song.", "header Ratelimit-Remaining": "A job is polled as often as it takes."},
+      "Programs": [
+        {"Name": "yt-dlp", "Args": "", "Script": "exit 0"}
+      ],
+      "Requests": [
+        {"Name": "no address", "Path": "/api/player/jobs", "JSON": {"query": "song"}, "Job": true},
+        {"Name": "address with path", "Path": "/api/player/jobs", "JSON": {"query": "song", "baseUrl": "http://127.0.0.1:1337/x"}, "Job": true},
+        {"Name": "other site", "Path": "/api/player/jobs", "JSON": {"query": "https://example.com/private", "baseUrl": "http://127.0.0.1:1337"}, "Job": true},
+        {"Name": "long query between blanks", "Path": "/api/player/jobs", "JSON": {"query": " xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx ", "baseUrl": "http://127.0.0.1:1337"}, "Job": true},
+        {"Name": "first with a key", "Path": "/api/player/jobs", "JSON": {"query": "song"}, "Job": true, "Headers": {"Idempotency-Key": "one-song-request"}},
+        {"Name": "again with blanks", "Path": "/api/player/jobs", "JSON": {"query": " song "}, "Headers": {"Idempotency-Key": "one-song-request"}},
+        {"Name": "another song", "Path": "/api/player/jobs", "JSON": {"query": "other song"}, "Headers": {"Idempotency-Key": "one-song-request"}},
+        {"Name": "another address", "Path": "/api/player/jobs", "JSON": {"query": "song", "baseUrl": "http://127.0.0.1:1337"}, "Headers": {"Idempotency-Key": "one-song-request"}}
+      ]
+    },
+    {
+      "Name": "sockets that are refused",
+      "Requests": [
+        {"Name": "unknown song", "Path": "/ws/player/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "Headers": {"Connection": "Upgrade", "Upgrade": "websocket", "Sec-WebSocket-Version": "13", "Sec-WebSocket-Key": "AAAAAAAAAAAAAAAAAAAAAA=="}},
+        {"Name": "capitals", "Path": "/ws/player/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "Headers": {"Connection": "Upgrade", "Upgrade": "websocket", "Sec-WebSocket-Version": "13", "Sec-WebSocket-Key": "AAAAAAAAAAAAAAAAAAAAAA=="}},
+        {"Name": "capitals in the path", "Path": "/WS/player/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "Headers": {"Connection": "Upgrade", "Upgrade": "websocket", "Sec-WebSocket-Version": "13", "Sec-WebSocket-Key": "AAAAAAAAAAAAAAAAAAAAAA=="}},
+        {"Name": "short number", "Path": "/ws/player/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "Headers": {"Connection": "Upgrade", "Upgrade": "websocket", "Sec-WebSocket-Version": "13", "Sec-WebSocket-Key": "AAAAAAAAAAAAAAAAAAAAAA=="}},
+        {"Name": "parameters", "Path": "/ws/player/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa?a=1", "Headers": {"Connection": "Upgrade", "Upgrade": "websocket", "Sec-WebSocket-Version": "13", "Sec-WebSocket-Key": "AAAAAAAAAAAAAAAAAAAAAA=="}},
+        {"Name": "slash", "Path": "/ws/player/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/", "Headers": {"Connection": "Upgrade", "Upgrade": "websocket", "Sec-WebSocket-Version": "13", "Sec-WebSocket-Key": "AAAAAAAAAAAAAAAAAAAAAA=="}},
+        {"Name": "other path", "Path": "/ws/other", "Headers": {"Connection": "Upgrade", "Upgrade": "websocket", "Sec-WebSocket-Version": "13", "Sec-WebSocket-Key": "AAAAAAAAAAAAAAAAAAAAAA=="}},
+        {"Name": "site", "Path": "/health", "Headers": {"Connection": "Upgrade", "Upgrade": "websocket", "Sec-WebSocket-Version": "13", "Sec-WebSocket-Key": "AAAAAAAAAAAAAAAAAAAAAA=="}},
+        {"Name": "start", "Path": "/", "Headers": {"Connection": "Upgrade", "Upgrade": "websocket", "Sec-WebSocket-Version": "13", "Sec-WebSocket-Key": "AAAAAAAAAAAAAAAAAAAAAA=="}},
+        {"Name": "bad key", "Path": "/ws/player/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "Headers": {"Connection": "Upgrade", "Upgrade": "websocket", "Sec-WebSocket-Version": "13", "Sec-WebSocket-Key": "short"}},
+        {"Name": "no upgrade", "Path": "/ws/player/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+      ]
+    }
+  ]
+}

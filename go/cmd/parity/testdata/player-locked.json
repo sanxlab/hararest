@@ -1,0 +1,34 @@
+{
+  "Env": {"REQUIRE_CLOUDFLARE": "true", "CLOUDFLARE_ORIGIN_SECRET": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "PLAYER_PUBLIC_URL": "https://api.example.com"},
+  "Scenarios": [
+    {
+      "Name": "only our zone",
+      "Ignore": {"header X-Powered-By": "Node hides Express only after it has checked the zone."},
+      "Requests": [
+        {"Name": "direct", "Path": "/ws/player/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "Headers": {"Connection": "Upgrade", "Upgrade": "websocket", "Sec-WebSocket-Version": "13", "Sec-WebSocket-Key": "AAAAAAAAAAAAAAAAAAAAAA==", "X-Forwarded-For": "8.8.4.4"}},
+        {"Name": "direct on another path", "Path": "/ws/other", "Headers": {"Connection": "Upgrade", "Upgrade": "websocket", "Sec-WebSocket-Version": "13", "Sec-WebSocket-Key": "AAAAAAAAAAAAAAAAAAAAAA==", "X-Forwarded-For": "8.8.4.4"}},
+        {"Name": "without chain", "Path": "/ws/player/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "Headers": {"Connection": "Upgrade", "Upgrade": "websocket", "Sec-WebSocket-Version": "13", "Sec-WebSocket-Key": "AAAAAAAAAAAAAAAAAAAAAA==", "X-Forwarded-For": ""}},
+        {"Name": "forged chain", "Path": "/ws/player/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "Headers": {"Connection": "Upgrade", "Upgrade": "websocket", "Sec-WebSocket-Version": "13", "Sec-WebSocket-Key": "AAAAAAAAAAAAAAAAAAAAAA==", "X-Forwarded-For": "172.64.1.2, 8.8.4.4", "X-Origin-Secret": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}},
+        {"Name": "other zone", "Path": "/ws/player/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "Headers": {"Connection": "Upgrade", "Upgrade": "websocket", "Sec-WebSocket-Version": "13", "Sec-WebSocket-Key": "AAAAAAAAAAAAAAAAAAAAAA==", "X-Forwarded-For": "198.51.100.7, 172.64.1.2"}},
+        {"Name": "wrong secret", "Path": "/ws/player/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "Headers": {"Connection": "Upgrade", "Upgrade": "websocket", "Sec-WebSocket-Version": "13", "Sec-WebSocket-Key": "AAAAAAAAAAAAAAAAAAAAAA==", "X-Forwarded-For": "198.51.100.7, 172.64.1.2", "X-Origin-Secret": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}},
+        {"Name": "direct with secret", "Path": "/ws/player/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "Headers": {"Connection": "Upgrade", "Upgrade": "websocket", "Sec-WebSocket-Version": "13", "Sec-WebSocket-Key": "AAAAAAAAAAAAAAAAAAAAAA==", "X-Forwarded-For": "8.8.4.4", "X-Origin-Secret": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}},
+        {"Name": "our zone", "Path": "/ws/player/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "Headers": {"Connection": "Upgrade", "Upgrade": "websocket", "Sec-WebSocket-Version": "13", "Sec-WebSocket-Key": "AAAAAAAAAAAAAAAAAAAAAA==", "X-Forwarded-For": "198.51.100.7, 172.64.1.2", "X-Origin-Secret": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}},
+        {"Name": "our zone on another path", "Path": "/ws/other", "Headers": {"Connection": "Upgrade", "Upgrade": "websocket", "Sec-WebSocket-Version": "13", "Sec-WebSocket-Key": "AAAAAAAAAAAAAAAAAAAAAA==", "X-Forwarded-For": "198.51.100.7, 172.64.1.2", "X-Origin-Secret": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}},
+        {"Name": "page from elsewhere", "Path": "/player/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+        {"Name": "page", "Path": "/player/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "Headers": {"X-Forwarded-For": "198.51.100.7, 172.64.1.2", "X-Origin-Secret": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}
+      ]
+    },
+    {
+      "Name": "known address of the server",
+      "Ignore": {"data.createdAt": "clock", "data.expiresAt": "clock", "requests": "The YouTube module asks for the song."},
+      "Programs": [
+        {"Name": "yt-dlp", "Args": "", "Script": "exit 0"}
+      ],
+      "Requests": [
+        {"Name": "no address", "Path": "/api/player/sessions", "JSON": {"query": "no such song"}, "Headers": {"X-Forwarded-For": "198.51.100.7, 172.64.1.2", "X-Origin-Secret": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}},
+        {"Name": "bad address", "Path": "/api/player/sessions", "JSON": {"query": "no such song", "baseUrl": {"x": 1}}, "Headers": {"X-Forwarded-For": "198.51.100.7, 172.64.1.2", "X-Origin-Secret": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}},
+        {"Name": "other site", "Path": "/api/player/sessions", "JSON": {"query": "https://example.com/x", "baseUrl": "x"}, "Headers": {"X-Forwarded-For": "198.51.100.7, 172.64.1.2", "X-Origin-Secret": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}
+      ]
+    }
+  ]
+}

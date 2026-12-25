@@ -1,0 +1,172 @@
+{
+  "Scenarios": [
+    {
+      "Name": "articles",
+      "Upstream": [
+        {"Host": "id.wikipedia.org", "Path": "/wiki/Kucing", "File": "wikipedia/kucing.html"},
+        {"Host": "id.wikipedia.org", "Path": "/wiki/kucing", "Status": 301, "Headers": {"Location": "https://id.wikipedia.org/wiki/Kucing"}},
+        {"Host": "id.wikipedia.org", "Path": "/wiki/Relatif", "Status": 302, "Headers": {"Location": "Kucing"}},
+        {"Host": "id.wikipedia.org", "Path": "/wiki/Rusak", "File": "wikipedia/broken.html"},
+        {"Host": "en.wikipedia.org", "Path": "/wiki/Whole_body", "Text": "<!doctype html><html lang=''><body><h1 id=firstHeading>A<br>B</h1><div class='mw-parser-output'><p>First</p></div><div class='mw-parser-output'><p>Second</p></div></body></html>"},
+        {"Host": "en.wikipedia.org", "Path": "/wiki/Canonical", "Text": "<!doctype html><html lang=en-GB><head><link rel=canonical href='//en.m.wikipedia.org/wiki/Caf%c3%a9_é(1)?x=1#y'><link rel=canonical href='https://en.wikipedia.org/wiki/Second'></head><body><h1>T</h1><div class='mw-parser-output'><p>P</p></div></body></html>"},
+        {"Host": "en.wikipedia.org", "Path": "/wiki/Foreign", "Text": "<!doctype html><html lang=en><head><link rel=canonical href='https://example.com/wiki/X'></head><body><h1>T</h1><div class='mw-parser-output'><p>P</p></div></body></html>"},
+        {"Host": "en.wikipedia.org", "Path": "/wiki/*", "Text": "<!doctype html><html lang=en><body><h1>T</h1><div class='mw-parser-output'><p>P</p></div></body></html>"}
+      ],
+      "Requests": [
+        {"Path": "/api/wikipedia/scrape?url=https://id.wikipedia.org/wiki/Kucing"},
+        {"Path": "/api/wikipedia/scrape?url=http%3A%2F%2Fid.m.wikipedia.org%2Fwiki%2FKucing%3Foldid%3D1%23Sejarah"},
+        {"Path": "/api/wikipedia/scrape?url=https://id.wikipedia.org/wiki/kucing"},
+        {"Path": "/api/wikipedia/scrape?url=https://id.wikipedia.org/wiki/Relatif"},
+        {"Path": "/api/wikipedia/scrape?url=https://id.wikipedia.org/wiki/Rusak"},
+        {"Path": "/api/wikipedia/scrape?url=https://en.wikipedia.org/wiki/Whole_body"},
+        {"Path": "/api/wikipedia/scrape?url=https://en.wikipedia.org/wiki/Canonical"},
+        {"Path": "/api/wikipedia/scrape?url=https://en.wikipedia.org/wiki/Foreign"},
+        {"Path": "/api/wikipedia/scrape?url=%20HTTPS://EN.Wikipedia.ORG:443/wiki/Caf%C3%A9_(film)%20"},
+        {"Path": "/api/wikipedia/scrape?url=https://en.wikipedia.org/wiki/caf%25c3%25a9_%2528film%2529"},
+        {"Path": "/api/wikipedia/scrape?url=https://en.wikipedia.org/wiki/A+b%22%7Bc%7D%3Cd%3E%60'!*,;:@$%26%3D%2B~"},
+        {"Path": "/api/wikipedia/scrape?url=https://en.wikipedia.org/wiki/AC/DC%252FB%3Fa%3D%25ZZ%23%25ZZ"},
+        {"Path": "/api/wikipedia/scrape?url=https://en.wikipedia.org/wiki//dev/null"},
+        {"Path": "/api/wikipedia/scrape?url=https://en.wikipedia.org/x/../wiki/./X"},
+        {"Path": "/api/wikipedia/scrape?url=https://en.wikipedia.org:/wiki/X"},
+        {"Path": "/api/wikipedia/scrape?url=https://@en.wikipedia.org/wiki/X"},
+        {"Path": "/api/wikipedia/scrape?url=https://en.wikipedia.org/wiki/%F0%9F%98%BA"},
+        {"Path": "/api/wikipedia/scrape?url=https://en.wikipedia.org/wiki/X&lang=id", "Method": "HEAD"}
+      ]
+    },
+    {
+      "Name": "pages that are no article",
+      "Upstream": [
+        {"Host": "en.wikipedia.org", "Path": "/wiki/404", "Status": 404, "File": "wikipedia/kucing.html"},
+        {"Host": "en.wikipedia.org", "Path": "/wiki/403", "Status": 403},
+        {"Host": "en.wikipedia.org", "Path": "/wiki/429", "Status": 429, "Headers": {"Retry-After": "5"}},
+        {"Host": "en.wikipedia.org", "Path": "/wiki/500", "Status": 500, "Text": "secret detail"},
+        {"Host": "en.wikipedia.org", "Path": "/wiki/304", "Status": 304},
+        {"Host": "en.wikipedia.org", "Path": "/wiki/No_article", "Text": "<html><body><h1>T</h1><div class='mw-parser-output noarticletext'><p>P</p></div></body></html>"},
+        {"Host": "en.wikipedia.org", "Path": "/wiki/Login", "Text": "<html><body><h1>Log in</h1><form></form></body></html>"},
+        {"Host": "en.wikipedia.org", "Path": "/wiki/Untitled", "Text": "<html><body><div class='mw-parser-output'><p>P</p></div></body></html>"},
+        {"Host": "en.wikipedia.org", "Path": "/wiki/Blank_title", "Text": "<html><body><h1 id=firstHeading> </h1><h1>T</h1><div class='mw-parser-output'><p>P</p></div></body></html>"},
+        {"Host": "en.wikipedia.org", "Path": "/wiki/Unreadable", "Text": "<html><body><h1>T</h1><div class='mw-parser-output'>loose<table><tr><td><p>P</p></table><p> </p></div></body></html>"},
+        {"Host": "en.wikipedia.org", "Path": "/wiki/Empty", "Text": ""},
+        {"Host": "en.wikipedia.org", "Path": "/wiki/JSON", "JSON": {"a": 1}},
+        {"Host": "en.wikipedia.org", "Path": "/wiki/Large", "Size": 5242881},
+        {"Host": "en.wikipedia.org", "Path": "/wiki/Cut", "Headers": {"Content-Length": "1000"}, "Text": "<html>"},
+        {"Host": "en.wikipedia.org", "Path": "/wiki/Away", "Status": 302, "Headers": {"Location": "https://example.com/wiki/X"}},
+        {"Host": "en.wikipedia.org", "Path": "/wiki/Port", "Status": 302, "Headers": {"Location": "https://en.wikipedia.org:8443/wiki/X"}},
+        {"Host": "en.wikipedia.org", "Path": "/wiki/File", "Status": 302, "Headers": {"Location": "file:///etc/passwd"}},
+        {"Host": "en.wikipedia.org", "Path": "/wiki/Nowhere", "Status": 302},
+        {"Host": "en.wikipedia.org", "Path": "/wiki/Loop", "Status": 307, "Headers": {"Location": "/wiki/Loop"}}
+      ],
+      "Requests": [
+        {"Path": "/api/wikipedia/scrape?url=https://en.wikipedia.org/wiki/404"}, {"Path": "/api/wikipedia/scrape?url=https://en.wikipedia.org/wiki/403"},
+        {"Path": "/api/wikipedia/scrape?url=https://en.wikipedia.org/wiki/429"}, {"Path": "/api/wikipedia/scrape?url=https://en.wikipedia.org/wiki/500"},
+        {"Path": "/api/wikipedia/scrape?url=https://en.wikipedia.org/wiki/304"}, {"Path": "/api/wikipedia/scrape?url=https://en.wikipedia.org/wiki/No_article"},
+        {"Path": "/api/wikipedia/scrape?url=https://en.wikipedia.org/wiki/Login"}, {"Path": "/api/wikipedia/scrape?url=https://en.wikipedia.org/wiki/Untitled"},
+        {"Path": "/api/wikipedia/scrape?url=https://en.wikipedia.org/wiki/Blank_title"}, {"Path": "/api/wikipedia/scrape?url=https://en.wikipedia.org/wiki/Unreadable"},
+        {"Path": "/api/wikipedia/scrape?url=https://en.wikipedia.org/wiki/Empty"}, {"Path": "/api/wikipedia/scrape?url=https://en.wikipedia.org/wiki/JSON"},
+        {"Path": "/api/wikipedia/scrape?url=https://en.wikipedia.org/wiki/Large"}, {"Path": "/api/wikipedia/scrape?url=https://en.wikipedia.org/wiki/Cut"},
+        {"Path": "/api/wikipedia/scrape?url=https://en.wikipedia.org/wiki/Away"}, {"Path": "/api/wikipedia/scrape?url=https://en.wikipedia.org/wiki/Port"},
+        {"Path": "/api/wikipedia/scrape?url=https://en.wikipedia.org/wiki/File"}, {"Path": "/api/wikipedia/scrape?url=https://en.wikipedia.org/wiki/Nowhere"},
+        {"Path": "/api/wikipedia/scrape?url=https://en.wikipedia.org/wiki/Loop"}
+      ]
+    },
+    {
+      "Name": "the first connections drop",
+      "Fresh": true,
+      "Upstream": [{"Host": "*", "Drop": true}],
+      "Requests": [{"Path": "/api/wikipedia/search?q=drop"}, {"Path": "/api/wikipedia/scrape?url=https://en.wikipedia.org/wiki/Drop"}]
+    },
+    {
+      "Name": "search",
+      "Upstream": [
+        {"Host": "id.wikipedia.org", "Path": "/w/api.php", "Query": {"srsearch": "kosong"}, "JSON": {"batchcomplete": true, "query": {"searchinfo": {"totalhits": 0}, "search": []}}},
+        {"Host": "*", "Path": "/w/api.php", "JSON": {"batchcomplete": true, "continue": {"sroffset": 5}, "query": {"search": [
+          {"ns": 0, "pageid": 123, "title": "Kucing & anjing (film) 100%", "snippet": "<span class=\"searchmatch\">Kucing</span> &amp; anjing&nbsp; \u003Cb>x</b>\n &lt;i&gt; "},
+          {"ns": 0, "pageid": 9007199254740991, "title": "Café/日本 'x'!*", "snippet": ""},
+          {"ns": 0, "pageid": 3, "title": "Tiga", "snippet": "<style>a</style><script>b</script><!-- c --><title>d</title>e"},
+          {"ns": 0, "pageid": 4, "title": "Empat", "snippet": "teks"},
+          {"ns": 0, "pageid": 5, "title": "Lima", "snippet": "teks"},
+          {"ns": 0, "pageid": 6, "title": "Enam", "snippet": "teks"}
+        ]}}}
+      ],
+      "Requests": [
+        {"Path": "/api/wikipedia/search?q=kucing+%26+anjing"},
+        {"Path": "/api/wikipedia/search?q=%20%EF%BB%BFkucing%C2%A0%20&lang=en&limit=2"},
+        {"Path": "/api/wikipedia/search?q=%E6%97%A5%E6%9C%AC~*'()&lang=zh-min-nan&limit=10"},
+        {"Path": "/api/wikipedia/search?q=kosong"}
+      ]
+    },
+    {
+      "Name": "failed searches",
+      "Upstream": [
+        {"Host": "id.wikipedia.org", "Query": {"srsearch": "404"}, "Status": 404}, {"Host": "id.wikipedia.org", "Query": {"srsearch": "403"}, "Status": 403},
+        {"Host": "id.wikipedia.org", "Query": {"srsearch": "429"}, "Status": 429}, {"Host": "id.wikipedia.org", "Query": {"srsearch": "500"}, "Status": 500},
+        {"Host": "id.wikipedia.org", "Query": {"srsearch": "html"}, "Text": "<html>"}, {"Host": "id.wikipedia.org", "Query": {"srsearch": "empty"}, "Text": ""},
+        {"Host": "id.wikipedia.org", "Query": {"srsearch": "refused"}, "JSON": {"error": {"code": "badrequest"}}},
+        {"Host": "id.wikipedia.org", "Query": {"srsearch": "null"}, "JSON": {"query": null}},
+        {"Host": "id.wikipedia.org", "Query": {"srsearch": "null list"}, "JSON": {"query": {"search": null}}},
+        {"Host": "id.wikipedia.org", "Query": {"srsearch": "null entry"}, "JSON": {"query": {"search": [null]}}},
+        {"Host": "id.wikipedia.org", "Query": {"srsearch": "no id"}, "JSON": {"query": {"search": [{"title": "A", "snippet": ""}]}}},
+        {"Host": "id.wikipedia.org", "Query": {"srsearch": "zero"}, "JSON": {"query": {"search": [{"pageid": 0, "title": "A", "snippet": ""}]}}},
+        {"Host": "id.wikipedia.org", "Query": {"srsearch": "fraction"}, "JSON": {"query": {"search": [{"pageid": 1.5, "title": "A", "snippet": ""}]}}},
+        {"Host": "id.wikipedia.org", "Query": {"srsearch": "text id"}, "JSON": {"query": {"search": [{"pageid": "1", "title": "A", "snippet": ""}]}}},
+        {"Host": "id.wikipedia.org", "Query": {"srsearch": "no title"}, "JSON": {"query": {"search": [{"pageid": 1, "title": "", "snippet": ""}]}}},
+        {"Host": "id.wikipedia.org", "Query": {"srsearch": "no snippet"}, "JSON": {"query": {"search": [{"pageid": 1, "title": "A"}]}}},
+        {"Host": "id.wikipedia.org", "Query": {"srsearch": "late error"}, "JSON": {"query": {"search": [{"pageid": 1, "title": "A", "snippet": ""}, {"pageid": 2, "title": "B", "snippet": null}]}}},
+        {"Host": "id.wikipedia.org", "Query": {"srsearch": "away"}, "Status": 302, "Headers": {"Location": "https://example.com/"}},
+        {"Host": "id.wikipedia.org", "Query": {"srsearch": "large"}, "Size": 5242881}
+      ],
+      "Requests": [
+        {"Path": "/api/wikipedia/search?q=404&limit=1"}, {"Path": "/api/wikipedia/search?q=403&limit=1"}, {"Path": "/api/wikipedia/search?q=429&limit=1"},
+        {"Path": "/api/wikipedia/search?q=500&limit=1"}, {"Path": "/api/wikipedia/search?q=html&limit=1"}, {"Path": "/api/wikipedia/search?q=empty&limit=1"},
+        {"Path": "/api/wikipedia/search?q=refused&limit=1"}, {"Path": "/api/wikipedia/search?q=null&limit=1"}, {"Path": "/api/wikipedia/search?q=null+list&limit=1"},
+        {"Path": "/api/wikipedia/search?q=null+entry&limit=1"}, {"Path": "/api/wikipedia/search?q=no+id&limit=1"}, {"Path": "/api/wikipedia/search?q=zero&limit=1"},
+        {"Path": "/api/wikipedia/search?q=fraction&limit=1"}, {"Path": "/api/wikipedia/search?q=text+id&limit=1"}, {"Path": "/api/wikipedia/search?q=no+title&limit=1"},
+        {"Path": "/api/wikipedia/search?q=no+snippet&limit=1"}, {"Path": "/api/wikipedia/search?q=late+error&limit=1"}, {"Path": "/api/wikipedia/search?q=away&limit=1"},
+        {"Path": "/api/wikipedia/search?q=large&limit=1"}
+      ]
+    },
+    {
+      "Name": "invalid parameters",
+      "Requests": [
+        {"Path": "/api/wikipedia"},
+        {"Path": "/api/wikipedia/scrape"},
+        {"Path": "/api/wikipedia/scrape?url="},
+        {"Path": "/api/wikipedia/scrape?url=a&url=b"},
+        {"Path": "/api/wikipedia/scrape?url=not-a-url"},
+        {"Path": "/api/wikipedia/scrape?url=en.wikipedia.org/wiki/Wiki"},
+        {"Path": "/api/wikipedia/scrape?url=//en.wikipedia.org/wiki/Wiki"},
+        {"Path": "/api/wikipedia/scrape?url=https://example.com/wiki/Wiki"},
+        {"Path": "/api/wikipedia/scrape?url=https://en.wikipedia.org.evil.com/wiki/Wiki"},
+        {"Path": "/api/wikipedia/scrape?url=https://wikipedia.org/wiki/Wiki"},
+        {"Path": "/api/wikipedia/scrape?url=https://en.wikipedia.org./wiki/Wiki"},
+        {"Path": "/api/wikipedia/scrape?url=https://127.0.0.1/wiki/Wiki"},
+        {"Path": "/api/wikipedia/scrape?url=javascript:alert(1)"},
+        {"Path": "/api/wikipedia/scrape?url=ftp://en.wikipedia.org/wiki/Wiki"},
+        {"Path": "/api/wikipedia/scrape?url=https://user:pass@en.wikipedia.org/wiki/Wiki"},
+        {"Path": "/api/wikipedia/scrape?url=https://:pass@en.wikipedia.org/wiki/Wiki"},
+        {"Path": "/api/wikipedia/scrape?url=https://en.wikipedia.org:8443/wiki/Wiki"},
+        {"Path": "/api/wikipedia/scrape?url=http://en.wikipedia.org:443/wiki/Wiki"},
+        {"Path": "/api/wikipedia/scrape?url=https://en.wikipedia.org"},
+        {"Path": "/api/wikipedia/scrape?url=https://en.wikipedia.org/w/index.php"},
+        {"Path": "/api/wikipedia/scrape?url=https://en.wikipedia.org/wiki"},
+        {"Path": "/api/wikipedia/scrape?url=https://en.wikipedia.org/wiki/"},
+        {"Path": "/api/wikipedia/scrape?url=https://en.wikipedia.org/wiki/%2520"},
+        {"Path": "/api/wikipedia/scrape?url=https://en.wikipedia.org/wiki/.."},
+        {"Path": "/api/wikipedia/scrape?url=https://en.wikipedia.org/wiki/%25ZZ"},
+        {"Path": "/api/wikipedia/scrape?url=https://en.wikipedia.org/wiki/%25FF"},
+        {"Path": "/api/wikipedia/scrape?url=https://en.wikipedia.org/wiki/50%25"},
+        {"Path": "/api/wikipedia/search"},
+        {"Path": "/api/wikipedia/search?q="},
+        {"Path": "/api/wikipedia/search?q=cat&lang="},
+        {"Path": "/api/wikipedia/search?q=cat&lang=EN"},
+        {"Path": "/api/wikipedia/search?q=cat&lang=en.evil.com"},
+        {"Path": "/api/wikipedia/search?q=cat&lang=1a"},
+        {"Path": "/api/wikipedia/search?q=cat&lang=abcdefghijklmnopqrstu"},
+        {"Path": "/api/wikipedia/search?q=cat&limit=11"},
+        {"Path": "/api/wikipedia/search?q=cat&limit=0&lang=EN"},
+        {"Path": "/api/wikipedia/search?q=cat&limit=x"},
+        {"Path": "/api/wikipedia/search?q=cat&q=dog"}
+      ]
+    }
+  ]
+}

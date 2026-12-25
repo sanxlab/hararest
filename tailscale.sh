@@ -11,4 +11,5 @@ if [ -n "${TAILSCALE_AUTHKEY:-}" ]; then
     --authkey="$TAILSCALE_AUTHKEY" --hostname="${TAILSCALE_HOSTNAME:-heroku-hararest}" \
     --accept-dns=false
 fi
-exec node dist/server.js
+[ $# -gt 0 ] || set -- node dist/server.js
+exec "$@"
