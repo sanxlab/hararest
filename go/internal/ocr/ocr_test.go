@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/sanxlab/hararest/go/internal/apperr"
+	"github.com/sanxlab/hararest/go/internal/picture"
 	"github.com/sanxlab/hararest/go/internal/proc"
 	"github.com/sanxlab/hararest/go/internal/web"
 )
@@ -209,5 +210,17 @@ func TestReadsTwoPicturesAtOnce(t *testing.T) {
 	var answer struct{ Data struct{ Text string } }
 	if _ = json.Unmarshal(send(server, "image/png", picture).Body.Bytes(), &answer); answer.Data.Text != "read" {
 		t.Error("the places were not given back")
+	}
+}
+
+// Tesseract reads its input byte by byte, which takes longer than compressing.
+func TestSendsLittle(t *testing.T) {
+	pixels := image.NewRGBA(image.Rect(0, 0, 1000, 500))
+	file, err := encode(&picture.Picture{Image: pixels})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(file) > len(pixels.Pix)/20 {
+		t.Errorf("an empty picture of %d bytes became a file of %d", len(pixels.Pix), len(file))
 	}
 }

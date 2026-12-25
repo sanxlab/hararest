@@ -99,11 +99,11 @@ func publicError(err error) error {
 	return apperr.New(422, "OCR could not process the image.")
 }
 
-// encode makes a PNG with 8 bits per channel. It only travels through a pipe,
-// so compressing it would be wasted time.
+// encode makes a PNG with 8 bits per channel. Compressing it saves time:
+// Tesseract reads its input byte by byte.
 func encode(decoded *picture.Picture) ([]byte, error) {
 	var file bytes.Buffer
-	encoder := png.Encoder{CompressionLevel: png.NoCompression}
+	encoder := png.Encoder{CompressionLevel: png.BestSpeed}
 	if err := encoder.Encode(&file, plain(decoded.Image)); err != nil {
 		return nil, err
 	}
