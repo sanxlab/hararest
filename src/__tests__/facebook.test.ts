@@ -72,6 +72,21 @@ it('falls back to yt-dlp when the page has no video and excludes silent DASH str
     expect(mockedExecFile).toHaveBeenCalledTimes(1);
 });
 
+it('gives yt-dlp the address that was checked, not the text of the client', async () => {
+    mockedExecFile.mockReset();
+    mockedGetPublicPage.mockReset();
+    mockedGetPublicPage.mockRejectedValue(new Error('no page'));
+    mockedExecFile.mockImplementation((...args: unknown[]) => {
+        (args[args.length - 1] as ExecFileCallback)(new Error('stop'), '', '');
+        return {} as never;
+    });
+    // For a browser the host is facebook.com; yt-dlp would ask 127.0.0.1.
+    const url = String.raw`http://facebook.com\@127.0.0.1:8099/videos/1`;
+    await expect(new FacebookService().getVideoInfo(url)).rejects.toMatchObject({ statusCode: 502 });
+    expect(mockedExecFile).toHaveBeenCalledTimes(1);
+    expect((mockedExecFile.mock.calls[0][1] as string[]).at(-1)).toBe('http://facebook.com/@127.0.0.1:8099/videos/1');
+});
+
 it('explains an age-restricted or login-only video instead of failing generically', async () => {
     mockedExecFile.mockReset();
     mockedGetPublicPage.mockReset();
