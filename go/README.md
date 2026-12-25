@@ -1,8 +1,7 @@
 # Hararest versi Go
 
-Server yang sama dengan versi Node di folder induk: endpoint, jawaban, batas, dan
-variabel environment-nya sama. **Produksi masih memakai versi Node**; Dockerfile
-utama dan workflow GitHub tidak menyentuh folder ini.
+Server produksi Hararest. Endpoint, jawaban, batas, dan variabel environment-nya
+sama dengan versi Node yang digantikannya (`src/`, `Dockerfile.node`).
 
 yt-dlp, FFmpeg, Tesseract, dan tiga skrip Python tetap dipakai seperti di versi Node.
 
@@ -24,8 +23,8 @@ Kutipan juga butuh `assets/emojis.zip` dan `assets/pattern.png` di folder kerja.
 Cara termudah mendapat semuanya adalah lewat image:
 
 ```bash
-docker build -f go/Dockerfile -t hararest-go .
-docker run --rm -p 1337:1337 -e API_KEYS="$(openssl rand -hex 32)" hararest-go
+docker build -t hararest .
+docker run --rm -p 1337:1337 -e API_KEYS="$(openssl rand -hex 32)" hararest
 ```
 
 ## Memeriksa
@@ -33,7 +32,11 @@ docker run --rm -p 1337:1337 -e API_KEYS="$(openssl rand -hex 32)" hararest-go
 ```bash
 cd go
 CGO_ENABLED=0 go vet ./...
-CGO_ENABLED=0 go test ./...   # tanpa internet; tes gambar kutipan butuh cgo
+CGO_ENABLED=0 go test ./...   # tanpa internet
+
+cd ..
+docker build --target test .       # kutipan dan tag MP3, di dalam image produksi
+docker build -t hararest . && scripts/image-smoke.sh hararest
 ```
 
 `parity.sh` mengirim permintaan yang sama ke server Go dan Node lalu
@@ -41,7 +44,7 @@ membandingkan status, header, isi jawaban, dan permintaan yang keluar ke
 penyedia. Keduanya tidak bisa menjangkau internet:
 
 ```bash
-podman build -t localhost/hararest-ref:node ..
+podman build -f ../Dockerfile.node -t localhost/hararest-ref:node ..
 ./parity.sh                                  # semua skenario
 ./parity.sh cmd/parity/testdata/tiktok.json  # satu modul
 ```

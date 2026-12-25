@@ -15,7 +15,31 @@ concurrency:
 jobs:
   check:
     if: github.ref == 'refs/heads/main'
-    name: Typecheck, tests, lint, and build
+    name: Go vet and tests, scraper tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # Cairo needs cgo. Its tests run in the production image below.
+      CGO_ENABLED: '0'
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go/go.mod
+          cache-dependency-path: go/go.sum
+      - name: Check formatting
+        run: test -z "$(gofmt -l go | tee /dev/stderr)"
+      - run: go -C go vet ./...
+      - run: go -C go test ./...
+      - run: python3 -B src/__tests__/scraper_security_test.py
+      - run: python3 -B src/__tests__/home_helper_test.py
+      - run: python3 -B src/__tests__/ytmusic_lyrics_test.py
+
+  # The Node server is only built by hand, see Dockerfile.node. A failure here
+  # does not stop a deployment.
+  node:
+    if: github.ref == 'refs/heads/main'
+    name: Former Node server
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -27,12 +51,8 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
-      - run: npm audit --omit=dev --audit-level=high
       - run: npm run typecheck
       - run: npm test -- --runInBand --roots src
-      - run: python3 -B src/__tests__/scraper_security_test.py
-      - run: python3 -B src/__tests__/home_helper_test.py
-      - run: python3 -B src/__tests__/ytmusic_lyrics_test.py
       - run: npm run lint
       - run: npm run build
 
@@ -44,47 +64,14 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
+      - name: Run the tests that need the production image
+        run: docker buildx build --platform linux/amd64 --target test .
       - name: Build production image
         # Heroku Container Registry rejects OCI manifests and BuildKit provenance
         # indexes. Load a single-platform Docker V2 Schema 2 image before pushing.
         run: docker buildx build --platform linux/amd64 --provenance=false --load --tag hararest:ci .
       - name: Smoke test as a non-root Heroku-style user
-        run: |
-          docker run --detach --name hararest-ci --user 12345:12345 \
-            --publish 127.0.0.1:18080:18080 --env API_KEYS="$(openssl rand -hex 32)" --env PORT=18080 --env TRUST_PROXY_HOPS=1 \
-            --env YTDLP_COOKIES_BASE64="$(printf '# Netscape HTTP Cookie File\n.youtube.com\tTRUE\t/\tTRUE\t2147483647\tfixture\tci-only\n' | base64 -w0)" \
-            hararest:ci
-          for attempt in $(seq 1 30); do
-            if curl --fail --silent --max-time 2 http://127.0.0.1:18080/health > /dev/null; then
-              docker exec hararest-ci node -e "try { require.resolve('puppeteer'); process.exit(1); } catch (err) { if (err.code !== 'MODULE_NOT_FOUND') throw err; }"
-              exit 0
-            fi
-            sleep 2
-          done
-          docker logs hararest-ci
-          exit 1
-      - name: Check runtime cookie restoration and writable storage
-        run: |
-          docker exec -i hararest-ci node <<'JS'
-          const assert = require('node:assert/strict');
-          const fs = require('node:fs');
-          const path = require('node:path');
-          const { config } = require('./dist/config/default');
-          assert.equal(config.port, 18080);
-          assert.equal(config.trustProxyHops, 1);
-          assert.equal(fs.statSync(config.youtube.cookiePath).mode & 0o777, 0o600);
-          assert.ok(fs.readFileSync(config.youtube.cookiePath, 'utf8').includes('ci-only'));
-          fs.accessSync(config.youtube.tmpDir, fs.constants.W_OK);
-          fs.rmSync(path.dirname(config.youtube.cookiePath), { recursive: true });
-          console.log('Runtime cookies and temporary storage passed');
-          JS
-      - name: Verify quote Unicode fonts and rendering in production image
-        run: docker exec -i hararest-ci node < scripts/quote-unicode-smoke.cjs
-      - name: Verify YouTube MP3 tags and cover in production image
-        run: docker exec -i hararest-ci node < scripts/youtube-metadata-smoke.cjs
-      - name: Stop smoke-test container
-        if: always()
-        run: docker rm --force hararest-ci || true
+        run: scripts/image-smoke.sh hararest:ci
       - name: Deploy tested image to Heroku
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:

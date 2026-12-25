@@ -2,6 +2,10 @@
 
 Hararest adalah aplikasi backend API untuk mengunduh media dari berbagai platform sosial media seperti YouTube, Instagram, Facebook, TikTok, Threads, Xiaohongshu, dan Bilibili. Proyek ini dibangun menggunakan Node.js (Express), TypeScript, serta memiliki fallback *scraper* menggunakan skrip Python.
 
+> **Server produksi ada di [`go/`](go/README.md)** dan ditulis dengan Go. `docker compose up`
+> dan deploy ke Heroku memakai server itu. Langkah Node.js di halaman ini berlaku untuk
+> server lama di `src/`, yang disimpan sebagai acuan dan jalan mundur (`Dockerfile.node`).
+
 ## Persyaratan Sistem
 
 Sebelum melakukan instalasi, pastikan sistem Anda telah terpasang perangkat lunak berikut:
@@ -74,7 +78,7 @@ semua pemeriksaan dan smoke test container lulus jika secrets Heroku sudah diisi
 
 - `npm run dev` : Menjalankan server dalam mode pengembangan.
 - `npm run build` : Melakukan kompilasi kode TypeScript ke dalam folder `dist`.
-- `npm run start` : Menjalankan server produksi dari folder `dist`.
+- `npm run start` : Menjalankan server Node hasil kompilasi dari folder `dist`.
 - `npm test` : Menjalankan semua *unit testing* dan integrasi menggunakan Jest.
 - `npm run typecheck` : Memeriksa tipe kode aplikasi dan tes.
 - `npm run lint` : Melakukan pengecekan kode (Linting) dengan ESLint.

@@ -28,3 +28,4 @@ scripts/*
 
 !scripts/youtube-metadata-smoke.cjs
 !scripts/quote-unicode-smoke.cjs
+!scripts/image-smoke.sh
