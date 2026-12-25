@@ -172,3 +172,42 @@ it('parses the two-argument Pinterest Relay callback returned by production', as
         title: 'Landscape', url: 'https://i.pinimg.com/originals/test.jpg', type: 'image', author: 'artist'
     });
 });
+
+// Many pages of pins have the pin in the state for the scripts of the
+// page, with other names than in the answer of a query.
+describe('a Pinterest page without a Relay callback', () => {
+    const page = (pins: object) => ({ status: 200, data:
+        `<script id="__PWS_INITIAL_PROPS__" type="application/json">${JSON.stringify({ initialReduxState: { pins } })}</script>` });
+    const image = {
+        grid_title: 'Landscape', closeup_description: '', description: 'A lake',
+        images: { '236x': { url: 'https://i.pinimg.com/236x/a.jpg' }, orig: { url: 'https://i.pinimg.com/originals/a.jpg' } },
+        pinner: { username: 'artist', full_name: 'The Artist' },
+    };
+
+    it('reads an image', async () => {
+        mockedAxios.get.mockResolvedValue(page({ 123: image, 456: { ...image, grid_title: 'Another pin' } }));
+        await expect(new PinterestService().download('https://pinterest.com/pin/a-title--123/')).resolves.toEqual({
+            title: 'Landscape', description: 'A lake', author: 'The Artist', url: 'https://i.pinimg.com/originals/a.jpg', type: 'image',
+        });
+    });
+
+    it('reads a video', async () => {
+        const videos = { video_list: { V_HLSV4: { url: 'https://v1.pinimg.com/a.m3u8' }, V_720P: { url: 'https://v1.pinimg.com/a.mp4' } } };
+        mockedAxios.get.mockResolvedValue(page({ 123: { ...image, videos } }));
+        await expect(new PinterestService().download('123')).resolves.toMatchObject({ url: 'https://v1.pinimg.com/a.mp4', type: 'video' });
+    });
+
+    it('finds the pin behind a short link', async () => {
+        mockedAxios.get
+            .mockResolvedValueOnce({ status: 302, headers: { location: 'https://www.pinterest.com/pin/123/sent/?invite_code=x' } })
+            .mockResolvedValueOnce({ ...page({ 123: image }), config: { url: 'https://www.pinterest.com/pin/123/sent/?invite_code=x' } });
+        await expect(new PinterestService().download('https://pin.it/short')).resolves.toMatchObject({ title: 'Landscape', type: 'image' });
+    });
+
+    it('never answers with another pin', async () => {
+        mockedAxios.get.mockResolvedValue(page({ 456: image }));
+        await expect(new PinterestService().download('https://pinterest.com/pin/123/')).rejects.toMatchObject({ statusCode: 502 });
+        mockedAxios.get.mockResolvedValue({ status: 200, data: '<script id="__PWS_INITIAL_PROPS__">{"initialReduxState":</script>' });
+        await expect(new PinterestService().download('https://pinterest.com/pin/123/')).rejects.toMatchObject({ statusCode: 502 });
+    });
+});
