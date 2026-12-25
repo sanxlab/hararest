@@ -294,6 +294,25 @@ describe('YouTube download lifecycle', () => {
         }
     });
 
+    it('gives yt-dlp the address that was checked, not the text of the client', async () => {
+        // For a browser the host is youtube.com; yt-dlp would ask 127.0.0.1.
+        const url = String.raw`http://youtube.com\@127.0.0.1:8099/x.mp4`;
+        mockExecFile.mockImplementation((_file: string, _args: string[], _options: object, callback: (error: Error | null, stdout: string, stderr: string) => void) =>
+            setImmediate(() => callback(new Error('stop'), '', '')));
+        await expect(service.getInfo(url)).rejects.toMatchObject({ statusCode: 500 });
+        await expect(service.downloadVideo(url)).rejects.toMatchObject({ statusCode: 500 });
+        await expect(service.downloadAudio(url)).rejects.toMatchObject({ statusCode: 500 });
+        const addresses = mockExecFile.mock.calls.map((call) => (call[1] as string[]).at(-1));
+        expect(addresses).toEqual(Array(3).fill('http://youtube.com/@127.0.0.1:8099/x.mp4'));
+    });
+
+    it('refuses text that is no address before starting yt-dlp', async () => {
+        await expect(service.getInfo('youtube.com')).rejects.toMatchObject({ statusCode: 400 });
+        await expect(service.downloadVideo('youtube.com')).rejects.toMatchObject({ statusCode: 400 });
+        await expect(service.downloadAudio('youtube.com')).rejects.toMatchObject({ statusCode: 400 });
+        expect(mockExecFile).not.toHaveBeenCalled();
+    });
+
     it('removes partial output after a failed download', async () => {
         fs.writeFileSync(path.join(directory, 'unrelated.mp4'), 'keep');
         mockExecFile.mockImplementation((_file: string, args: string[], _options: object, callback: (error: Error | null, stdout: string, stderr: string) => void) => {

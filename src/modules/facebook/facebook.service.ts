@@ -301,7 +301,9 @@ export class FacebookService {
     }
 
     try {
-      const { hostname, protocol } = new URL(url);
+      const { hostname, protocol, href } = new URL(url);
+      // yt-dlp finds another host than URL in some texts, so it only gets the form that is checked here.
+      url = href;
       const normalizedHost = hostname.toLowerCase();
       const isAllowed = allowedFacebookHosts.some(
         (host) => normalizedHost === host || normalizedHost.endsWith(`.${host}`),
