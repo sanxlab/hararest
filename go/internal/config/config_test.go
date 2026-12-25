@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"strings"
 	"testing"
@@ -145,5 +146,35 @@ func TestHasYouTubeLogin(t *testing.T) {
 		if got := HasYouTubeLogin(tt.jar, now); got != tt.want {
 			t.Errorf("%s: HasYouTubeLogin() = %v, want %v", name, got, tt.want)
 		}
+	}
+}
+
+// A value that was pasted with its line break still works, as it did with the
+// Node server: a header cannot carry one.
+func TestBlanksAroundValuesDoNotCount(t *testing.T) {
+	clean, blank := map[string]string{
+		"PLAYER_PUBLIC_URL": "https://player.example.com", "RPG_UPSTREAM_URL": "https://bot.example.com",
+		"RPG_GATEWAY_SECRET": strings.Repeat("r", 32), "API_KEYS": strings.Repeat("a", 32), "CAI_TOKEN": "cai",
+		"YTDLP_PATH": "/bin/yt-dlp", "TMP_DIR": "/tmp/x", "YTDLP_POT_PROVIDER_URL": "https://pot.example.com",
+		"PYTHON_BIN": "/bin/python", "INSTAGRAM_FALLBACK_PYTHON_SCRIPT": "a.py", "AVSCAN_PYTHON_SCRIPT": "b.py",
+		"GOOGLE_LENS_WORKER_URL": "https://lens.example.com", "GOOGLE_LENS_WORKER_TOKEN": "lens",
+		"CLOUDFLARE_ACCESS_CLIENT_ID": "id", "CLOUDFLARE_ACCESS_CLIENT_SECRET": "secret", "CLOUDFLARE_ORIGIN_SECRET": strings.Repeat("o", 32),
+		"GOOGLE_LENS_PYTHON": "/bin/lens", "GOOGLE_LENS_PROFILE_DIR": "/tmp/profile", "GOOGLE_LENS_CHROMIUM": "/bin/chromium",
+		"BILIBILI_SESSDATA": "session", "BRAVE_SEARCH_API_KEY": "brave", "RULE34_API_URL": "https://api.example.com",
+		"RULE34_USER_ID": "1", "RULE34_API_KEY": "key", "NODE_ENV": "production", "REQUIRE_CLOUDFLARE": "1", "YTDLP_COOKIES_PATH": "/tmp/cookies.txt",
+	}, map[string]string{}
+	for name, value := range clean {
+		blank[name] = " " + value + "\r\n"
+	}
+	want, err := Load(func(name string) string { return clean[name] })
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := Load(func(name string) string { return blank[name] })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %+v\nwant %+v", got, want)
 	}
 }

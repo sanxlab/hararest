@@ -68,9 +68,10 @@ type YouTube struct {
 
 func (c Config) Production() bool { return c.Environment == "production" }
 
-// Load reads every setting through get. Its errors name the variable that is
-// wrong and never its value.
-func Load(get func(name string) string) (Config, error) {
+// Load reads every setting through read, without the blanks around it. Its
+// errors name the variable that is wrong and never its value.
+func Load(read func(name string) string) (Config, error) {
+	get := func(name string) string { return strings.TrimSpace(read(name)) }
 	reader := reader{get: get}
 	config := Config{
 		Port:               reader.number("PORT", 1337, 1, 65535),
@@ -78,11 +79,11 @@ func Load(get func(name string) string) (Config, error) {
 		Environment:        reader.text("NODE_ENV", "development"),
 		PlayerPublicURL:    reader.origin("PLAYER_PUBLIC_URL"),
 		RPGUpstreamURL:     reader.origin("RPG_UPSTREAM_URL"),
-		RPGGatewaySecret:   strings.TrimSpace(get("RPG_GATEWAY_SECRET")),
+		RPGGatewaySecret:   get("RPG_GATEWAY_SECRET"),
 		APIKeys:            reader.secrets("API_KEYS"),
-		CAIToken:           strings.TrimSpace(get("CAI_TOKEN")),
+		CAIToken:           get("CAI_TOKEN"),
 		ScraperConcurrency: reader.number("SCRAPER_CONCURRENCY", 2, 1, 8),
-		RequireCloudflare:  slices.Contains([]string{"1", "true"}, strings.ToLower(strings.TrimSpace(get("REQUIRE_CLOUDFLARE")))),
+		RequireCloudflare:  slices.Contains([]string{"1", "true"}, strings.ToLower(get("REQUIRE_CLOUDFLARE"))),
 		OriginSecrets:      reader.secrets("CLOUDFLARE_ORIGIN_SECRET"),
 		YouTube: YouTube{
 			Concurrency:       reader.number("YTDLP_CONCURRENCY", 4, 1, 8),
@@ -102,11 +103,11 @@ func Load(get func(name string) string) (Config, error) {
 			Script:           "src/modules/google-lens/google_lens_scraper.py",
 			ProfileDirectory: get("GOOGLE_LENS_PROFILE_DIR"), ChromePath: get("GOOGLE_LENS_CHROMIUM"),
 		},
-		BilibiliSession: strings.TrimSpace(get("BILIBILI_SESSDATA")),
+		BilibiliSession: get("BILIBILI_SESSDATA"),
 		BraveKey:        get("BRAVE_SEARCH_API_KEY"),
 		Rule34: Rule34{
-			URL:    strings.TrimSpace(get("RULE34_API_URL")),
-			UserID: strings.TrimSpace(get("RULE34_USER_ID")), Key: strings.TrimSpace(get("RULE34_API_KEY")),
+			URL:    get("RULE34_API_URL"),
+			UserID: get("RULE34_USER_ID"), Key: get("RULE34_API_KEY"),
 		},
 	}
 	if !slices.Contains([]string{"development", "production", "test"}, config.Environment) {
@@ -130,7 +131,7 @@ func Load(get func(name string) string) (Config, error) {
 	var err error
 	if encoded := get("YTDLP_COOKIES_BASE64"); strings.TrimSpace(encoded) != "" {
 		config.YouTube.CookiePath, err = restoreCookieFile(encoded)
-	} else if strings.TrimSpace(get("HOME_HELPER_URL")) != "" {
+	} else if get("HOME_HELPER_URL") != "" {
 		config.YouTube.CookiePath, err = privateCookiePath()
 	} else {
 		config.YouTube.CookiePath = reader.text("YTDLP_COOKIES_PATH", "./cookies.txt")
@@ -155,7 +156,7 @@ func (r *reader) text(name, fallback string) string {
 }
 
 func (r *reader) number(name string, fallback, low, high int) int {
-	value := strings.TrimSpace(r.get(name))
+	value := r.get(name)
 	if value == "" {
 		return fallback
 	}
@@ -167,7 +168,7 @@ func (r *reader) number(name string, fallback, low, high int) int {
 }
 
 func (r *reader) origin(name string) string {
-	value := strings.TrimSpace(r.get(name))
+	value := r.get(name)
 	if value == "" {
 		return ""
 	}
