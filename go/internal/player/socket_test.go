@@ -310,6 +310,7 @@ func TestSocketsAnswerPings(t *testing.T) {
 		socket, _ := dial(play(t, newSite(service, nil), songA).ID)
 		pinged := make(chan error)
 		go func() { pinged <- socket.Ping(t.Context()) }()
+		synctest.Wait() // The ping is out, and the server waits for a reader of the song.
 		if _, audio := listen(t, socket); !bytes.Equal(audio, audioA) {
 			t.Errorf("got %d bytes", len(audio))
 		}
