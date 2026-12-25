@@ -1,0 +1,1015 @@
+{
+ "Scenarios": [
+  {
+   "Name": "quotes 1",
+   "Ignore": {
+    "result.image": "both draw their own pictures; internal/quote compares them",
+    "header Content-Length": "follows from the picture",
+    "header ETag": "follows from the picture"
+   },
+   "Upstream": [
+    {
+     "Host": "img.test",
+     "Path": "/photo.jpg",
+     "Headers": {
+      "Content-Type": "image/jpeg"
+     },
+     "File": "../../../internal/quote/testdata/node/photo.jpg"
+    },
+    {
+     "Host": "img.test",
+     "Path": "/moved",
+     "Status": 302,
+     "Headers": {
+      "Location": "https://img.test/photo.jpg"
+     }
+    },
+    {
+     "Host": "img.test",
+     "Path": "/inside",
+     "Status": 302,
+     "Headers": {
+      "Location": "http://127.0.0.1/secret"
+     }
+    },
+    {
+     "Host": "img.test",
+     "Path": "/picture.svg",
+     "Headers": {
+      "Content-Type": "image/svg+xml"
+     },
+     "Text": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"10\" height=\"10\"/>"
+    },
+    {
+     "Host": "img.test",
+     "Path": "/text",
+     "Text": "Not a picture"
+    },
+    {
+     "Host": "img.test",
+     "Path": "/gone",
+     "Status": 404,
+     "Text": "gone"
+    },
+    {
+     "Host": "img.test",
+     "Path": "/broken",
+     "Status": 500,
+     "Text": "broken"
+    }
+   ],
+   "Requests": [
+    {
+     "Name": "text",
+     "Method": "POST",
+     "Path": "/api/quote/generate",
+     "JSON": {
+      "type": "quote",
+      "format": "png",
+      "backgroundColor": "#FFFFFF",
+      "width": 512,
+      "height": 512,
+      "scale": 2,
+      "messages": [
+       {
+        "avatar": true,
+        "from": {
+         "id": 123,
+         "name": "Kotonehara",
+         "photo": {
+          "url": ""
+         }
+        },
+        "text": "Halo dunia 👋",
+        "entities": null
+       }
+      ]
+     }
+    },
+    {
+     "Name": "the other path",
+     "Method": "POST",
+     "Path": "/api/quote",
+     "JSON": {
+      "type": "quote",
+      "format": "png",
+      "backgroundColor": "#FFFFFF",
+      "width": 512,
+      "height": 512,
+      "scale": 2,
+      "messages": [
+       {
+        "avatar": true,
+        "from": {
+         "id": 123,
+         "name": "Kotonehara",
+         "photo": {
+          "url": ""
+         }
+        },
+        "text": "Halo dunia 👋",
+        "entities": null
+       }
+      ]
+     }
+    },
+    {
+     "Name": "only what is needed",
+     "Method": "POST",
+     "Path": "/api/quote/generate",
+     "JSON": {
+      "messages": [
+       {
+        "from": {
+         "id": 1,
+         "name": "A"
+        },
+        "text": "a"
+       }
+      ]
+     }
+    },
+    {
+     "Name": "webp",
+     "Method": "POST",
+     "Path": "/api/quote/generate",
+     "JSON": {
+      "type": "quote",
+      "format": "webp",
+      "backgroundColor": "#FFFFFF",
+      "width": 512,
+      "height": 512,
+      "scale": 2,
+      "messages": [
+       {
+        "avatar": true,
+        "from": {
+         "id": 123,
+         "name": "Kotonehara",
+         "photo": {
+          "url": ""
+         }
+        },
+        "text": "Halo dunia 👋",
+        "entities": null
+       }
+      ]
+     }
+    },
+    {
+     "Name": "picture",
+     "Method": "POST",
+     "Path": "/api/quote/generate",
+     "JSON": {
+      "type": "image",
+      "format": "png",
+      "backgroundColor": "#FFFFFF",
+      "width": 512,
+      "height": 512,
+      "scale": 2,
+      "messages": [
+       {
+        "avatar": true,
+        "from": {
+         "id": 123,
+         "name": "Kotonehara",
+         "photo": {
+          "url": ""
+         }
+        },
+        "text": "Halo dunia 👋",
+        "entities": null
+       }
+      ]
+     }
+    },
+    {
+     "Name": "story",
+     "Method": "POST",
+     "Path": "/api/quote/generate",
+     "JSON": {
+      "type": "stories",
+      "format": "png",
+      "backgroundColor": "#FFFFFF",
+      "width": 512,
+      "height": 512,
+      "scale": 2,
+      "messages": [
+       {
+        "avatar": true,
+        "from": {
+         "id": 123,
+         "name": "Kotonehara",
+         "photo": {
+          "url": ""
+         }
+        },
+        "text": "Halo dunia 👋",
+        "entities": null
+       }
+      ]
+     }
+    },
+    {
+     "Name": "too tall",
+     "Method": "POST",
+     "Path": "/api/quote/generate",
+     "JSON": {
+      "type": "quote",
+      "format": "png",
+      "backgroundColor": "#FFFFFF",
+      "width": 512,
+      "height": 512,
+      "scale": 2,
+      "messages": [
+       {
+        "avatar": true,
+        "from": {
+         "id": 0,
+         "name": "Kotonehara",
+         "photo": {
+          "url": ""
+         }
+        },
+        "text": "Kalimat yang panjang sekali. Kalimat yang panjang sekali. Kalimat yang panjang sekali. Kalimat yang panjang sekali. Kalimat yang panjang sekali. Kalimat yang panjang sekali. Kalimat yang panjang sekali. Kalimat yang panjang sekali. Kalimat yang panjang sekali. Kalimat yang panjang sekali. Kalimat yang panjang sekali. Kalimat yang panjang sekali. Kalimat yang panjang sekali. Kalimat yang panjang sekali. ",
+        "entities": null
+       },
+       {
+        "avatar": true,
+        "from": {
+         "id": 1,
+         "name": "Kotonehara",
+         "photo": {
+          "url": ""
+         }
+        },
+        "text": "Kalimat yang panjang sekali. Kalimat yang panjang sekali. Kalimat yang panjang sekali. Kalimat yang panjang sekali. Kalimat yang panjang sekali. Kalimat yang panjang sekali. Kalimat yang panjang sekali. Kalimat yang panjang sekali. Kalimat yang panjang sekali. Kalimat yang panjang sekali. Kalimat yang panjang sekali. Kalimat yang panjang sekali. Kalimat yang panjang sekali. Kalimat yang panjang sekali. ",
+        "entities": null
+       },
+       {
+        "avatar": true,
+        "from": {
+         "id": 2,
+         "name": "Kotonehara",
+         "photo": {
+          "url": ""
+         }
+        },
+        "text": "Kalimat yang panjang sekali. Kalimat yang panjang sekali. Kalimat yang panjang sekali. Kalimat yang panjang sekali. Kalimat yang panjang sekali. Kalimat yang panjang sekali. Kalimat yang panjang sekali. Kalimat yang panjang sekali. Kalimat yang panjang sekali. Kalimat yang panjang sekali. Kalimat yang panjang sekali. Kalimat yang panjang sekali. Kalimat yang panjang sekali. Kalimat yang panjang sekali. ",
+        "entities": null
+       },
+       {
+        "avatar": true,
+        "from": {
+         "id": 3,
+         "name": "Kotonehara",
+         "photo": {
+          "url": ""
+         }
+        },
+        "text": "Kalimat yang panjang sekali. Kalimat yang panjang sekali. Kalimat yang panjang sekali. Kalimat yang panjang sekali. Kalimat yang panjang sekali. Kalimat yang panjang sekali. Kalimat yang panjang sekali. Kalimat yang panjang sekali. Kalimat yang panjang sekali. Kalimat yang panjang sekali. Kalimat yang panjang sekali. Kalimat yang panjang sekali. Kalimat yang panjang sekali. Kalimat yang panjang sekali. ",
+        "entities": null
+       }
+      ]
+     }
+    },
+    {
+     "Name": "everything",
+     "Method": "POST",
+     "Path": "/api/quote/generate",
+     "JSON": {
+      "type": "quote",
+      "format": "png",
+      "backgroundColor": "#1F2C34",
+      "width": 512,
+      "height": 512,
+      "scale": 2,
+      "messages": [
+       {
+        "avatar": true,
+        "from": {
+         "id": 123,
+         "name": "Kotonehara",
+         "photo": {
+          "url": "https://img.test/photo.jpg"
+         }
+        },
+        "text": "Halo tebal",
+        "entities": [
+         {
+          "type": "bold",
+          "offset": 5,
+          "length": 5
+         }
+        ],
+        "media": {
+         "url": "https://img.test/photo.jpg"
+        },
+        "replyMessage": {
+         "name": "Teman",
+         "text": "Pesan awal",
+         "chatId": 0,
+         "entities": null
+        }
+       }
+      ]
+     }
+    },
+    {
+     "Name": "photo without text",
+     "Method": "POST",
+     "Path": "/api/quote/generate",
+     "JSON": {
+      "type": "quote",
+      "format": "png",
+      "backgroundColor": "#FFFFFF",
+      "width": 512,
+      "height": 512,
+      "scale": 2,
+      "messages": [
+       {
+        "avatar": true,
+        "from": {
+         "id": 123,
+         "name": "Kotonehara",
+         "photo": {
+          "url": ""
+         }
+        },
+        "text": "",
+        "entities": null,
+        "media": {
+         "url": "https://img.test/moved"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "Name": "avatar that fails",
+     "Method": "POST",
+     "Path": "/api/quote/generate",
+     "JSON": {
+      "type": "quote",
+      "format": "png",
+      "backgroundColor": "#FFFFFF",
+      "width": 512,
+      "height": 512,
+      "scale": 2,
+      "messages": [
+       {
+        "avatar": true,
+        "from": {
+         "id": 123,
+         "name": "Kotonehara",
+         "photo": {
+          "url": "https://img.test/broken"
+         }
+        },
+        "text": "Halo dunia 👋",
+        "entities": null
+       }
+      ]
+     }
+    },
+    {
+     "Name": "avatar without a picture",
+     "Method": "POST",
+     "Path": "/api/quote/generate",
+     "JSON": {
+      "type": "quote",
+      "format": "png",
+      "backgroundColor": "#FFFFFF",
+      "width": 512,
+      "height": 512,
+      "scale": 2,
+      "messages": [
+       {
+        "avatar": true,
+        "from": {
+         "id": 123,
+         "name": "Kotonehara",
+         "photo": {
+          "url": "https://img.test/text"
+         }
+        },
+        "text": "Halo dunia 👋",
+        "entities": null
+       }
+      ]
+     }
+    },
+    {
+     "Name": "avatar as svg",
+     "Method": "POST",
+     "Path": "/api/quote/generate",
+     "JSON": {
+      "type": "quote",
+      "format": "png",
+      "backgroundColor": "#FFFFFF",
+      "width": 512,
+      "height": 512,
+      "scale": 2,
+      "messages": [
+       {
+        "avatar": true,
+        "from": {
+         "id": 123,
+         "name": "Kotonehara",
+         "photo": {
+          "url": "https://img.test/picture.svg"
+         }
+        },
+        "text": "Halo dunia 👋",
+        "entities": null
+       }
+      ]
+     }
+    },
+    {
+     "Name": "avatar inside",
+     "Method": "POST",
+     "Path": "/api/quote/generate",
+     "JSON": {
+      "type": "quote",
+      "format": "png",
+      "backgroundColor": "#FFFFFF",
+      "width": 512,
+      "height": 512,
+      "scale": 2,
+      "messages": [
+       {
+        "avatar": true,
+        "from": {
+         "id": 123,
+         "name": "Kotonehara",
+         "photo": {
+          "url": "https://img.test/inside"
+         }
+        },
+        "text": "Halo dunia 👋",
+        "entities": null
+       }
+      ]
+     }
+    },
+    {
+     "Name": "media /gone",
+     "Method": "POST",
+     "Path": "/api/quote/generate",
+     "JSON": {
+      "type": "quote",
+      "format": "png",
+      "backgroundColor": "#FFFFFF",
+      "width": 512,
+      "height": 512,
+      "scale": 2,
+      "messages": [
+       {
+        "avatar": true,
+        "from": {
+         "id": 123,
+         "name": "Kotonehara",
+         "photo": {
+          "url": ""
+         }
+        },
+        "text": "Halo dunia 👋",
+        "entities": null,
+        "media": {
+         "url": "https://img.test/gone"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "Name": "media /broken",
+     "Method": "POST",
+     "Path": "/api/quote/generate",
+     "JSON": {
+      "type": "quote",
+      "format": "png",
+      "backgroundColor": "#FFFFFF",
+      "width": 512,
+      "height": 512,
+      "scale": 2,
+      "messages": [
+       {
+        "avatar": true,
+        "from": {
+         "id": 123,
+         "name": "Kotonehara",
+         "photo": {
+          "url": ""
+         }
+        },
+        "text": "Halo dunia 👋",
+        "entities": null,
+        "media": {
+         "url": "https://img.test/broken"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "Name": "media /text",
+     "Method": "POST",
+     "Path": "/api/quote/generate",
+     "JSON": {
+      "type": "quote",
+      "format": "png",
+      "backgroundColor": "#FFFFFF",
+      "width": 512,
+      "height": 512,
+      "scale": 2,
+      "messages": [
+       {
+        "avatar": true,
+        "from": {
+         "id": 123,
+         "name": "Kotonehara",
+         "photo": {
+          "url": ""
+         }
+        },
+        "text": "Halo dunia 👋",
+        "entities": null,
+        "media": {
+         "url": "https://img.test/text"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "Name": "media /picture.svg",
+     "Method": "POST",
+     "Path": "/api/quote/generate",
+     "JSON": {
+      "type": "quote",
+      "format": "png",
+      "backgroundColor": "#FFFFFF",
+      "width": 512,
+      "height": 512,
+      "scale": 2,
+      "messages": [
+       {
+        "avatar": true,
+        "from": {
+         "id": 123,
+         "name": "Kotonehara",
+         "photo": {
+          "url": ""
+         }
+        },
+        "text": "Halo dunia 👋",
+        "entities": null,
+        "media": {
+         "url": "https://img.test/picture.svg"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "Name": "media /inside",
+     "Method": "POST",
+     "Path": "/api/quote/generate",
+     "JSON": {
+      "type": "quote",
+      "format": "png",
+      "backgroundColor": "#FFFFFF",
+      "width": 512,
+      "height": 512,
+      "scale": 2,
+      "messages": [
+       {
+        "avatar": true,
+        "from": {
+         "id": 123,
+         "name": "Kotonehara",
+         "photo": {
+          "url": ""
+         }
+        },
+        "text": "Halo dunia 👋",
+        "entities": null,
+        "media": {
+         "url": "https://img.test/inside"
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "Name": "quotes 2",
+   "Ignore": {
+    "result.image": "both draw their own pictures; internal/quote compares them",
+    "header Content-Length": "follows from the picture",
+    "header ETag": "follows from the picture"
+   },
+   "Upstream": [
+    {
+     "Host": "img.test",
+     "Path": "/photo.jpg",
+     "Headers": {
+      "Content-Type": "image/jpeg"
+     },
+     "File": "../../../internal/quote/testdata/node/photo.jpg"
+    },
+    {
+     "Host": "img.test",
+     "Path": "/moved",
+     "Status": 302,
+     "Headers": {
+      "Location": "https://img.test/photo.jpg"
+     }
+    },
+    {
+     "Host": "img.test",
+     "Path": "/inside",
+     "Status": 302,
+     "Headers": {
+      "Location": "http://127.0.0.1/secret"
+     }
+    },
+    {
+     "Host": "img.test",
+     "Path": "/picture.svg",
+     "Headers": {
+      "Content-Type": "image/svg+xml"
+     },
+     "Text": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"10\" height=\"10\"/>"
+    },
+    {
+     "Host": "img.test",
+     "Path": "/text",
+     "Text": "Not a picture"
+    },
+    {
+     "Host": "img.test",
+     "Path": "/gone",
+     "Status": 404,
+     "Text": "gone"
+    },
+    {
+     "Host": "img.test",
+     "Path": "/broken",
+     "Status": 500,
+     "Text": "broken"
+    }
+   ],
+   "Requests": [
+    {
+     "Name": "media on this computer",
+     "Method": "POST",
+     "Path": "/api/quote/generate",
+     "JSON": {
+      "type": "quote",
+      "format": "png",
+      "backgroundColor": "#FFFFFF",
+      "width": 512,
+      "height": 512,
+      "scale": 2,
+      "messages": [
+       {
+        "avatar": true,
+        "from": {
+         "id": 123,
+         "name": "Kotonehara",
+         "photo": {
+          "url": ""
+         }
+        },
+        "text": "Halo dunia 👋",
+        "entities": null,
+        "media": {
+         "url": "http://localhost/a.png"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "Name": "media in a private network",
+     "Method": "POST",
+     "Path": "/api/quote/generate",
+     "JSON": {
+      "type": "quote",
+      "format": "png",
+      "backgroundColor": "#FFFFFF",
+      "width": 512,
+      "height": 512,
+      "scale": 2,
+      "messages": [
+       {
+        "avatar": true,
+        "from": {
+         "id": 123,
+         "name": "Kotonehara",
+         "photo": {
+          "url": ""
+         }
+        },
+        "text": "Halo dunia 👋",
+        "entities": null,
+        "media": {
+         "url": "http://192.168.1.4/a.png"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "Name": "media with credentials",
+     "Method": "POST",
+     "Path": "/api/quote/generate",
+     "JSON": {
+      "type": "quote",
+      "format": "png",
+      "backgroundColor": "#FFFFFF",
+      "width": 512,
+      "height": 512,
+      "scale": 2,
+      "messages": [
+       {
+        "avatar": true,
+        "from": {
+         "id": 123,
+         "name": "Kotonehara",
+         "photo": {
+          "url": ""
+         }
+        },
+        "text": "Halo dunia 👋",
+        "entities": null,
+        "media": {
+         "url": "https://a:b@img.test/photo.jpg"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "Name": "media on a port",
+     "Method": "POST",
+     "Path": "/api/quote/generate",
+     "JSON": {
+      "type": "quote",
+      "format": "png",
+      "backgroundColor": "#FFFFFF",
+      "width": 512,
+      "height": 512,
+      "scale": 2,
+      "messages": [
+       {
+        "avatar": true,
+        "from": {
+         "id": 123,
+         "name": "Kotonehara",
+         "photo": {
+          "url": ""
+         }
+        },
+        "text": "Halo dunia 👋",
+        "entities": null,
+        "media": {
+         "url": "https://img.test:8443/photo.jpg"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "Name": "no text",
+     "Method": "POST",
+     "Path": "/api/quote/generate",
+     "JSON": {
+      "type": "quote",
+      "format": "png",
+      "backgroundColor": "#FFFFFF",
+      "width": 512,
+      "height": 512,
+      "scale": 2,
+      "messages": [
+       {
+        "avatar": true,
+        "from": {
+         "id": 123,
+         "name": "Kotonehara",
+         "photo": {
+          "url": ""
+         }
+        },
+        "text": "",
+        "entities": null
+       }
+      ]
+     }
+    },
+    {
+     "Name": "no messages",
+     "Method": "POST",
+     "Path": "/api/quote/generate",
+     "JSON": {
+      "type": "quote",
+      "format": "png",
+      "backgroundColor": "#FFFFFF",
+      "width": 512,
+      "height": 512,
+      "scale": 2,
+      "messages": []
+     }
+    },
+    {
+     "Name": "unknown field",
+     "Method": "POST",
+     "Path": "/api/quote/generate",
+     "JSON": {
+      "type": "quote",
+      "format": "png",
+      "backgroundColor": "#FFFFFF",
+      "width": 512,
+      "height": 512,
+      "scale": 2,
+      "messages": [
+       {
+        "avatar": true,
+        "from": {
+         "id": 123,
+         "name": "Kotonehara",
+         "photo": {
+          "url": ""
+         }
+        },
+        "text": "Halo dunia 👋",
+        "entities": null
+       }
+      ],
+      "botToken": "x"
+     }
+    },
+    {
+     "Name": "large scale",
+     "Method": "POST",
+     "Path": "/api/quote/generate",
+     "JSON": {
+      "type": "quote",
+      "format": "png",
+      "backgroundColor": "#FFFFFF",
+      "width": 512,
+      "height": 512,
+      "scale": 99,
+      "messages": [
+       {
+        "avatar": true,
+        "from": {
+         "id": 123,
+         "name": "Kotonehara",
+         "photo": {
+          "url": ""
+         }
+        },
+        "text": "Halo dunia 👋",
+        "entities": null
+       }
+      ]
+     }
+    },
+    {
+     "Name": "style after the end",
+     "Method": "POST",
+     "Path": "/api/quote/generate",
+     "JSON": {
+      "type": "quote",
+      "format": "png",
+      "backgroundColor": "#FFFFFF",
+      "width": 512,
+      "height": 512,
+      "scale": 2,
+      "messages": [
+       {
+        "avatar": true,
+        "from": {
+         "id": 123,
+         "name": "Kotonehara",
+         "photo": {
+          "url": ""
+         }
+        },
+        "text": "Halo dunia 👋",
+        "entities": [
+         {
+          "type": "bold",
+          "offset": 100,
+          "length": 2
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "Name": "empty object",
+     "Method": "POST",
+     "Path": "/api/quote/generate",
+     "JSON": {}
+    },
+    {
+     "Name": "array",
+     "Method": "POST",
+     "Path": "/api/quote/generate",
+     "JSON": []
+    },
+    {
+     "Name": "no body",
+     "Method": "POST",
+     "Path": "/api/quote/generate"
+    },
+    {
+     "Name": "broken JSON",
+     "Method": "POST",
+     "Path": "/api/quote/generate",
+     "Text": "{\"messages\":",
+     "Headers": {
+      "Content-Type": "application/json"
+     }
+    },
+    {
+     "Name": "plain text",
+     "Method": "POST",
+     "Path": "/api/quote/generate",
+     "Text": "halo",
+     "Headers": {
+      "Content-Type": "text/plain"
+     }
+    },
+    {
+     "Name": "wrong method",
+     "Path": "/api/quote/generate"
+    },
+    {
+     "Name": "unknown path",
+     "Method": "POST",
+     "Path": "/api/quote/other",
+     "JSON": {
+      "type": "quote",
+      "format": "png",
+      "backgroundColor": "#FFFFFF",
+      "width": 512,
+      "height": 512,
+      "scale": 2,
+      "messages": [
+       {
+        "avatar": true,
+        "from": {
+         "id": 123,
+         "name": "Kotonehara",
+         "photo": {
+          "url": ""
+         }
+        },
+        "text": "Halo dunia 👋",
+        "entities": null
+       }
+      ]
+     }
+    },
+    {
+     "Name": "without a key",
+     "Method": "POST",
+     "Path": "/api/quote/generate",
+     "JSON": {
+      "type": "quote",
+      "format": "png",
+      "backgroundColor": "#FFFFFF",
+      "width": 512,
+      "height": 512,
+      "scale": 2,
+      "messages": [
+       {
+        "avatar": true,
+        "from": {
+         "id": 123,
+         "name": "Kotonehara",
+         "photo": {
+          "url": ""
+         }
+        },
+        "text": "Halo dunia 👋",
+        "entities": null
+       }
+      ]
+     },
+     "Headers": {
+      "X-API-Key": ""
+     }
+    }
+   ]
+  }
+ ]
+}

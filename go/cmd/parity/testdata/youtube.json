@@ -1,0 +1,479 @@
+{
+  "Env": {"YTDLP_POT_PROVIDER_URL": "https://pot.example.com/base"},
+  "Scenarios": [
+    {
+      "Name": "search",
+      "Programs": [
+        {"Name": "yt-dlp", "Args": "ytsearch5:kosong", "Script": "echo"},
+        {"Name": "yt-dlp", "Args": "ytsearch5:rusak", "Script": "echo '{\"id\":'"},
+        {"Name": "yt-dlp", "Args": "ytsearch5:gagal", "Script": "echo 'ERROR: private' >&2; exit 1"},
+        {"Name": "yt-dlp", "Args": "ytsearch", "Script": "cat <<'END'\n{\"id\": \"a1\", \"title\": \"Satu & <Dua> \\\"Tiga\\\" \\ud83c\\udfb5\", \"thumbnails\": [{\"url\": \"https://i.ytimg.com/s.jpg\"}, {\"url\": \"https://i.ytimg.com/l.jpg\"}], \"duration\": 213.0, \"view_count\": 12345678901, \"channel\": \"Kanal\", \"uploader\": \"Lain\", \"channel_id\": \"UC1\", \"url\": \"https://www.youtube.com/shorts/a1\"}\n\n{\"id\": \"b2\", \"title\": \"Dua\", \"thumbnails\": [], \"duration\": null, \"view_count\": null, \"channel\": null, \"uploader\": \"Pengunggah\"}\n\n{\"id\": \"c3\", \"title\": \"Tiga\", \"duration\": 12.5, \"thumbnails\": [{\"height\": 1}], \"channel\": \"\", \"uploader\": null}\nEND"}
+      ],
+      "Requests": [
+        {"Name": "several", "Path": "/api/youtube/search?q=lagu%20kita&limit=3"},
+        {"Name": "default limit", "Path": "/api/youtube/search?q=lagu"},
+        {"Name": "special characters", "Path": "/api/youtube/search?q=--exec%3Devil%3B%20%24%28x%29%20%22a%22%20%26%20b%3F%20%E6%97%A5%E6%9C%AC%20%F0%9F%8E%B5&limit=10"},
+        {"Name": "plus and broken escape", "Path": "/api/youtube/search?q=a+b%zz&limit=1"},
+        {"Name": "nothing", "Path": "/api/youtube/search?q=kosong"},
+        {"Name": "broken line", "Path": "/api/youtube/search?q=rusak"},
+        {"Name": "failure", "Path": "/api/youtube/search?q=gagal"}
+      ]
+    },
+    {
+      "Name": "parameters",
+      "Requests": [
+        {"Name": "no query", "Path": "/api/youtube/search"},
+        {"Name": "blank query", "Path": "/api/youtube/search?q=%20"},
+        {"Name": "empty query", "Path": "/api/youtube/search?q="},
+        {"Name": "repeated query", "Path": "/api/youtube/search?q=a&q=b"},
+        {"Name": "only a limit", "Path": "/api/youtube/search?limit=3"},
+        {"Name": "limit 0", "Path": "/api/youtube/search?q=a&limit=0"},
+        {"Name": "limit 11", "Path": "/api/youtube/search?q=a&limit=11"},
+        {"Name": "limit -1", "Path": "/api/youtube/search?q=a&limit=-1"},
+        {"Name": "limit 1.5", "Path": "/api/youtube/search?q=a&limit=1.5"},
+        {"Name": "limit abc", "Path": "/api/youtube/search?q=a&limit=abc"},
+        {"Name": "limit ", "Path": "/api/youtube/search?q=a&limit="},
+        {"Name": "info without url", "Path": "/api/youtube/info"},
+        {"Name": "post without url", "Path": "/api/youtube/post"},
+        {"Name": "video without url", "Path": "/api/youtube/video"},
+        {"Name": "audio without url", "Path": "/api/youtube/audio"},
+        {"Name": "other site", "Path": "/api/youtube/info?url=https%3A%2F%2Fexample.com%2Fv"},
+        {"Name": "not a url", "Path": "/api/youtube/video?url=abc"},
+        {"Name": "quality abc", "Path": "/api/youtube/video?url=https%3A%2F%2Fyoutu.be%2FjNQXAC9IVRw&quality=abc"},
+        {"Name": "quality 0720p", "Path": "/api/youtube/video?url=https%3A%2F%2Fyoutu.be%2FjNQXAC9IVRw&quality=0720p"},
+        {"Name": "quality 72000p", "Path": "/api/youtube/video?url=https%3A%2F%2Fyoutu.be%2FjNQXAC9IVRw&quality=72000p"},
+        {"Name": "quality 7", "Path": "/api/youtube/video?url=https%3A%2F%2Fyoutu.be%2FjNQXAC9IVRw&quality=7"},
+        {"Name": "quality 720P", "Path": "/api/youtube/video?url=https%3A%2F%2Fyoutu.be%2FjNQXAC9IVRw&quality=720P"},
+        {"Name": "quality --exec=evil", "Path": "/api/youtube/video?url=https%3A%2F%2Fyoutu.be%2FjNQXAC9IVRw&quality=--exec%3Devil"},
+        {"Name": "unknown route", "Path": "/api/youtube/playlist?url=https%3A%2F%2Fyoutu.be%2FjNQXAC9IVRw"},
+        {"Name": "POST to a GET route", "Path": "/api/youtube/info?url=https%3A%2F%2Fyoutu.be%2FjNQXAC9IVRw", "Method": "POST"}
+      ]
+    },
+    {
+      "Name": "info",
+      "Programs": [
+        {"Name": "yt-dlp", "Args": "live$", "Script": "cat <<'END'\n{\"id\": \"live\", \"title\": \"Langsung\", \"description\": null, \"duration\": null, \"view_count\": null, \"uploader\": \"Kanal\", \"channel_is_verified\": false}\nEND"},
+        {"Name": "yt-dlp", "Args": "odd$", "Script": "cat <<'END'\n{\"id\": \"odd\", \"title\": \"\", \"description\": \"\", \"duration\": 0.1, \"view_count\": 1e+21, \"like_count\": 1.5e-07, \"formats\": null}\nEND"},
+        {"Name": "yt-dlp", "Args": "rusak$", "Script": "echo private"},
+        {"Name": "yt-dlp", "Args": "robot$", "Script": "echo \"ERROR: Sign in to confirm you're not a bot\" >&2; exit 1"},
+        {"Name": "yt-dlp", "Args": "batas$", "Script": "echo 'ERROR: HTTP Error 429: Too Many Requests' >&2; exit 1"},
+        {"Name": "yt-dlp", "Args": "-j --", "Script": "cat <<'END'\n{\"id\": \"video123\", \"title\": \"Tom & <Jerry>\", \"description\": \"Caf\\u00e9\\nbaris \\\"dua\\\" \\\\ \\t\\ud83c\\udfb5\", \"duration\": 60.0, \"view_count\": 100, \"like_count\": null, \"comment_count\": 0, \"upload_date\": \"20230101\", \"channel_id\": \"channel123\", \"uploader_id\": \"@handle\", \"uploader\": \"Kanal\", \"channel_follower_count\": 1000000, \"channel_is_verified\": true, \"formats\": [{\"ext\": \"mhtml\", \"height\": 27, \"width\": 48}, {\"ext\": \"m4a\", \"height\": null, \"width\": null}, {\"ext\": \"mp4\", \"height\": 1920, \"width\": 1080}, {\"ext\": \"mp4\", \"height\": 640, \"width\": 360}, {\"ext\": \"webm\", \"height\": 256, \"width\": 144}, {\"ext\": \"mp4\", \"height\": 640, \"width\": 360}, {\"ext\": \"mp4\", \"height\": 480}, {\"ext\": \"mp4\", \"width\": 640}, {\"ext\": \"mp4\", \"height\": 720, \"width\": 1280}, {\"ext\": \"mp4\", \"height\": 0, \"width\": 9}]}\nEND"}
+      ],
+      "Requests": [
+        {"Name": "complete", "Path": "/api/youtube/info?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3Dvideo123%26list%3Dx"},
+        {"Name": "live", "Path": "/api/youtube/info?url=https%3A%2F%2Fyoutu.be%2Flive"},
+        {"Name": "odd numbers", "Path": "/api/youtube/info?url=https%3A%2F%2Fyoutu.be%2Fodd"},
+        {"Name": "music", "Path": "/api/youtube/info?url=https%3A%2F%2Fmusic.youtube.com%2Fwatch%3Fv%3DdQw4w9WgXcQ"},
+        {"Name": "not JSON", "Path": "/api/youtube/info?url=https%3A%2F%2Fyoutu.be%2Frusak"},
+        {"Name": "bot check", "Path": "/api/youtube/info?url=https%3A%2F%2Fyoutu.be%2Frobot"},
+        {"Name": "rate limit", "Path": "/api/youtube/info?url=https%3A%2F%2Fyoutu.be%2Fbatas"},
+        {"Name": "HEAD", "Path": "/api/youtube/info?url=https%3A%2F%2Fyoutu.be%2Flive", "Method": "HEAD"}
+      ]
+    },
+    {
+      "Name": "video",
+      "Programs": [
+        {"Name": "yt-dlp", "Args": "--recode-video", "Script": "for a; do [ \"$p\" = -o ] && t=${a%'%(ext)s'}; p=$a; done; printf 'isi video' > \"${t}mp4\"; echo; echo \"${t}mp4\""}
+      ],
+      "Requests": [
+        {"Name": "default", "Path": "/api/youtube/video?url=https%3A%2F%2Fyoutu.be%2FjNQXAC9IVRw"},
+        {"Name": "empty quality", "Path": "/api/youtube/video?url=https%3A%2F%2Fyoutu.be%2FjNQXAC9IVRw&quality="},
+        {"Name": "360p", "Path": "/api/youtube/video?url=https%3A%2F%2Fyoutu.be%2FjNQXAC9IVRw&quality=360p"},
+        {"Name": "360", "Path": "/api/youtube/video?url=https%3A%2F%2Fyoutu.be%2FjNQXAC9IVRw&quality=360"},
+        {"Name": "720p", "Path": "/api/youtube/video?url=https%3A%2F%2Fyoutu.be%2FjNQXAC9IVRw&quality=720p"},
+        {"Name": "1080", "Path": "/api/youtube/video?url=https%3A%2F%2Fyoutu.be%2FjNQXAC9IVRw&quality=1080"},
+        {"Name": "2160p", "Path": "/api/youtube/video?url=https%3A%2F%2Fyoutu.be%2FjNQXAC9IVRw&quality=2160p"},
+        {"Name": "part of the file", "Path": "/api/youtube/video?url=https%3A%2F%2Fyoutu.be%2FjNQXAC9IVRw", "Headers": {"Range": "bytes=2-4"}},
+        {"Name": "HEAD", "Path": "/api/youtube/video?url=https%3A%2F%2Fyoutu.be%2FjNQXAC9IVRw", "Method": "HEAD"}
+      ],
+      "Ignore": {"header Etag": "send() derives it from the time of a file that is deleted right after; nobody can use it"}
+    },
+    {
+      "Name": "video failures",
+      "Programs": [
+        {"Name": "yt-dlp", "Args": "empty$", "Script": "for a; do [ \"$p\" = -o ] && t=${a%'%(ext)s'}; p=$a; done; : > \"${t}mp4\"; echo \"${t}mp4\""},
+        {"Name": "yt-dlp", "Args": "nothing$", "Script": "for a; do [ \"$p\" = -o ] && t=${a%'%(ext)s'}; p=$a; done; echo x > \"${t}mp4.part\"; echo 'File is larger than max-filesize' >&2"},
+        {"Name": "yt-dlp", "Args": "elsewhere$", "Script": "for a; do [ \"$p\" = -o ] && t=${a%'%(ext)s'}; p=$a; done; echo x > \"${t}mp4\"; echo /tmp/other.mp4"},
+        {"Name": "yt-dlp", "Args": "missing$", "Script": "for a; do [ \"$p\" = -o ] && t=${a%'%(ext)s'}; p=$a; done; echo \"${t}mp4\""},
+        {"Name": "yt-dlp", "Args": "failed$", "Script": "for a; do [ \"$p\" = -o ] && t=${a%'%(ext)s'}; p=$a; done; echo x > \"${t}webm\"; exit 1"},
+        {"Name": "yt-dlp", "Args": "forbidden$", "Script": "echo 'ERROR: unable to download video data: HTTP Error 403: Forbidden' >&2; exit 1"}
+      ],
+      "Requests": [
+        {"Name": "empty", "Path": "/api/youtube/video?url=https%3A%2F%2Fyoutu.be%2Fempty"},
+        {"Name": "nothing", "Path": "/api/youtube/video?url=https%3A%2F%2Fyoutu.be%2Fnothing"},
+        {"Name": "elsewhere", "Path": "/api/youtube/video?url=https%3A%2F%2Fyoutu.be%2Felsewhere"},
+        {"Name": "missing", "Path": "/api/youtube/video?url=https%3A%2F%2Fyoutu.be%2Fmissing"},
+        {"Name": "failed", "Path": "/api/youtube/video?url=https%3A%2F%2Fyoutu.be%2Ffailed"},
+        {"Name": "forbidden", "Path": "/api/youtube/video?url=https%3A%2F%2Fyoutu.be%2Fforbidden"}
+      ]
+    },
+    {
+      "Name": "audio",
+      "Programs": [
+        {"Name": "yt-dlp", "Args": "failed$", "Script": "exit 1"},
+        {"Name": "yt-dlp", "Args": "--extract-audio", "Script": "for a; do [ \"$p\" = -o ] && t=${a%'%(ext)s'}; p=$a; done; cp /work/cmd/parity/testdata/youtube/tagged.mp3 \"${t}mp3\"; echo \"${t}mp3\""}
+      ],
+      "Requests": [
+        {"Name": "a video", "Path": "/api/youtube/audio?url=https%3A%2F%2Fyoutu.be%2FjNQXAC9IVRw"},
+        {"Name": "quality does not count", "Path": "/api/youtube/audio?url=https%3A%2F%2Fyoutu.be%2FjNQXAC9IVRw&quality=720p"},
+        {"Name": "empty quality", "Path": "/api/youtube/audio?url=https%3A%2F%2Fyoutu.be%2FjNQXAC9IVRw&quality="},
+        {"Name": "nonsense quality", "Path": "/api/youtube/audio?url=https%3A%2F%2Fyoutu.be%2FjNQXAC9IVRw&quality=abc"},
+        {"Name": "failure", "Path": "/api/youtube/audio?url=https%3A%2F%2Fyoutu.be%2Ffailed"}
+      ],
+      "Ignore": {"header Etag": "send() derives it from the time of a file that is deleted right after; nobody can use it"}
+    },
+    {
+      "Name": "lyrics with times",
+      "Upstream": [
+        {"Host": "lrclib.net", "Path": "/api/get", "Status": 200, "JSON": {"id": 1, "trackName": "lagu kita!", "artistName": "PENYANYI SATU", "albumName": "Album Satu", "duration": 3, "instrumental": false, "plainLyrics": "Baris satu\nBaris dua 🎵", "syncedLyrics": "[ar:Penyanyi]\r\n[00:02.5][00:01]Ulang <00:02.70>ini\n[00:00.120] こんにちは 🫪 \n"}}
+      ],
+      "Programs": [
+        {"Name": "yt-dlp", "Args": "--extract-audio", "Script": "for a; do [ \"$p\" = -o ] && t=${a%'%(ext)s'}; p=$a; done; cp /work/cmd/parity/testdata/youtube/tagged.mp3 \"${t}mp3\"; echo \"${t}mp3\""}
+      ],
+      "Requests": [
+        {"Name": "music", "Path": "/api/youtube/audio?url=https%3A%2F%2Fmusic.youtube.com%2Fwatch%3Fv%3DdQw4w9WgXcQ"},
+        {"Name": "again, from memory", "Path": "/api/youtube/audio?url=https%3A%2F%2Fmusic.youtube.com%2Fwatch%3Fv%3DdQw4w9WgXcQ"}
+      ],
+      "Ignore": {"header Etag": "send() derives it from the time of a file that is deleted right after; nobody can use it"}
+    },
+    {
+      "Name": "lyrics of a single under the lead artist",
+      "Upstream": [
+        {"Host": "lrclib.net", "Path": "/api/get", "Status": 404, "Query": {"artist_name": "Penyanyi & Teman"}},
+        {"Host": "lrclib.net", "Path": "/api/get", "Status": 200, "JSON": {"id": 1, "trackName": "Bersama", "artistName": "Penyanyi", "albumName": "Bersama", "duration": 3, "instrumental": false, "plainLyrics": "Baris satu\nBaris dua 🎵", "syncedLyrics": "[00:01.00]Satu\n[00:02.00]Dua"}}
+      ],
+      "Programs": [
+        {"Name": "yt-dlp", "Args": "--extract-audio", "Script": "for a; do [ \"$p\" = -o ] && t=${a%'%(ext)s'}; p=$a; done; cp /work/cmd/parity/testdata/youtube/single.mp3 \"${t}mp3\"; echo \"${t}mp3\""}
+      ],
+      "Requests": [
+        {"Name": "music", "Path": "/api/youtube/audio?url=https%3A%2F%2Fmusic.youtube.com%2Fwatch%3Fv%3DdQw4w9WgXcQ"}
+      ],
+      "Ignore": {"header Etag": "send() derives it from the time of a file that is deleted right after; nobody can use it"}
+    },
+    {
+      "Name": "lyrics from YouTube Music",
+      "Upstream": [
+        {"Host": "lrclib.net", "Path": "/api/get", "Status": 404}
+      ],
+      "Programs": [
+        {"Name": "yt-dlp", "Args": "--extract-audio", "Script": "for a; do [ \"$p\" = -o ] && t=${a%'%(ext)s'}; p=$a; done; cp /work/cmd/parity/testdata/youtube/other.mp3 \"${t}mp3\"; echo \"${t}mp3\""},
+        {"Name": "python", "Args": "ytmusic_lyrics", "Script": "cat <<'END'\n{\"videoId\": \"dQw4w9WgXcQ\", \"lines\": [{\"timeMs\": 2000, \"text\": \"Dua\\nbaris\"}, {\"timeMs\": 500, \"text\": \" Satu \"}, {\"timeMs\": 2500, \"text\": \"\"}]}\nEND"}
+      ],
+      "Requests": [
+        {"Name": "music", "Path": "/api/youtube/audio?url=https%3A%2F%2Fmusic.youtube.com%2Fwatch%3Fv%3DdQw4w9WgXcQ"}
+      ],
+      "Ignore": {"header Etag": "send() derives it from the time of a file that is deleted right after; nobody can use it"}
+    },
+    {
+      "Name": "lyrics from KuGou",
+      "Upstream": [
+        {"Host": "lrclib.net", "Path": "/api/get", "Status": 404},
+        {"Host": "lyrics.kugou.com", "Path": "/search", "JSON": {"status": 200, "candidates": [{"id": "77", "accesskey": "KEY", "song": "LAMA", "singer": "Penyanyi Tua", "duration": 3100}]}},
+        {"Host": "lyrics.kugou.com", "Path": "/download", "JSON": {"status": 200, "content": "77u/W2lkOiQwXQ0KW29mZnNldDowXQ0KWzAwOjAxLjEwXVNhdHUNClswMDowMi4yMF1EdWENCg=="}}
+      ],
+      "Programs": [
+        {"Name": "yt-dlp", "Args": "--extract-audio", "Script": "for a; do [ \"$p\" = -o ] && t=${a%'%(ext)s'}; p=$a; done; cp /work/cmd/parity/testdata/youtube/old.mp3 \"${t}mp3\"; echo \"${t}mp3\""},
+        {"Name": "python", "Args": "ytmusic_lyrics", "Script": "cat <<'END'\n{\"videoId\":\"dQw4w9WgXcQ\",\"lines\":[],\"reason\":\"untimed\"}\nEND"}
+      ],
+      "Requests": [
+        {"Name": "music", "Path": "/api/youtube/audio?url=https%3A%2F%2Fmusic.youtube.com%2Fwatch%3Fv%3DdQw4w9WgXcQ"}
+      ],
+      "Ignore": {"header Etag": "send() derives it from the time of a file that is deleted right after; nobody can use it"}
+    },
+    {
+      "Name": "lyrics without times",
+      "Fresh": true,
+      "Upstream": [
+        {"Host": "lrclib.net", "Path": "/api/get", "Status": 200, "JSON": {"id": 1, "trackName": "lagu kita!", "artistName": "PENYANYI SATU", "albumName": "Album Satu", "duration": 3, "instrumental": false, "plainLyrics": "Baris satu\nBaris dua 🎵", "syncedLyrics": "[00:61.00]Salah"}},
+        {"Host": "lyrics.kugou.com", "Path": "/search", "JSON": {"status": 200, "candidates": []}}
+      ],
+      "Programs": [
+        {"Name": "yt-dlp", "Args": "--extract-audio", "Script": "for a; do [ \"$p\" = -o ] && t=${a%'%(ext)s'}; p=$a; done; cp /work/cmd/parity/testdata/youtube/tagged.mp3 \"${t}mp3\"; echo \"${t}mp3\""},
+        {"Name": "python", "Args": "ytmusic_lyrics", "Script": "cat <<'END'\nprivate\nEND"}
+      ],
+      "Requests": [
+        {"Name": "music", "Path": "/api/youtube/audio?url=https%3A%2F%2Fmusic.youtube.com%2Fwatch%3Fv%3DdQw4w9WgXcQ"}
+      ],
+      "Ignore": {"header Etag": "send() derives it from the time of a file that is deleted right after; nobody can use it"}
+    },
+    {
+      "Name": "no lyrics",
+      "Fresh": true,
+      "Upstream": [
+        {"Host": "lrclib.net", "Path": "/api/get", "Status": 500, "Times": 2},
+        {"Host": "lyrics.kugou.com", "Path": "/search", "Status": 500}
+      ],
+      "Programs": [
+        {"Name": "yt-dlp", "Args": "--extract-audio", "Script": "for a; do [ \"$p\" = -o ] && t=${a%'%(ext)s'}; p=$a; done; cp /work/cmd/parity/testdata/youtube/tagged.mp3 \"${t}mp3\"; echo \"${t}mp3\""},
+        {"Name": "python", "Args": "ytmusic_lyrics", "Script": "cat <<'END'\n\nEND\nexit 1"}
+      ],
+      "Requests": [
+        {"Name": "music", "Path": "/api/youtube/audio?url=https%3A%2F%2Fmusic.youtube.com%2Fwatch%3Fv%3DdQw4w9WgXcQ"}
+      ],
+      "Ignore": {"header Etag": "send() derives it from the time of a file that is deleted right after; nobody can use it"}
+    },
+    {
+      "Name": "lyrics of another song",
+      "Fresh": true,
+      "Upstream": [
+        {"Host": "lrclib.net", "Path": "/api/get", "Status": 200, "JSON": {"id": 1, "trackName": "lagu kita!", "artistName": "PENYANYI SATU", "albumName": "Album Satu", "duration": 9, "instrumental": false, "plainLyrics": "Baris satu\nBaris dua 🎵", "syncedLyrics": null}},
+        {"Host": "lyrics.kugou.com", "Path": "/search", "JSON": {"status": 200, "candidates": [{"id": "77", "accesskey": "KEY", "song": "Lagu Kita", "singer": "Penyanyi Satu", "duration": 3100}]}},
+        {"Host": "lyrics.kugou.com", "Path": "/download", "JSON": {"status": 200, "content": "WzAwOjAxXWEKWzAwOjA5XWI="}}
+      ],
+      "Programs": [
+        {"Name": "yt-dlp", "Args": "--extract-audio", "Script": "for a; do [ \"$p\" = -o ] && t=${a%'%(ext)s'}; p=$a; done; cp /work/cmd/parity/testdata/youtube/tagged.mp3 \"${t}mp3\"; echo \"${t}mp3\""},
+        {"Name": "python", "Args": "ytmusic_lyrics", "Script": "cat <<'END'\n{\"videoId\": \"dQw4w9WgXcQ\", \"lines\": [{\"timeMs\": 9000, \"text\": \"Terlalu lama\"}]}\nEND"}
+      ],
+      "Requests": [
+        {"Name": "music", "Path": "/api/youtube/audio?url=https%3A%2F%2Fmusic.youtube.com%2Fwatch%3Fv%3DdQw4w9WgXcQ"}
+      ],
+      "Ignore": {"header Etag": "send() derives it from the time of a file that is deleted right after; nobody can use it"}
+    },
+    {
+      "Name": "lyrics services unreachable",
+      "Fresh": true,
+      "Upstream": [
+        {"Host": "lrclib.net", "Path": "/api/get", "Status": 200, "JSON": {"id": 1, "trackName": "lagu kita!", "artistName": "PENYANYI SATU", "albumName": "Album Satu", "duration": 3, "instrumental": false, "plainLyrics": "Baris satu\nBaris dua 🎵", "syncedLyrics": null}, "Drop": true},
+        {"Host": "lyrics.kugou.com", "Drop": true}
+      ],
+      "Programs": [
+        {"Name": "yt-dlp", "Args": "--extract-audio", "Script": "for a; do [ \"$p\" = -o ] && t=${a%'%(ext)s'}; p=$a; done; cp /work/cmd/parity/testdata/youtube/tagged.mp3 \"${t}mp3\"; echo \"${t}mp3\""},
+        {"Name": "python", "Args": "ytmusic_lyrics", "Script": "cat <<'END'\n\nEND"}
+      ],
+      "Requests": [
+        {"Name": "music", "Path": "/api/youtube/audio?url=https%3A%2F%2Fmusic.youtube.com%2Fwatch%3Fv%3DdQw4w9WgXcQ"}
+      ],
+      "Ignore": {"header Etag": "send() derives it from the time of a file that is deleted right after; nobody can use it"}
+    },
+    {
+      "Name": "lyrics service busy",
+      "Fresh": true,
+      "Upstream": [
+        {"Host": "lrclib.net", "Path": "/api/get", "Status": 429, "Headers": {"Retry-After": "1"}, "Times": 1},
+        {"Host": "lrclib.net", "Path": "/api/get", "Status": 200, "JSON": {"id": 1, "trackName": "lagu kita!", "artistName": "PENYANYI SATU", "albumName": "Album Satu", "duration": 3, "instrumental": false, "plainLyrics": "Baris satu\nBaris dua 🎵", "syncedLyrics": "[00:01.00]Satu"}}
+      ],
+      "Programs": [
+        {"Name": "yt-dlp", "Args": "--extract-audio", "Script": "for a; do [ \"$p\" = -o ] && t=${a%'%(ext)s'}; p=$a; done; cp /work/cmd/parity/testdata/youtube/tagged.mp3 \"${t}mp3\"; echo \"${t}mp3\""},
+        {"Name": "python", "Args": "ytmusic_lyrics", "Script": "cat <<'END'\n\nEND"}
+      ],
+      "Requests": [
+        {"Name": "music", "Path": "/api/youtube/audio?url=https%3A%2F%2Fmusic.youtube.com%2Fwatch%3Fv%3DdQw4w9WgXcQ"}
+      ],
+      "Ignore": {"header Etag": "send() derives it from the time of a file that is deleted right after; nobody can use it"}
+    },
+    {
+      "Name": "songs that get no lyrics",
+      "Fresh": true,
+      "Upstream": [
+        {"Host": "lrclib.net", "Path": "/api/get", "Status": 404},
+        {"Host": "lyrics.kugou.com", "Path": "/search", "JSON": {"status": 200, "candidates": []}}
+      ],
+      "Programs": [
+        {"Name": "yt-dlp", "Args": "playlist", "Script": "for a; do [ \"$p\" = -o ] && t=${a%'%(ext)s'}; p=$a; done; cp /work/cmd/parity/testdata/youtube/tagged.mp3 \"${t}mp3\"; echo \"${t}mp3\""},
+        {"Name": "yt-dlp", "Args": "--extract-audio", "Script": "for a; do [ \"$p\" = -o ] && t=${a%'%(ext)s'}; p=$a; done; cp /work/cmd/parity/testdata/youtube/plain.mp3 \"${t}mp3\"; echo \"${t}mp3\""},
+        {"Name": "python", "Args": "ytmusic_lyrics", "Script": "cat <<'END'\n\nEND"}
+      ],
+      "Requests": [
+        {"Name": "no tags", "Path": "/api/youtube/audio?url=https%3A%2F%2Fmusic.youtube.com%2Fwatch%3Fv%3DdQw4w9WgXcQ"},
+        {"Name": "playlist address", "Path": "/api/youtube/audio?url=https%3A%2F%2Fmusic.youtube.com%2Fplaylist%3Flist%3Dx"}
+      ],
+      "Ignore": {"header Etag": "send() derives it from the time of a file that is deleted right after; nobody can use it"}
+    },
+    {
+      "Name": "cookies",
+      "Programs": [
+        {"Name": "yt-dlp", "Args": "jar$", "Script": "for a; do [ \"$p\" = -o ] && t=${a%'%(ext)s'}; p=$a; done; printf '# Netscape HTTP Cookie File\\n.youtube.com\\tTRUE\\t/\\tTRUE\\t2147483647\\tPREF\\tx\\n' > \"${t%/tmp/*}/cookies.txt\"; echo x > \"${t}mp4\"; echo \"${t}mp4\""},
+        {"Name": "yt-dlp", "Args": "--cookies .*refused$", "Script": "echo 'ERROR: HTTP Error 403: Forbidden' >&2; exit 1"},
+        {"Name": "yt-dlp", "Args": "other$", "Script": "echo 'ERROR: Private video' >&2; exit 1"},
+        {"Name": "yt-dlp", "Args": "clean$", "Script": "rm \"$2\"; cat <<'END'\n{\"id\": \"live\", \"title\": \"Langsung\", \"description\": null, \"duration\": null, \"view_count\": null, \"uploader\": \"Kanal\", \"channel_is_verified\": false}\nEND"},
+        {"Name": "yt-dlp", "Args": "-j --", "Script": "cat <<'END'\n{\"id\": \"live\", \"title\": \"Langsung\", \"description\": null, \"duration\": null, \"view_count\": null, \"uploader\": \"Kanal\", \"channel_is_verified\": false}\nEND"}
+      ],
+      "Requests": [
+        {"Name": "first run leaves a jar", "Path": "/api/youtube/video?url=https%3A%2F%2Fyoutu.be%2Fjar"},
+        {"Name": "used", "Path": "/api/youtube/info?url=https%3A%2F%2Fyoutu.be%2Flive"},
+        {"Name": "refused, then without", "Path": "/api/youtube/info?url=https%3A%2F%2Fyoutu.be%2Frefused"},
+        {"Name": "refused for another reason", "Path": "/api/youtube/info?url=https%3A%2F%2Fyoutu.be%2Fother"},
+        {"Name": "jar removed", "Path": "/api/youtube/info?url=https%3A%2F%2Fyoutu.be%2Fclean"},
+        {"Name": "without again", "Path": "/api/youtube/info?url=https%3A%2F%2Fyoutu.be%2Flive"}
+      ],
+      "Ignore": {"header Etag": "send() derives it from the time of a file that is deleted right after; nobody can use it"}
+    },
+    {
+      "Name": "post",
+      "Upstream": [
+        {"Host": "www.youtube.com", "Path": "/post/UgkxPostseveral00000", "Text": "<html><script>var a = {\"b\": 1};</script><script nonce=\"x\">var ytInitialData = {\"contents\": [{\"backstagePostRenderer\": {\"postId\": \"other\", \"backstageAttachment\": {\"backstageImageRenderer\": {\"image\": {\"thumbnails\": [{\"url\": \"https://yt3.ggpht.com/wrong=s288-c-fcrop64=1,0000ffff\", \"width\": 288, \"height\": 288}, {\"url\": \"https://yt3.ggpht.com/wrong=s736-c\", \"width\": 736, \"height\": 736}]}}}}}, \"text\", 5, null, {\"backstagePostThreadRenderer\": {\"post\": {\"backstagePostRenderer\": {\"postId\": \"UgkxPostseveral00000\", \"authorText\": {\"simpleText\": \"Penulis\"}, \"contentText\": {\"runs\": [{\"text\": \"Teks } dan \\\" kutip \"}, {\"text\": \"🫪\"}, {}]}, \"backstageAttachment\": {\"postMultiImageRenderer\": {\"images\": [{\"backstageImageRenderer\": {\"image\": {\"thumbnails\": [{\"url\": \"https://yt3.ggpht.com/a/b=s288-c-fcrop64=1,0000ffff\", \"width\": 288, \"height\": 288}, {\"url\": \"https://yt3.ggpht.com/a/b=s736-c\", \"width\": 736, \"height\": 736}]}}}, {\"backstageImageRenderer\": {\"image\": {\"thumbnails\": [{\"url\": \"https://yt3.googleusercontent.com/c=s288-c-fcrop64=1,0000ffff\", \"width\": 288, \"height\": 288}, {\"url\": \"https://yt3.googleusercontent.com/c=s736-c\", \"width\": 736, \"height\": 736}]}}}, {\"backstageImageRenderer\": {\"image\": {\"thumbnails\": [{\"url\": \"https://yt3.ggpht.com/a/b=s288-c-fcrop64=1,0000ffff\", \"width\": 288, \"height\": 288}, {\"url\": \"https://yt3.ggpht.com/a/b=s736-c\", \"width\": 736, \"height\": 736}]}}}, {\"backstageImageRenderer\": {\"image\": {\"thumbnails\": [{\"url\": \"https://example.com/evil=s288-c-fcrop64=1,0000ffff\", \"width\": 288, \"height\": 288}, {\"url\": \"https://example.com/evil=s736-c\", \"width\": 736, \"height\": 736}]}}}]}}}}}}]}; window.after = {};</script></html>", "Headers": {"Content-Type": "text/html; charset=utf-8"}},
+        {"Host": "www.youtube.com", "Path": "/post/UgkxPostone000000000", "Text": "<html><script>var a = {\"b\": 1};</script><script nonce=\"x\">var ytInitialData = {\"contents\": [{\"backstagePostRenderer\": {\"postId\": \"other\", \"backstageAttachment\": {\"backstageImageRenderer\": {\"image\": {\"thumbnails\": [{\"url\": \"https://yt3.ggpht.com/wrong=s288-c-fcrop64=1,0000ffff\", \"width\": 288, \"height\": 288}, {\"url\": \"https://yt3.ggpht.com/wrong=s736-c\", \"width\": 736, \"height\": 736}]}}}}}, \"text\", 5, null, {\"backstagePostThreadRenderer\": {\"post\": {\"backstagePostRenderer\": {\"postId\": \"UgkxPostone000000000\", \"authorText\": {\"simpleText\": \"Penulis\"}, \"contentText\": {\"runs\": [{\"text\": \"Teks } dan \\\" kutip \"}, {\"text\": \"🫪\"}, {}]}, \"backstageAttachment\": {\"backstageImageRenderer\": {\"image\": {\"thumbnails\": [{\"url\": \"https://yt3.ggpht.com/single=s288-c-fcrop64=1,0000ffff\", \"width\": 288, \"height\": 288}, {\"url\": \"https://yt3.ggpht.com/single=s736-c\", \"width\": 736, \"height\": 736}]}}}}}}}]}; window.after = {};</script></html>", "Headers": {"Content-Type": "text/html; charset=utf-8"}},
+        {"Host": "www.youtube.com", "Path": "/post/UgkxPostvideo0000000", "Text": "<html><script>var a = {\"b\": 1};</script><script nonce=\"x\">var ytInitialData = {\"contents\": [{\"backstagePostRenderer\": {\"postId\": \"other\", \"backstageAttachment\": {\"backstageImageRenderer\": {\"image\": {\"thumbnails\": [{\"url\": \"https://yt3.ggpht.com/wrong=s288-c-fcrop64=1,0000ffff\", \"width\": 288, \"height\": 288}, {\"url\": \"https://yt3.ggpht.com/wrong=s736-c\", \"width\": 736, \"height\": 736}]}}}}}, \"text\", 5, null, {\"backstagePostThreadRenderer\": {\"post\": {\"backstagePostRenderer\": {\"postId\": \"UgkxPostvideo0000000\", \"authorText\": {\"simpleText\": \"Penulis\"}, \"contentText\": {\"runs\": [{\"text\": \"Teks } dan \\\" kutip \"}, {\"text\": \"🫪\"}, {}]}, \"backstageAttachment\": {\"videoRenderer\": {\"videoId\": \"dQw4w9WgXcQ\"}}}}}}]}; window.after = {};</script></html>", "Headers": {"Content-Type": "text/html; charset=utf-8"}},
+        {"Host": "www.youtube.com", "Path": "/post/UgkxPostodd000000000", "Text": "<html><script>var a = {\"b\": 1};</script><script nonce=\"x\">var ytInitialData = {\"contents\": [{\"backstagePostRenderer\": {\"postId\": \"other\", \"backstageAttachment\": {\"backstageImageRenderer\": {\"image\": {\"thumbnails\": [{\"url\": \"https://yt3.ggpht.com/wrong=s288-c-fcrop64=1,0000ffff\", \"width\": 288, \"height\": 288}, {\"url\": \"https://yt3.ggpht.com/wrong=s736-c\", \"width\": 736, \"height\": 736}]}}}}}, \"text\", 5, null, {\"backstagePostThreadRenderer\": {\"post\": {\"backstagePostRenderer\": {\"postId\": \"UgkxPostodd000000000\", \"authorText\": {\"simpleText\": \"Penulis\"}, \"contentText\": {\"runs\": [{\"text\": \"Teks } dan \\\" kutip \"}, {\"text\": \"🫪\"}, {}]}, \"backstageAttachment\": {\"backstageImageRenderer\": {\"image\": {\"thumbnails\": [{\"url\": \"http://127.0.0.1/x\", \"width\": 9, \"height\": 9}, {\"url\": \"https://yt3.ggpht.com/plain?x=1\"}]}}}}}}}]}; window.after = {};</script></html>", "Headers": {"Content-Type": "text/html; charset=utf-8"}},
+        {"Host": "www.youtube.com", "Path": "/post/UgkxPostbadvideo0000", "Text": "<html><script>var a = {\"b\": 1};</script><script nonce=\"x\">var ytInitialData = {\"contents\": [{\"backstagePostRenderer\": {\"postId\": \"other\", \"backstageAttachment\": {\"backstageImageRenderer\": {\"image\": {\"thumbnails\": [{\"url\": \"https://yt3.ggpht.com/wrong=s288-c-fcrop64=1,0000ffff\", \"width\": 288, \"height\": 288}, {\"url\": \"https://yt3.ggpht.com/wrong=s736-c\", \"width\": 736, \"height\": 736}]}}}}}, \"text\", 5, null, {\"backstagePostThreadRenderer\": {\"post\": {\"backstagePostRenderer\": {\"postId\": \"UgkxPostbadvideo0000\", \"authorText\": {\"simpleText\": \"Penulis\"}, \"contentText\": {\"runs\": [{\"text\": \"Teks } dan \\\" kutip \"}, {\"text\": \"🫪\"}, {}]}, \"backstageAttachment\": {\"videoRenderer\": {\"videoId\": \"../../evil\"}}}}}}]}; window.after = {};</script></html>", "Headers": {"Content-Type": "text/html; charset=utf-8"}},
+        {"Host": "www.youtube.com", "Path": "/post/UgkxPostbad000000000", "Text": "<html><script>var a = {\"b\": 1};</script><script nonce=\"x\">var ytInitialData = {\"contents\": [{\"backstagePostRenderer\": {\"postId\": \"other\", \"backstageAttachment\": {\"backstageImageRenderer\": {\"image\": {\"thumbnails\": [{\"url\": \"https://yt3.ggpht.com/wrong=s288-c-fcrop64=1,0000ffff\", \"width\": 288, \"height\": 288}, {\"url\": \"https://yt3.ggpht.com/wrong=s736-c\", \"width\": 736, \"height\": 736}]}}}}}, \"text\", 5, null, {\"backstagePostThreadRenderer\": {\"post\": {\"backstagePostRenderer\": {\"postId\": \"UgkxPostbad000000000\", \"authorText\": {\"simpleText\": \"Penulis\"}, \"contentText\": {\"runs\": [{\"text\": \"Teks } dan \\\" kutip \"}, {\"text\": \"🫪\"}, {}]}, \"backstageAttachment\": {\"backstageImageRenderer\": {\"image\": {\"thumbnails\": [{\"url\": \"http://127.0.0.1/x\", \"width\": 9, \"height\": 9}, {\"url\": \"https://yt3.ggpht.com:8443/a=s1\"}, {\"url\": 5}, \"text\"]}}}}}}}]}; window.after = {};</script></html>", "Headers": {"Content-Type": "text/html; charset=utf-8"}},
+        {"Host": "www.youtube.com", "Path": "/post/UgkxPostpoll00000000", "Text": "<html><script>var a = {\"b\": 1};</script><script nonce=\"x\">var ytInitialData = {\"contents\": [{\"backstagePostRenderer\": {\"postId\": \"other\", \"backstageAttachment\": {\"backstageImageRenderer\": {\"image\": {\"thumbnails\": [{\"url\": \"https://yt3.ggpht.com/wrong=s288-c-fcrop64=1,0000ffff\", \"width\": 288, \"height\": 288}, {\"url\": \"https://yt3.ggpht.com/wrong=s736-c\", \"width\": 736, \"height\": 736}]}}}}}, \"text\", 5, null, {\"backstagePostThreadRenderer\": {\"post\": {\"backstagePostRenderer\": {\"postId\": \"UgkxPostpoll00000000\", \"authorText\": {\"simpleText\": \"Penulis\"}, \"contentText\": {\"runs\": [{\"text\": \"Teks } dan \\\" kutip \"}, {\"text\": \"🫪\"}, {}]}, \"backstageAttachment\": {\"pollRenderer\": {}}}}}}]}; window.after = {};</script></html>", "Headers": {"Content-Type": "text/html; charset=utf-8"}},
+        {"Host": "www.youtube.com", "Path": "/post/UgkxPostnone00000000", "Text": "<html><script>var a = {\"b\": 1};</script><script nonce=\"x\">var ytInitialData = {\"contents\": [{\"backstagePostRenderer\": {\"postId\": \"other\", \"backstageAttachment\": {\"backstageImageRenderer\": {\"image\": {\"thumbnails\": [{\"url\": \"https://yt3.ggpht.com/wrong=s288-c-fcrop64=1,0000ffff\", \"width\": 288, \"height\": 288}, {\"url\": \"https://yt3.ggpht.com/wrong=s736-c\", \"width\": 736, \"height\": 736}]}}}}}, \"text\", 5, null, {\"backstagePostThreadRenderer\": {\"post\": {\"backstagePostRenderer\": {\"postId\": \"UgkxPostnone00000000\", \"authorText\": {\"simpleText\": \"Penulis\"}, \"contentText\": {\"runs\": [{\"text\": \"Teks } dan \\\" kutip \"}, {\"text\": \"🫪\"}, {}]}, \"backstageAttachment\": null}}}}]}; window.after = {};</script></html>", "Headers": {"Content-Type": "text/html; charset=utf-8"}},
+        {"Host": "www.youtube.com", "Path": "/post/UgkxPostmany00000000", "Text": "<html><script>var a = {\"b\": 1};</script><script nonce=\"x\">var ytInitialData = {\"contents\": [{\"backstagePostRenderer\": {\"postId\": \"other\", \"backstageAttachment\": {\"backstageImageRenderer\": {\"image\": {\"thumbnails\": [{\"url\": \"https://yt3.ggpht.com/wrong=s288-c-fcrop64=1,0000ffff\", \"width\": 288, \"height\": 288}, {\"url\": \"https://yt3.ggpht.com/wrong=s736-c\", \"width\": 736, \"height\": 736}]}}}}}, \"text\", 5, null, {\"backstagePostThreadRenderer\": {\"post\": {\"backstagePostRenderer\": {\"postId\": \"UgkxPostmany00000000\", \"authorText\": {\"simpleText\": \"Penulis\"}, \"contentText\": {\"runs\": [{\"text\": \"Teks } dan \\\" kutip \"}, {\"text\": \"🫪\"}, {}]}, \"backstageAttachment\": {\"postMultiImageRenderer\": {\"images\": [{\"backstageImageRenderer\": {\"image\": {\"thumbnails\": [{\"url\": \"https://yt3.ggpht.com/0=s288-c-fcrop64=1,0000ffff\", \"width\": 288, \"height\": 288}, {\"url\": \"https://yt3.ggpht.com/0=s736-c\", \"width\": 736, \"height\": 736}]}}}, {\"backstageImageRenderer\": {\"image\": {\"thumbnails\": [{\"url\": \"https://yt3.ggpht.com/1=s288-c-fcrop64=1,0000ffff\", \"width\": 288, \"height\": 288}, {\"url\": \"https://yt3.ggpht.com/1=s736-c\", \"width\": 736, \"height\": 736}]}}}, {\"backstageImageRenderer\": {\"image\": {\"thumbnails\": [{\"url\": \"https://yt3.ggpht.com/2=s288-c-fcrop64=1,0000ffff\", \"width\": 288, \"height\": 288}, {\"url\": \"https://yt3.ggpht.com/2=s736-c\", \"width\": 736, \"height\": 736}]}}}, {\"backstageImageRenderer\": {\"image\": {\"thumbnails\": [{\"url\": \"https://yt3.ggpht.com/3=s288-c-fcrop64=1,0000ffff\", \"width\": 288, \"height\": 288}, {\"url\": \"https://yt3.ggpht.com/3=s736-c\", \"width\": 736, \"height\": 736}]}}}, {\"backstageImageRenderer\": {\"image\": {\"thumbnails\": [{\"url\": \"https://yt3.ggpht.com/4=s288-c-fcrop64=1,0000ffff\", \"width\": 288, \"height\": 288}, {\"url\": \"https://yt3.ggpht.com/4=s736-c\", \"width\": 736, \"height\": 736}]}}}, {\"backstageImageRenderer\": {\"image\": {\"thumbnails\": [{\"url\": \"https://yt3.ggpht.com/5=s288-c-fcrop64=1,0000ffff\", \"width\": 288, \"height\": 288}, {\"url\": \"https://yt3.ggpht.com/5=s736-c\", \"width\": 736, \"height\": 736}]}}}, {\"backstageImageRenderer\": {\"image\": {\"thumbnails\": [{\"url\": \"https://yt3.ggpht.com/6=s288-c-fcrop64=1,0000ffff\", \"width\": 288, \"height\": 288}, {\"url\": \"https://yt3.ggpht.com/6=s736-c\", \"width\": 736, \"height\": 736}]}}}, {\"backstageImageRenderer\": {\"image\": {\"thumbnails\": [{\"url\": \"https://yt3.ggpht.com/7=s288-c-fcrop64=1,0000ffff\", \"width\": 288, \"height\": 288}, {\"url\": \"https://yt3.ggpht.com/7=s736-c\", \"width\": 736, \"height\": 736}]}}}, {\"backstageImageRenderer\": {\"image\": {\"thumbnails\": [{\"url\": \"https://yt3.ggpht.com/8=s288-c-fcrop64=1,0000ffff\", \"width\": 288, \"height\": 288}, {\"url\": \"https://yt3.ggpht.com/8=s736-c\", \"width\": 736, \"height\": 736}]}}}, {\"backstageImageRenderer\": {\"image\": {\"thumbnails\": [{\"url\": \"https://yt3.ggpht.com/9=s288-c-fcrop64=1,0000ffff\", \"width\": 288, \"height\": 288}, {\"url\": \"https://yt3.ggpht.com/9=s736-c\", \"width\": 736, \"height\": 736}]}}}, {\"backstageImageRenderer\": {\"image\": {\"thumbnails\": [{\"url\": \"https://yt3.ggpht.com/10=s288-c-fcrop64=1,0000ffff\", \"width\": 288, \"height\": 288}, {\"url\": \"https://yt3.ggpht.com/10=s736-c\", \"width\": 736, \"height\": 736}]}}}, {\"backstageImageRenderer\": {\"image\": {\"thumbnails\": [{\"url\": \"https://yt3.ggpht.com/11=s288-c-fcrop64=1,0000ffff\", \"width\": 288, \"height\": 288}, {\"url\": \"https://yt3.ggpht.com/11=s736-c\", \"width\": 736, \"height\": 736}]}}}, {\"backstageImageRenderer\": {\"image\": {\"thumbnails\": [{\"url\": \"https://yt3.ggpht.com/12=s288-c-fcrop64=1,0000ffff\", \"width\": 288, \"height\": 288}, {\"url\": \"https://yt3.ggpht.com/12=s736-c\", \"width\": 736, \"height\": 736}]}}}, {\"backstageImageRenderer\": {\"image\": {\"thumbnails\": [{\"url\": \"https://yt3.ggpht.com/13=s288-c-fcrop64=1,0000ffff\", \"width\": 288, \"height\": 288}, {\"url\": \"https://yt3.ggpht.com/13=s736-c\", \"width\": 736, \"height\": 736}]}}}, {\"backstageImageRenderer\": {\"image\": {\"thumbnails\": [{\"url\": \"https://yt3.ggpht.com/14=s288-c-fcrop64=1,0000ffff\", \"width\": 288, \"height\": 288}, {\"url\": \"https://yt3.ggpht.com/14=s736-c\", \"width\": 736, \"height\": 736}]}}}, {\"backstageImageRenderer\": {\"image\": {\"thumbnails\": [{\"url\": \"https://yt3.ggpht.com/15=s288-c-fcrop64=1,0000ffff\", \"width\": 288, \"height\": 288}, {\"url\": \"https://yt3.ggpht.com/15=s736-c\", \"width\": 736, \"height\": 736}]}}}, {\"backstageImageRenderer\": {\"image\": {\"thumbnails\": [{\"url\": \"https://yt3.ggpht.com/16=s288-c-fcrop64=1,0000ffff\", \"width\": 288, \"height\": 288}, {\"url\": \"https://yt3.ggpht.com/16=s736-c\", \"width\": 736, \"height\": 736}]}}}, {\"backstageImageRenderer\": {\"image\": {\"thumbnails\": [{\"url\": \"https://yt3.ggpht.com/17=s288-c-fcrop64=1,0000ffff\", \"width\": 288, \"height\": 288}, {\"url\": \"https://yt3.ggpht.com/17=s736-c\", \"width\": 736, \"height\": 736}]}}}, {\"backstageImageRenderer\": {\"image\": {\"thumbnails\": [{\"url\": \"https://yt3.ggpht.com/18=s288-c-fcrop64=1,0000ffff\", \"width\": 288, \"height\": 288}, {\"url\": \"https://yt3.ggpht.com/18=s736-c\", \"width\": 736, \"height\": 736}]}}}, {\"backstageImageRenderer\": {\"image\": {\"thumbnails\": [{\"url\": \"https://yt3.ggpht.com/19=s288-c-fcrop64=1,0000ffff\", \"width\": 288, \"height\": 288}, {\"url\": \"https://yt3.ggpht.com/19=s736-c\", \"width\": 736, \"height\": 736}]}}}, {\"backstageImageRenderer\": {\"image\": {\"thumbnails\": [{\"url\": \"https://yt3.ggpht.com/20=s288-c-fcrop64=1,0000ffff\", \"width\": 288, \"height\": 288}, {\"url\": \"https://yt3.ggpht.com/20=s736-c\", \"width\": 736, \"height\": 736}]}}}]}}}}}}]}; window.after = {};</script></html>", "Headers": {"Content-Type": "text/html; charset=utf-8"}},
+        {"Host": "www.youtube.com", "Path": "/post/UgkxPostmissing00000", "Text": "<html><script>var a = {\"b\": 1};</script><script nonce=\"x\">var ytInitialData = {\"contents\": [{\"backstagePostRenderer\": {\"postId\": \"other\", \"backstageAttachment\": {\"backstageImageRenderer\": {\"image\": {\"thumbnails\": [{\"url\": \"https://yt3.ggpht.com/wrong=s288-c-fcrop64=1,0000ffff\", \"width\": 288, \"height\": 288}, {\"url\": \"https://yt3.ggpht.com/wrong=s736-c\", \"width\": 736, \"height\": 736}]}}}}}, \"text\", 5, null, {\"backstagePostThreadRenderer\": {\"post\": {\"backstagePostRenderer\": {\"postId\": \"another\", \"authorText\": {\"simpleText\": \"Penulis\"}, \"contentText\": {\"runs\": [{\"text\": \"Teks } dan \\\" kutip \"}, {\"text\": \"🫪\"}, {}]}, \"backstageAttachment\": {\"backstageImageRenderer\": {\"image\": {\"thumbnails\": [{\"url\": \"https://yt3.ggpht.com/x=s288-c-fcrop64=1,0000ffff\", \"width\": 288, \"height\": 288}, {\"url\": \"https://yt3.ggpht.com/x=s736-c\", \"width\": 736, \"height\": 736}]}}}}}}}]}; window.after = {};</script></html>", "Headers": {"Content-Type": "text/html; charset=utf-8"}},
+        {"Host": "www.youtube.com", "Path": "/post/UgkxPostempty0000000", "Text": "", "Headers": {"Content-Type": "text/html; charset=utf-8"}},
+        {"Host": "www.youtube.com", "Path": "/post/UgkxPostnodata000000", "Text": "<p>Sign in</p>", "Headers": {"Content-Type": "text/html; charset=utf-8"}},
+        {"Host": "www.youtube.com", "Path": "/post/UgkxPostbroken000000", "Text": "<script>var ytInitialData = {bad};</script>", "Headers": {"Content-Type": "text/html; charset=utf-8"}},
+        {"Host": "www.youtube.com", "Path": "/post/UgkxPostwindow000000", "Text": "<script>window[\"ytInitialData\"] = {\"postRenderer\": {\"postId\": \"UgkxPostwindow000000\", \"authorText\": {\"runs\": [{\"text\": \"A\"}, {\"text\": \"B\"}]}, \"contentText\": null, \"backstageAttachment\": {\"backstageImageRenderer\": {\"image\": {\"thumbnails\": [{\"url\": \"https://yt3.ggpht.com/w=s288-c-fcrop64=1,0000ffff\", \"width\": 288, \"height\": 288}, {\"url\": \"https://yt3.ggpht.com/w=s736-c\", \"width\": 736, \"height\": 736}]}}}}}</script>", "Headers": {"Content-Type": "text/html; charset=utf-8"}}
+      ],
+      "Requests": [
+        {"Name": "several", "Path": "/api/youtube/post?url=https%3A%2F%2Fwww.youtube.com%2Fpost%2FUgkxPostseveral00000"},
+        {"Name": "one", "Path": "/api/youtube/post?url=https%3A%2F%2Fwww.youtube.com%2Fpost%2FUgkxPostone000000000"},
+        {"Name": "video", "Path": "/api/youtube/post?url=https%3A%2F%2Fwww.youtube.com%2Fpost%2FUgkxPostvideo0000000"},
+        {"Name": "odd", "Path": "/api/youtube/post?url=https%3A%2F%2Fwww.youtube.com%2Fpost%2FUgkxPostodd000000000"},
+        {"Name": "badvideo", "Path": "/api/youtube/post?url=https%3A%2F%2Fwww.youtube.com%2Fpost%2FUgkxPostbadvideo0000"},
+        {"Name": "bad", "Path": "/api/youtube/post?url=https%3A%2F%2Fwww.youtube.com%2Fpost%2FUgkxPostbad000000000"},
+        {"Name": "poll", "Path": "/api/youtube/post?url=https%3A%2F%2Fwww.youtube.com%2Fpost%2FUgkxPostpoll00000000"},
+        {"Name": "none", "Path": "/api/youtube/post?url=https%3A%2F%2Fwww.youtube.com%2Fpost%2FUgkxPostnone00000000"},
+        {"Name": "many", "Path": "/api/youtube/post?url=https%3A%2F%2Fwww.youtube.com%2Fpost%2FUgkxPostmany00000000"},
+        {"Name": "missing", "Path": "/api/youtube/post?url=https%3A%2F%2Fwww.youtube.com%2Fpost%2FUgkxPostmissing00000"},
+        {"Name": "empty", "Path": "/api/youtube/post?url=https%3A%2F%2Fwww.youtube.com%2Fpost%2FUgkxPostempty0000000"},
+        {"Name": "nodata", "Path": "/api/youtube/post?url=https%3A%2F%2Fwww.youtube.com%2Fpost%2FUgkxPostnodata000000"},
+        {"Name": "broken", "Path": "/api/youtube/post?url=https%3A%2F%2Fwww.youtube.com%2Fpost%2FUgkxPostbroken000000"},
+        {"Name": "window", "Path": "/api/youtube/post?url=https%3A%2F%2Fwww.youtube.com%2Fpost%2FUgkxPostwindow000000"},
+        {"Name": "mobile address with tracking", "Path": "/api/youtube/post?url=https%3A%2F%2Fm.youtube.com%2Fpost%2FUgkxPostone000000000%2F%3Fsurface%3Dshorts%23x"},
+        {"Name": "plain http", "Path": "/api/youtube/post?url=http%3A%2F%2FYouTube.com%2Fpost%2FUgkxPostone000000000"},
+        {"Name": "refused: https://youtu.be/post/UgkxThicaK5068CU3syx8JA0BFhKqE5OgZa3", "Path": "/api/youtube/post?url=https%3A%2F%2Fyoutu.be%2Fpost%2FUgkxThicaK5068CU3syx8JA0BFhKqE5OgZa3"},
+        {"Name": "refused: https://music.youtube.com/post/UgkxThicaK5068CU3syx8JA0BFhKqE5OgZa3", "Path": "/api/youtube/post?url=https%3A%2F%2Fmusic.youtube.com%2Fpost%2FUgkxThicaK5068CU3syx8JA0BFhKqE5OgZa3"},
+        {"Name": "refused: https://youtube.com/watch?v=x", "Path": "/api/youtube/post?url=https%3A%2F%2Fyoutube.com%2Fwatch%3Fv%3Dx"},
+        {"Name": "refused: https://youtube.com/post/invalid", "Path": "/api/youtube/post?url=https%3A%2F%2Fyoutube.com%2Fpost%2Finvalid"},
+        {"Name": "refused: https://youtube.com/post/UgkxThicaK5068CU3syx8JA0BFhKqE5OgZa3/more", "Path": "/api/youtube/post?url=https%3A%2F%2Fyoutube.com%2Fpost%2FUgkxThicaK5068CU3syx8JA0BFhKqE5OgZa3%2Fmore"},
+        {"Name": "refused: https://youtube.com/Post/UgkxThicaK5068CU3syx8JA0BFhKqE5OgZa3", "Path": "/api/youtube/post?url=https%3A%2F%2Fyoutube.com%2FPost%2FUgkxThicaK5068CU3syx8JA0BFhKqE5OgZa3"}
+      ]
+    },
+    {
+      "Name": "post failures",
+      "Upstream": [
+        {"Host": "www.youtube.com", "Path": "/post/UgkxPosts40400000000", "Status": 404},
+        {"Host": "www.youtube.com", "Path": "/post/UgkxPosts40300000000", "Status": 403},
+        {"Host": "www.youtube.com", "Path": "/post/UgkxPosts42900000000", "Status": 429},
+        {"Host": "www.youtube.com", "Path": "/post/UgkxPosts50000000000", "Status": 500},
+        {"Host": "www.youtube.com", "Path": "/post/UgkxPostlogin0000000", "Status": 302, "Headers": {"Location": "https://accounts.google.com/signin"}},
+        {"Host": "www.youtube.com", "Path": "/post/UgkxPostconsent00000", "Status": 303, "Headers": {"Location": "https://consent.youtube.com/m?continue=x"}},
+        {"Host": "consent.youtube.com", "Path": "/m", "Text": "<html><script>var a = {\"b\": 1};</script><script nonce=\"x\">var ytInitialData = {\"contents\": [{\"backstagePostRenderer\": {\"postId\": \"other\", \"backstageAttachment\": {\"backstageImageRenderer\": {\"image\": {\"thumbnails\": [{\"url\": \"https://yt3.ggpht.com/wrong=s288-c-fcrop64=1,0000ffff\", \"width\": 288, \"height\": 288}, {\"url\": \"https://yt3.ggpht.com/wrong=s736-c\", \"width\": 736, \"height\": 736}]}}}}}, \"text\", 5, null, {\"backstagePostThreadRenderer\": {\"post\": {\"backstagePostRenderer\": {\"postId\": \"UgkxPostconsent00000\", \"authorText\": {\"simpleText\": \"Penulis\"}, \"contentText\": {\"runs\": [{\"text\": \"Teks } dan \\\" kutip \"}, {\"text\": \"🫪\"}, {}]}, \"backstageAttachment\": {\"backstageImageRenderer\": {\"image\": {\"thumbnails\": [{\"url\": \"https://yt3.ggpht.com/redirected=s288-c-fcrop64=1,0000ffff\", \"width\": 288, \"height\": 288}, {\"url\": \"https://yt3.ggpht.com/redirected=s736-c\", \"width\": 736, \"height\": 736}]}}}}}}}]}; window.after = {};</script></html>", "Headers": {"Content-Type": "text/html"}},
+        {"Host": "www.youtube.com", "Path": "/post/UgkxPostnowhere00000", "Status": 302},
+        {"Host": "www.youtube.com", "Path": "/post/UgkxPostloop00000000", "Status": 302, "Headers": {"Location": "/post/UgkxPostloop00000000?hl=en"}}
+      ],
+      "Requests": [
+        {"Name": "s404", "Path": "/api/youtube/post?url=https%3A%2F%2Fwww.youtube.com%2Fpost%2FUgkxPosts40400000000"},
+        {"Name": "s403", "Path": "/api/youtube/post?url=https%3A%2F%2Fwww.youtube.com%2Fpost%2FUgkxPosts40300000000"},
+        {"Name": "s429", "Path": "/api/youtube/post?url=https%3A%2F%2Fwww.youtube.com%2Fpost%2FUgkxPosts42900000000"},
+        {"Name": "s500", "Path": "/api/youtube/post?url=https%3A%2F%2Fwww.youtube.com%2Fpost%2FUgkxPosts50000000000"},
+        {"Name": "login", "Path": "/api/youtube/post?url=https%3A%2F%2Fwww.youtube.com%2Fpost%2FUgkxPostlogin0000000"},
+        {"Name": "consent", "Path": "/api/youtube/post?url=https%3A%2F%2Fwww.youtube.com%2Fpost%2FUgkxPostconsent00000"},
+        {"Name": "nowhere", "Path": "/api/youtube/post?url=https%3A%2F%2Fwww.youtube.com%2Fpost%2FUgkxPostnowhere00000"},
+        {"Name": "loop", "Path": "/api/youtube/post?url=https%3A%2F%2Fwww.youtube.com%2Fpost%2FUgkxPostloop00000000"}
+      ]
+    },
+    {
+      "Name": "post without an answer",
+      "Fresh": true,
+      "Upstream": [
+        {"Host": "www.youtube.com", "Path": "/post/UgkxPostdropped00000", "Drop": true}
+      ],
+      "Requests": [
+        {"Name": "dropped", "Path": "/api/youtube/post?url=https%3A%2F%2Fwww.youtube.com%2Fpost%2FUgkxPostdropped00000"}
+      ]
+    },
+    {
+      "Name": "jobs",
+      "Programs": [
+        {"Name": "yt-dlp", "Args": "failed$", "Script": "exit 1"},
+        {"Name": "yt-dlp", "Args": "empty$", "Script": "for a; do [ \"$p\" = -o ] && t=${a%'%(ext)s'}; p=$a; done; : > \"${t}mp4\"; echo \"${t}mp4\""},
+        {"Name": "yt-dlp", "Args": "--recode-video", "Script": "for a; do [ \"$p\" = -o ] && t=${a%'%(ext)s'}; p=$a; done; printf 'isi video' > \"${t}mp4\"; echo; echo \"${t}mp4\""},
+        {"Name": "yt-dlp", "Args": "--extract-audio", "Script": "for a; do [ \"$p\" = -o ] && t=${a%'%(ext)s'}; p=$a; done; cp /work/cmd/parity/testdata/youtube/tagged.mp3 \"${t}mp3\"; echo \"${t}mp3\""}
+      ],
+      "Requests": [
+        {"Name": "video", "Method": "POST", "Path": "/api/youtube/jobs", "JSON": {"url": " https://youtu.be/jNQXAC9IVRw ", "format": "video", "quality": "720p"}, "Job": true},
+        {"Name": "audio", "Method": "POST", "Path": "/api/youtube/jobs", "JSON": {"format": "audio", "url": "https://youtu.be/jNQXAC9IVRw", "quality": "720p"}, "Job": true},
+        {"Name": "default quality", "Method": "POST", "Path": "/api/youtube/jobs", "JSON": {"url": "https://www.youtube.com/watch?v=x", "format": "video"}, "Job": true},
+        {"Name": "failure", "Method": "POST", "Path": "/api/youtube/jobs", "JSON": {"url": "https://youtu.be/failed", "format": "video"}, "Job": true},
+        {"Name": "empty file", "Method": "POST", "Path": "/api/youtube/jobs", "JSON": {"url": "https://youtu.be/empty", "format": "video"}, "Job": true},
+        {"Name": "subdomain", "Method": "POST", "Path": "/api/youtube/jobs", "JSON": {"url": "https://a.b.youtube.com/v", "format": "audio"}, "Job": true},
+        {"Name": "with a key", "Method": "POST", "Path": "/api/youtube/jobs", "JSON": {"url": "https://youtu.be/jNQXAC9IVRw", "format": "audio"}, "Headers": {"Idempotency-Key": "parity-test-key-0001"}, "Job": true},
+        {"Name": "same key, other order", "Method": "POST", "Path": "/api/youtube/jobs", "JSON": {"url": "https://youtu.be/jNQXAC9IVRw", "format": "video"}, "Headers": {"Idempotency-Key": "parity-test-key-0001"}},
+        {"Name": "bad key", "Method": "POST", "Path": "/api/youtube/jobs", "JSON": {"url": "https://youtu.be/jNQXAC9IVRw", "format": "video"}, "Headers": {"Idempotency-Key": "short"}}
+      ],
+      "Ignore": {"header Etag": "send() derives it from the time of a file that is deleted right after; nobody can use it", "data.createdAt": "the time of the request", "data.expiresAt": "the time of the request", "header Ratelimit-Remaining": "counts how often this tool asked for the job, which depends on the load of the machine"}
+    },
+    {
+      "Name": "refused jobs",
+      "Requests": [
+        {"Name": "{}", "Method": "POST", "Path": "/api/youtube/jobs", "JSON": {}},
+        {"Name": "[]", "Method": "POST", "Path": "/api/youtube/jobs", "JSON": []},
+        {"Name": "{\"url\": \"https://youtu.be/jNQXAC9IVRw\"}", "Method": "POST", "Path": "/api/youtube/jobs", "JSON": {"url": "https://youtu.be/jNQXAC9IVRw"}},
+        {"Name": "{\"format\": \"audio\"}", "Method": "POST", "Path": "/api/youtube/jobs", "JSON": {"format": "audio"}},
+        {"Name": "{\"url\": \"https://youtu.be/jNQXAC9IVRw\", \"format\": \"exe\"}", "Method": "POST", "Path": "/api/youtube/jobs", "JSON": {"url": "https://youtu.be/jNQXAC9IVRw", "format": "exe"}},
+        {"Name": "{\"url\": \"https://youtu.be/jNQXAC9IVRw\", \"format\": \"AUDIO\"}", "Method": "POST", "Path": "/api/youtube/jobs", "JSON": {"url": "https://youtu.be/jNQXAC9IVRw", "format": "AUDIO"}},
+        {"Name": "{\"url\": \"  \", \"format\": \"audio\"}", "Method": "POST", "Path": "/api/youtube/jobs", "JSON": {"url": "  ", "format": "audio"}},
+        {"Name": "{\"url\": 5, \"format\": \"audio\"}", "Method": "POST", "Path": "/api/youtube/jobs", "JSON": {"url": 5, "format": "audio"}},
+        {"Name": "{\"url\": null, \"format\": \"audio\"}", "Method": "POST", "Path": "/api/youtube/jobs", "JSON": {"url": null, "format": "audio"}},
+        {"Name": "{\"url\": \"https://youtu.be/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "Method": "POST", "Path": "/api/youtube/jobs", "JSON": {"url": "https://youtu.be/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "format": "audio"}},
+        {"Name": "{\"url\": \"https://youtu.be/jNQXAC9IVRw\", \"format\": \"video\", \"quality\": ", "Method": "POST", "Path": "/api/youtube/jobs", "JSON": {"url": "https://youtu.be/jNQXAC9IVRw", "format": "video", "quality": "--exec=evil"}},
+        {"Name": "{\"url\": \"https://youtu.be/jNQXAC9IVRw\", \"format\": \"video\", \"quality\": ", "Method": "POST", "Path": "/api/youtube/jobs", "JSON": {"url": "https://youtu.be/jNQXAC9IVRw", "format": "video", "quality": ""}},
+        {"Name": "{\"url\": \"https://youtu.be/jNQXAC9IVRw\", \"format\": \"video\", \"quality\": ", "Method": "POST", "Path": "/api/youtube/jobs", "JSON": {"url": "https://youtu.be/jNQXAC9IVRw", "format": "video", "quality": null}},
+        {"Name": "{\"url\": \"https://youtu.be/jNQXAC9IVRw\", \"format\": \"video\", \"quality\": ", "Method": "POST", "Path": "/api/youtube/jobs", "JSON": {"url": "https://youtu.be/jNQXAC9IVRw", "format": "video", "quality": 720}},
+        {"Name": "{\"url\": \"https://youtu.be/jNQXAC9IVRw\", \"format\": \"video\", \"quality\": ", "Method": "POST", "Path": "/api/youtube/jobs", "JSON": {"url": "https://youtu.be/jNQXAC9IVRw", "format": "video", "quality": "72000p"}},
+        {"Name": "{\"url\": \"https://youtu.be/jNQXAC9IVRw\", \"format\": \"audio\", \"quality\": ", "Method": "POST", "Path": "/api/youtube/jobs", "JSON": {"url": "https://youtu.be/jNQXAC9IVRw", "format": "audio", "quality": "x"}},
+        {"Name": "{\"url\": \"https://youtu.be/jNQXAC9IVRw\", \"format\": \"audio\", \"extra\": tr", "Method": "POST", "Path": "/api/youtube/jobs", "JSON": {"url": "https://youtu.be/jNQXAC9IVRw", "format": "audio", "extra": true}},
+        {"Name": "{\"URL\": \"https://youtu.be/jNQXAC9IVRw\", \"format\": \"audio\"}", "Method": "POST", "Path": "/api/youtube/jobs", "JSON": {"URL": "https://youtu.be/jNQXAC9IVRw", "format": "audio"}},
+        {"Name": "{\"url\": \"youtu.be/x\", \"format\": \"audio\"}", "Method": "POST", "Path": "/api/youtube/jobs", "JSON": {"url": "youtu.be/x", "format": "audio"}},
+        {"Name": "{\"url\": \"https://\", \"format\": \"audio\"}", "Method": "POST", "Path": "/api/youtube/jobs", "JSON": {"url": "https://", "format": "audio"}},
+        {"Name": "{\"url\": \"http://localhost/private\", \"format\": \"audio\"}", "Method": "POST", "Path": "/api/youtube/jobs", "JSON": {"url": "http://localhost/private", "format": "audio"}},
+        {"Name": "{\"url\": \"ftp://youtube.com/v\", \"format\": \"audio\"}", "Method": "POST", "Path": "/api/youtube/jobs", "JSON": {"url": "ftp://youtube.com/v", "format": "audio"}},
+        {"Name": "{\"url\": \"javascript:alert(1)\", \"format\": \"audio\"}", "Method": "POST", "Path": "/api/youtube/jobs", "JSON": {"url": "javascript:alert(1)", "format": "audio"}},
+        {"Name": "{\"url\": \"https://youtube.com.evil.test/v\", \"format\": \"audio\"}", "Method": "POST", "Path": "/api/youtube/jobs", "JSON": {"url": "https://youtube.com.evil.test/v", "format": "audio"}},
+        {"Name": "{\"url\": \"https://notyoutube.com/v\", \"format\": \"audio\"}", "Method": "POST", "Path": "/api/youtube/jobs", "JSON": {"url": "https://notyoutube.com/v", "format": "audio"}},
+        {"Name": "{\"url\": \"https://user:pass@youtube.com/v\", \"format\": \"audio\"}", "Method": "POST", "Path": "/api/youtube/jobs", "JSON": {"url": "https://user:pass@youtube.com/v", "format": "audio"}},
+        {"Name": "{\"url\": \"https://user@youtube.com/v\", \"format\": \"audio\"}", "Method": "POST", "Path": "/api/youtube/jobs", "JSON": {"url": "https://user@youtube.com/v", "format": "audio"}},
+        {"Name": "{\"url\": \"https://youtube.com:8443/v\", \"format\": \"audio\"}", "Method": "POST", "Path": "/api/youtube/jobs", "JSON": {"url": "https://youtube.com:8443/v", "format": "audio"}},
+        {"Name": "{\"url\": \"http://youtube.com:443/v\", \"format\": \"audio\"}", "Method": "POST", "Path": "/api/youtube/jobs", "JSON": {"url": "http://youtube.com:443/v", "format": "audio"}},
+        {"Name": "{\"url\": \"http://[::1]/v\", \"format\": \"audio\"}", "Method": "POST", "Path": "/api/youtube/jobs", "JSON": {"url": "http://[::1]/v", "format": "audio"}},
+        {"Name": "no body", "Method": "POST", "Path": "/api/youtube/jobs"},
+        {"Name": "broken JSON", "Method": "POST", "Path": "/api/youtube/jobs", "Headers": {"Content-Type": "application/json"}, "Text": "{bad"},
+        {"Name": "a form", "Method": "POST", "Path": "/api/youtube/jobs", "Headers": {"Content-Type": "application/x-www-form-urlencoded"}, "Text": "url=x"},
+        {"Name": "GET", "Path": "/api/youtube/jobs"}
+      ]
+    },
+    {
+      "Name": "unusual addresses",
+      "Programs": [
+        {"Name": "yt-dlp", "Args": "-j --", "Script": "cat <<'END'\n{\"id\": \"live\", \"title\": \"Langsung\", \"description\": null, \"duration\": null, \"view_count\": null, \"uploader\": \"Kanal\", \"channel_is_verified\": false}\nEND"}
+      ],
+      "Requests": [
+        {"Name": "info \"HTTPS://YOUTUBE.COM/v\"", "Path": "/api/youtube/info?url=HTTPS%3A%2F%2FYOUTUBE.COM%2Fv"},
+        {"Name": "info \"https://youtube.com:443/v\"", "Path": "/api/youtube/info?url=https%3A%2F%2Fyoutube.com%3A443%2Fv"},
+        {"Name": "info \"http://youtube.com:80/v\"", "Path": "/api/youtube/info?url=http%3A%2F%2Fyoutube.com%3A80%2Fv"},
+        {"Name": "info \"https://youtube.com./v\"", "Path": "/api/youtube/info?url=https%3A%2F%2Fyoutube.com.%2Fv"},
+        {"Name": "info \"https://youtube.com:/v\"", "Path": "/api/youtube/info?url=https%3A%2F%2Fyoutube.com%3A%2Fv"},
+        {"Name": "info \"https://youtube.com?v=1\"", "Path": "/api/youtube/info?url=https%3A%2F%2Fyoutube.com%3Fv%3D1"},
+        {"Name": "info \"https://youtube.com#x\"", "Path": "/api/youtube/info?url=https%3A%2F%2Fyoutube.com%23x"},
+        {"Name": "info \"https://youtube.com/日本?q=é&r=<\\\"'>\"", "Path": "/api/youtube/info?url=https%3A%2F%2Fyoutube.com%2F%E6%97%A5%E6%9C%AC%3Fq%3D%C3%A9%26r%3D%3C%22%27%3E"},
+        {"Name": "info \"https://youtube.com/watch?v=%\"", "Path": "/api/youtube/info?url=https%3A%2F%2Fyoutube.com%2Fwatch%3Fv%3D%25"},
+        {"Name": "info \"https://www.youtube.com/watch?v=a b\"", "Path": "/api/youtube/info?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3Da%20b"},
+        {"Name": "info \" https://youtu.be/jNQXAC9IVRw \"", "Path": "/api/youtube/info?url=%20https%3A%2F%2Fyoutu.be%2FjNQXAC9IVRw%20"},
+        {"Name": "info \"https://@youtube.com/v\"", "Path": "/api/youtube/info?url=https%3A%2F%2F%40youtube.com%2Fv"},
+        {"Name": "info \"https://youtube.com:abc/v\"", "Path": "/api/youtube/info?url=https%3A%2F%2Fyoutube.com%3Aabc%2Fv"},
+        {"Name": "info \"//youtube.com/v\"", "Path": "/api/youtube/info?url=%2F%2Fyoutube.com%2Fv"},
+        {"Name": "info \"https://.youtube.com/v\"", "Path": "/api/youtube/info?url=https%3A%2F%2F.youtube.com%2Fv"},
+        {"Name": "info \"https://you_tube.youtube.com/v\"", "Path": "/api/youtube/info?url=https%3A%2F%2Fyou_tube.youtube.com%2Fv"},
+        {"Name": "job \"HTTPS://YOUTUBE.COM/v\"", "Method": "POST", "Path": "/api/youtube/jobs", "JSON": {"url": "HTTPS://YOUTUBE.COM/v", "format": "video"}, "Headers": {"Idempotency-Key": "short"}},
+        {"Name": "job \"https://youtube.com:443/v\"", "Method": "POST", "Path": "/api/youtube/jobs", "JSON": {"url": "https://youtube.com:443/v", "format": "video"}, "Headers": {"Idempotency-Key": "short"}},
+        {"Name": "job \"http://youtube.com:80/v\"", "Method": "POST", "Path": "/api/youtube/jobs", "JSON": {"url": "http://youtube.com:80/v", "format": "video"}, "Headers": {"Idempotency-Key": "short"}},
+        {"Name": "job \"https://youtube.com./v\"", "Method": "POST", "Path": "/api/youtube/jobs", "JSON": {"url": "https://youtube.com./v", "format": "video"}, "Headers": {"Idempotency-Key": "short"}},
+        {"Name": "job \"https://youtube.com:/v\"", "Method": "POST", "Path": "/api/youtube/jobs", "JSON": {"url": "https://youtube.com:/v", "format": "video"}, "Headers": {"Idempotency-Key": "short"}},
+        {"Name": "job \"https://youtube.com?v=1\"", "Method": "POST", "Path": "/api/youtube/jobs", "JSON": {"url": "https://youtube.com?v=1", "format": "video"}, "Headers": {"Idempotency-Key": "short"}},
+        {"Name": "job \"https://youtube.com#x\"", "Method": "POST", "Path": "/api/youtube/jobs", "JSON": {"url": "https://youtube.com#x", "format": "video"}, "Headers": {"Idempotency-Key": "short"}},
+        {"Name": "job \"https://youtube.com/日本?q=é&r=<\\\"'>\"", "Method": "POST", "Path": "/api/youtube/jobs", "JSON": {"url": "https://youtube.com/日本?q=é&r=<\"'>", "format": "video"}, "Headers": {"Idempotency-Key": "short"}},
+        {"Name": "job \"https://youtube.com/watch?v=%\"", "Method": "POST", "Path": "/api/youtube/jobs", "JSON": {"url": "https://youtube.com/watch?v=%", "format": "video"}, "Headers": {"Idempotency-Key": "short"}},
+        {"Name": "job \"https://www.youtube.com/watch?v=a b\"", "Method": "POST", "Path": "/api/youtube/jobs", "JSON": {"url": "https://www.youtube.com/watch?v=a b", "format": "video"}, "Headers": {"Idempotency-Key": "short"}},
+        {"Name": "job \" https://youtu.be/jNQXAC9IVRw \"", "Method": "POST", "Path": "/api/youtube/jobs", "JSON": {"url": " https://youtu.be/jNQXAC9IVRw ", "format": "video"}, "Headers": {"Idempotency-Key": "short"}},
+        {"Name": "job \"https://@youtube.com/v\"", "Method": "POST", "Path": "/api/youtube/jobs", "JSON": {"url": "https://@youtube.com/v", "format": "video"}, "Headers": {"Idempotency-Key": "short"}},
+        {"Name": "job \"https://youtube.com:abc/v\"", "Method": "POST", "Path": "/api/youtube/jobs", "JSON": {"url": "https://youtube.com:abc/v", "format": "video"}, "Headers": {"Idempotency-Key": "short"}},
+        {"Name": "job \"//youtube.com/v\"", "Method": "POST", "Path": "/api/youtube/jobs", "JSON": {"url": "//youtube.com/v", "format": "video"}, "Headers": {"Idempotency-Key": "short"}},
+        {"Name": "job \"https://.youtube.com/v\"", "Method": "POST", "Path": "/api/youtube/jobs", "JSON": {"url": "https://.youtube.com/v", "format": "video"}, "Headers": {"Idempotency-Key": "short"}},
+        {"Name": "job \"https://you_tube.youtube.com/v\"", "Method": "POST", "Path": "/api/youtube/jobs", "JSON": {"url": "https://you_tube.youtube.com/v", "format": "video"}, "Headers": {"Idempotency-Key": "short"}}
+      ]
+    }
+  ]
+}

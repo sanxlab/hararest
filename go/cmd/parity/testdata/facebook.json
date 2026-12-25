@@ -1,0 +1,192 @@
+{
+  "Scenarios": [
+    {
+      "Name": "videos in the page",
+      "Upstream": [
+        {"Host": "www.facebook.com", "Path": "/share/r/abc/", "Status": 302, "Headers": {"Location": "/reel/1327232106279369/?mibextid=x"}},
+        {"Host": "www.facebook.com", "Path": "/reel/1327232106279369/", "File": "facebook/reel.html"},
+        {"Host": "fb.watch", "Path": "/xyz/", "Status": 301, "Headers": {"Location": "https://www.facebook.com/watch/?v=55"}},
+        {"Host": "www.facebook.com", "Path": "/watch/", "Text": "\"browser_native_sd_url\":\"https:\\/\\/video.xx.fbcdn.net\\/only-sd.mp4\""},
+        {"Host": "m.facebook.com", "Path": "/videos/twice", "Text": "\"browser_native_hd_url\":\"https:\\/\\/video.xx.fbcdn.net\\/same.mp4\",\"browser_native_sd_url\":\"https:\\/\\/video.xx.fbcdn.net\\/same.mp4\""},
+        {"Host": "www.facebook.com", "Path": "/malformed", "Text": "\"browser_native_hd_url\":\"https:\\/\\/video.xx.fbcdn.net\\/\\x\",\"browser_native_sd_url\":\"https:\\/\\/video-c.xx.fbcdn.net\\/nosize.mp4\""},
+        {"Host": "video-a.xx.fbcdn.net", "Method": "HEAD", "Headers": {"Content-Length": "123456"}},
+        {"Host": "video-b.xx.fbcdn.net", "Method": "HEAD", "Headers": {"Content-Length": "5555555"}},
+        {"Host": "video.xx.fbcdn.net", "Path": "/only-sd.mp4", "Method": "HEAD", "Status": 403},
+        {"Host": "video.xx.fbcdn.net", "Path": "/same.mp4", "Method": "HEAD", "Status": 302, "Headers": {"Location": "https://video.xx.fbcdn.net/other.mp4", "Content-Length": "5"}},
+        {"Host": "video-c.xx.fbcdn.net", "Path": "/nosize.mp4", "Method": "HEAD", "Drop": true}
+      ],
+      "Requests": [
+        {"Path": "/api/facebook?url=https://www.facebook.com/share/r/abc/"},
+        {"Path": "/api/facebook?url=https://www.facebook.com/reel/1327232106279369/"},
+        {"Path": "/api/facebook?url=https://fb.watch/xyz/"},
+        {"Path": "/api/facebook?url=https://m.facebook.com/videos/twice"},
+        {"Path": "/api/facebook?url=https://www.facebook.com/malformed"}
+      ]
+    },
+    {
+      "Name": "yt-dlp",
+      "Upstream": [
+        {"Host": "www.facebook.com", "Path": "/reel/1/", "Status": 302, "Headers": {"Location": "/"}},
+        {"Host": "www.facebook.com", "Path": "/someone/videos/7/", "Status": 302, "Headers": {"Location": "https://m.facebook.com/home"}},
+        {"Host": "www.facebook.com", "Path": "/share/v/abc/", "Status": 307, "Headers": {"Location": "https://www.facebook.com/someone/other/9/?a=b&c=d%20e"}},
+        {"Host": "www.facebook.com", "Path": "/evil", "Text": "\"browser_native_hd_url\":\"https:\\/\\/evil.example\\/a.mp4\",\"browser_native_sd_url\":\"http:\\/\\/video.xx.fbcdn.net\\/a.mp4\""},
+        {"Host": "www.facebook.com", "Path": "/kosong", "Text": ""},
+        {"Host": "www.facebook.com", "Text": "<html>beranda</html>"},
+        {"Host": "m.facebook.com", "Text": "<html>beranda</html>"},
+        {"Host": "cdn.example.com", "Method": "HEAD", "Headers": {"Content-Length": "1536"}}
+      ],
+      "Programs": [
+        {"Name": "yt-dlp", "Args": "/reel/1/$", "Script": "cat <<'END'\n{\"id\": \"1\", \"thumbnail\": \"https://cdn.example.com/thumb.jpg?a=1&b=2\", \"formats\": [{\"format_id\": \"sd\", \"ext\": \"mp4\", \"url\": \"https://cdn.example.com/sd.mp4?a=1&b=2\", \"height\": null, \"vcodec\": null, \"acodec\": null, \"filesize\": 1048576}, {\"format_id\": \"HD\", \"ext\": \"mp4\", \"url\": \"https://cdn.example.com/hd.mp4\", \"filesize\": null}, {\"format_id\": \"hd2\", \"ext\": \"mp4\", \"url\": \"https://cdn.example.com/hd.mp4\", \"filesize\": 5}, {\"format_id\": \"1\", \"ext\": \"mp4\", \"url\": \"https://cdn.example.com/tall.mp4\", \"height\": 720, \"filesize\": 2147483648}, {\"format_id\": \"2\", \"ext\": \"mp4\", \"url\": \"http://cdn.example.com/small.mp4\", \"height\": 719, \"filesize\": -5}, {\"format_id\": \"3v\", \"ext\": \"mp4\", \"url\": \"https://cdn.example.com/silent.mp4\", \"acodec\": \"none\"}, {\"format_id\": \"4a\", \"ext\": \"m4a\", \"url\": \"https://cdn.example.com/audio.m4a\", \"vcodec\": \"none\"}, {\"format_id\": \"5\", \"ext\": \"mp4\", \"url\": \"rtmp://cdn.example.com/x\"}, null]}\nEND"},
+        {"Name": "yt-dlp", "Args": "(/someone/videos/7/|/someone/other/9/\\?a=b&c=d%20e|/evil|/kosong|\\.com/?)$", "Script": "echo 'WARNING: login required for more' >&2; echo '{\"thumbnail\": null, \"formats\": [{\"ext\": \"mp4\", \"url\": \"https://cdn.example.com/a.mp4\"}]}'"}
+      ],
+      "Requests": [
+        {"Path": "/api/facebook?url=https://www.facebook.com/reel/1/"},
+        {"Path": "/api/facebook?url=https://www.facebook.com/someone/videos/7/"},
+        {"Path": "/api/facebook?url=https://www.facebook.com/share/v/abc/"},
+        {"Path": "/api/facebook?url=https://www.facebook.com/evil"},
+        {"Path": "/api/facebook?url=https://www.facebook.com/kosong"},
+        {"Path": "/api/facebook?url=https://www.facebook.com"},
+        {"Path": "/api/facebook?url=%20https://WWW.Facebook.com:443%20"},
+        {"Path": "/api/facebook?url=https://WWW.Facebook.com/kosong%C2%A0"}
+      ]
+    },
+    {
+      "Name": "posts",
+      "Upstream": [
+        {"Host": "www.facebook.com", "Path": "/story.php", "Query": {"story_fbid": "1711555837006452"}, "File": "facebook/album.html"},
+        {"Host": "www.facebook.com", "Path": "/groups/1234567/permalink/1711555837006453/", "File": "facebook/long-album.html"},
+        {"Host": "www.facebook.com", "Path": "/kucing/posts/1711555837006454/", "File": "facebook/video-post.html"},
+        {"Host": "www.facebook.com", "Path": "/permalink.php", "File": "facebook/single.html"},
+        {"Host": "www.facebook.com", "Path": "/photo/", "File": "facebook/photo.html"},
+        {"Host": "www.facebook.com", "Path": "/photo.php", "File": "facebook/photo.html"},
+        {"Host": "www.facebook.com", "Path": "/NASA/photos/a.123456789/1711533607008675/", "File": "facebook/photo.html"},
+        {"Host": "www.facebook.com", "Path": "/NASA/photos/a.123456789/1711533607000000/", "File": "facebook/photo.html"},
+        {"Host": "www.facebook.com", "Path": "/NASA/photos/", "File": "facebook/photo.html"},
+        {"Host": "www.facebook.com", "Path": "/NASA/posts/pfbid02BkPXTGsUbD5sLL", "File": "facebook/pfbid.html"},
+        {"Host": "www.facebook.com", "Path": "/NASA/posts/1711555837000000", "File": "facebook/album.html"},
+        {"Host": "video.xx.fbcdn.net", "Method": "HEAD", "Headers": {"Content-Length": "2048"}}
+      ],
+      "Requests": [
+        {"Path": "/api/facebook?url=https://www.facebook.com/story.php?story_fbid=1711555837006452%26id=100044561550831"},
+        {"Path": "/api/facebook?url=https://www.facebook.com/groups/1234567/permalink/1711555837006453/"},
+        {"Path": "/api/facebook?url=https://www.facebook.com/kucing/posts/1711555837006454/"},
+        {"Path": "/api/facebook?url=https://www.facebook.com/permalink.php?story_fbid=1711555837006455%26id=100044561550831"},
+        {"Path": "/api/facebook?url=https://www.facebook.com/photo/?fbid=1711533607008675%26set=pcb.1711555837006452"},
+        {"Path": "/api/facebook?url=https://www.facebook.com/photo.php?fbid=1711533607008676"},
+        {"Path": "/api/facebook?url=https://www.facebook.com/photo.php?fbid="},
+        {"Path": "/api/facebook?url=https://www.facebook.com/NASA/photos/a.123456789/1711533607008675/"},
+        {"Path": "/api/facebook?url=https://www.facebook.com/NASA/photos/a.123456789/1711533607000000/"},
+        {"Path": "/api/facebook?url=https://www.facebook.com/NASA/photos/"},
+        {"Path": "/api/facebook?url=https://www.facebook.com/NASA/posts/pfbid02BkPXTGsUbD5sLL"},
+        {"Path": "/api/facebook?url=https://www.facebook.com/NASA/posts/1711555837000000"}
+      ]
+    },
+    {
+      "Name": "the photo page of a post",
+      "Upstream": [
+        {"Host": "www.facebook.com", "Path": "/permalink.php", "File": "facebook/single.html"},
+        {"Host": "www.facebook.com", "Path": "/photo/", "Times": 1, "Status": 500},
+        {"Host": "www.facebook.com", "Path": "/photo/", "Times": 1, "Text": "<html></html>"},
+        {"Host": "www.facebook.com", "Path": "/photo/", "Text": "<script type=\"application/json\">{\"__typename\":\"Photo\",\"id\":\"1711533607008675\",\"image\":{\"uri\":\"https://scontent.xx.fbcdn.net/75-100.jpg\",\"width\":100,\"height\":100}}</script>"}
+      ],
+      "Requests": [
+        {"Name": "broken", "Path": "/api/facebook?url=https://www.facebook.com/permalink.php?story_fbid=1711555837006455"},
+        {"Name": "without a photo", "Path": "/api/facebook?url=https://www.facebook.com/permalink.php?story_fbid=1711555837006455"},
+        {"Name": "with a smaller photo", "Path": "/api/facebook?url=https://www.facebook.com/permalink.php?story_fbid=1711555837006455"}
+      ]
+    },
+    {
+      "Name": "login page",
+      "Upstream": [
+        {"Host": "www.facebook.com", "Path": "/share/p/post/", "Status": 302, "Headers": {"Location": "https://www.facebook.com/login/?next=https%3A%2F%2FWWW.facebook.com%2Fstory.php%3Fstory_fbid%3D1711555837006452%26id%3D1000&rdid=x"}},
+        {"Host": "www.facebook.com", "Path": "/share/p/evil/", "Status": 302, "Headers": {"Location": "https://www.facebook.com/login.php?next=https%3A%2F%2Fevil.example%2Fstory.php"}},
+        {"Host": "www.facebook.com", "Path": "/share/p/file/", "Status": 302, "Headers": {"Location": "https://www.facebook.com/login?next=file%3A%2F%2F%2Fetc%2Fpasswd"}},
+        {"Host": "www.facebook.com", "Path": "/share/p/relative/", "Status": 302, "Headers": {"Location": "https://www.facebook.com/LOGIN/?next=%2Fstory.php%3Fstory_fbid%3D1711555837006452"}},
+        {"Host": "www.facebook.com", "Path": "/share/p/empty/", "Status": 302, "Headers": {"Location": "https://www.facebook.com/login/?next="}},
+        {"Host": "www.facebook.com", "Path": "/share/p/user/", "Status": 302, "Headers": {"Location": "https://www.facebook.com/login/?next=https%3A%2F%2Fuser%3Apass%40www.facebook.com%2Fstory.php%3Fstory_fbid%3D1711555837006452"}},
+        {"Host": "www.facebook.com", "Path": "/share/p/again/", "Status": 302, "Headers": {"Location": "https://www.facebook.com/login/?next=https%3A%2F%2Fwww.facebook.com%2Fgone%2Fposts%2F1711555837006452"}},
+        {"Host": "www.facebook.com", "Path": "/gone/posts/1711555837006452", "Status": 404},
+        {"Host": "www.facebook.com", "Path": "/reel/959282120454830/", "Status": 302, "Headers": {"Location": "https://www.facebook.com/login/?next=https%3A%2F%2Fwww.facebook.com%2Freel%2F"}},
+        {"Host": "www.facebook.com", "Path": "/reel/", "Text": "<html>reels</html>"},
+        {"Host": "www.facebook.com", "Path": "/story.php", "File": "facebook/album.html"},
+        {"Host": "www.facebook.com", "File": "facebook/album.html"}
+      ],
+      "Programs": [
+        {"Name": "yt-dlp", "Args": ".", "Script": "echo 'ERROR: [facebook] 1: No video found; please report this issue' >&2; exit 1"}
+      ],
+      "Requests": [
+        {"Path": "/api/facebook?url=https://www.facebook.com/share/p/post/"},
+        {"Path": "/api/facebook?url=https://www.facebook.com/share/p/evil/"},
+        {"Path": "/api/facebook?url=https://www.facebook.com/share/p/file/"},
+        {"Path": "/api/facebook?url=https://www.facebook.com/share/p/relative/"},
+        {"Path": "/api/facebook?url=https://www.facebook.com/share/p/empty/"},
+        {"Path": "/api/facebook?url=https://www.facebook.com/share/p/user/"},
+        {"Path": "/api/facebook?url=https://www.facebook.com/share/p/again/"},
+        {"Path": "/api/facebook?url=https://www.facebook.com/reel/959282120454830/"}
+      ]
+    },
+    {
+      "Name": "Facebook refuses",
+      "Upstream": [
+        {"Host": "www.facebook.com", "Path": "/reel/403/", "Status": 403, "Text": "x"},
+        {"Host": "www.facebook.com", "Path": "/reel/429/", "Status": 429},
+        {"Host": "www.facebook.com", "Path": "/reel/500/", "Status": 500, "Headers": {"Connection": "close"}},
+        {"Host": "www.facebook.com", "Path": "/reel/600/", "Drop": true},
+        {"Host": "www.facebook.com", "Path": "/reel/700/", "Status": 302, "Headers": {"Location": "https://example.com/"}},
+        {"Host": "www.facebook.com", "Path": "/reel/800/", "Status": 302},
+        {"Host": "www.facebook.com", "Path": "/reel/900/", "Status": 302, "Headers": {"Location": "/reel/900/"}},
+        {"Host": "www.facebook.com", "Path": "/reel/950/", "Size": 5242881},
+        {"Host": "www.facebook.com", "Path": "/NASA/posts/1711555837000000", "Status": 400},
+        {"Host": "www.facebook.com", "Text": "<html></html>"}
+      ],
+      "Programs": [
+        {"Name": "yt-dlp", "Args": "/reel/403/$", "Script": "printf 'WARNING: [facebook] impersonation unavailable\\nERROR: [facebook] 1: This video is age-restricted and requires authentication. Use --cookies\\n' >&2; exit 1"},
+        {"Name": "yt-dlp", "Args": "/reel/429/$", "Script": "echo 'ERROR: [facebook] 1: No video formats found!' >&2; exit 1"},
+        {"Name": "yt-dlp", "Args": "/reel/500/$", "Script": "echo 'ERROR: [facebook] Cannot parse data' >&2; exit 1"},
+        {"Name": "yt-dlp", "Args": "/reel/600/$", "Script": "echo '<html>'"},
+        {"Name": "yt-dlp", "Args": "/reel/700/$", "Script": "exit 0"},
+        {"Name": "yt-dlp", "Args": "/reel/800/$", "Script": "echo null"},
+        {"Name": "yt-dlp", "Args": "/reel/900/$", "Script": "echo '{\"formats\": \"x\", \"images\": [{\"url\": \"https://evil.example/x.jpg\"}]}'"},
+        {"Name": "yt-dlp", "Args": "/reel/950/$", "Script": "echo '[1]'"},
+        {"Name": "yt-dlp", "Args": "/reel/960/$", "Script": "echo '{\"formats\": []}'; echo 'ERROR: Login Required' >&2; exit 2"},
+        {"Name": "yt-dlp", "Args": "/reel/970/$", "Script": "head -c 10485761 /dev/zero"}
+      ],
+      "Requests": [
+        {"Path": "/api/facebook?url=https://www.facebook.com/reel/403/"},
+        {"Path": "/api/facebook?url=https://www.facebook.com/reel/429/"},
+        {"Path": "/api/facebook?url=https://www.facebook.com/reel/500/"},
+        {"Path": "/api/facebook?url=https://www.facebook.com/reel/600/"},
+        {"Path": "/api/facebook?url=https://www.facebook.com/reel/700/"},
+        {"Path": "/api/facebook?url=https://www.facebook.com/reel/800/"},
+        {"Path": "/api/facebook?url=https://www.facebook.com/reel/900/"},
+        {"Path": "/api/facebook?url=https://www.facebook.com/reel/950/"},
+        {"Path": "/api/facebook?url=https://www.facebook.com/reel/960/"},
+        {"Path": "/api/facebook?url=https://www.facebook.com/reel/970/"},
+        {"Path": "/api/facebook?url=https://www.facebook.com/NASA/posts/1711555837000000"}
+      ]
+    },
+    {
+      "Name": "invalid parameters",
+      "Requests": [
+        {"Path": "/api/facebook"},
+        {"Path": "/api/facebook/"},
+        {"Path": "/api/facebook/other"},
+        {"Path": "/api/facebook", "Method": "HEAD"},
+        {"Path": "/api/facebook?url=https://www.facebook.com/reel/1/", "Method": "HEAD"},
+        {"Path": "/api/facebook?url=https://google.com", "Method": "HEAD"},
+        {"Path": "/api/facebook", "Method": "POST"},
+        {"Path": "/api/facebook?url="},
+        {"Path": "/api/facebook?url=%C2%A0"},
+        {"Path": "/api/facebook?url=https://google.com"},
+        {"Path": "/api/facebook?url=https://facebook.com.evil.example/reel/1"},
+        {"Path": "/api/facebook?url=ftp://www.facebook.com/reel/1"},
+        {"Path": "/api/facebook?url=https://user:pass@www.facebook.com/reel/1/"},
+        {"Path": "/api/facebook?url=https://www.facebook.com:8443/reel/1/"},
+        {"Path": "/api/facebook?url=%3Chttps://www.facebook.com/reel/1/%3E"},
+        {"Path": "/api/facebook?url=%5Bx%5D(https://www.facebook.com/reel/1/)"},
+        {"Path": "/api/facebook?url=www.facebook.com/reel/1/"},
+        {"Path": "/api/facebook?url=https://fb.gg/a&url=https://fb.gg/b"}
+      ]
+    }
+  ]
+}

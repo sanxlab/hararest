@@ -1,0 +1,14 @@
+{
+  "Env": {"RULE34_USER_ID": " 12345 ", "RULE34_API_KEY": "fixture-key", "RULE34_API_URL": " https://mirror.test/api//index.php/ "},
+  "Scenarios": [
+    {
+      "Name": "a mirror",
+      "Upstream": [
+        {"Host": "mirror.test", "Path": "*", "JSON": [{"id": 101, "tags": "sample_tag other_tag", "file_url": "https://img.test/sample.jpg", "score": 12, "hash": "00ff", "parent_id": 0, "has_notes": false, "source": "", "ratio": 1.5}, {"id": 102, "tags": "sample_tag é 🎵 <b> & \" \\ /", "file_url": null, "nested": {"b": [], "a": {}}}]}
+      ],
+      "Requests": [
+        {"Name": "rule34", "Path": "/api/nsfw/rule34?tags=sample_tag"}
+      ]
+    }
+  ]
+}

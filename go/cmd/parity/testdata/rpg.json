@@ -1,0 +1,153 @@
+{
+  "Env": {"RPG_UPSTREAM_URL": "http://bot.example.com", "RPG_GATEWAY_SECRET": "ssssssssssssssssssssssssssssssssssssssss"},
+  "Scenarios": [
+    {
+      "Name": "website",
+      "Requests": [
+        {"Path": "/rpg"},
+        {"Path": "/rpg/"},
+        {"Path": "/rpg/", "Headers": {"X-API-Key": ""}},
+        {"Path": "/RPG/?ticket=1"},
+        {"Path": "/rpg//"},
+        {"Path": "/rpg/", "Method": "HEAD"},
+        {"Path": "/rpg/", "Headers": {"Range": "bytes=0-14"}},
+        {"Path": "/rpg/index.html"},
+        {"Path": "/rpg/game.js"},
+        {"Path": "/rpg/game.js", "Method": "HEAD"},
+        {"Path": "/rpg//game.js"},
+        {"Path": "/rpg/style.css?v=2"},
+        {"Path": "/rpg/assets/index.json"},
+        {"Path": "/rpg/assets%2Findex.json"},
+        {"Path": "/rpg/assets/v1/../index.json"},
+        {"Path": "/rpg/assets/manifest.json"},
+        {"Path": "/rpg/assets/README.md"},
+        {"Path": "/rpg/assets/provenance/char_003.json"},
+        {"Path": "/rpg/assets/v1/char_001.webp"},
+        {"Path": "/rpg/assets/v2/char_060.webp"},
+        {"Path": "/rpg/assets/v2/char_060.webp", "Method": "HEAD"}
+      ]
+    },
+    {
+      "Name": "parts and repeated visits",
+      "Requests": [
+        {"Path": "/rpg/assets/v1/char_001.webp", "Headers": {"Range": "bytes=0-3"}},
+        {"Path": "/rpg/assets/v1/char_001.webp", "Headers": {"Range": "bytes=-5"}},
+        {"Path": "/rpg/assets/v1/char_001.webp", "Headers": {"Range": "bytes=621000-"}},
+        {"Path": "/rpg/assets/v1/char_001.webp", "Headers": {"Range": "bytes=0-3", "If-Range": "Fri, 25 Dec 2009 00:00:00 GMT"}},
+        {"Path": "/rpg/assets/v1/char_001.webp", "Headers": {"If-Modified-Since": "Fri, 25 Dec 2099 00:00:00 GMT"}},
+        {"Path": "/rpg/assets/v1/char_001.webp", "Headers": {"If-Modified-Since": "Fri, 25 Dec 2009 00:00:00 GMT"}},
+        {"Path": "/rpg/game.js", "Headers": {"If-None-Match": "\"x\"", "If-Modified-Since": "Fri, 25 Dec 2099 00:00:00 GMT"}},
+        {"Path": "/rpg/game.js", "Headers": {"If-None-Match": "*"}}
+      ]
+    },
+    {
+      "Name": "hidden files",
+      "Requests": [
+        {"Path": "/rpg/nothing"},
+        {"Path": "/rpg/nothing?x=<y>"},
+        {"Path": "/rpg/Game.js"},
+        {"Path": "/rpg/game.js/"},
+        {"Path": "/rpg/game.js%00"},
+        {"Path": "/rpg/%ff"},
+        {"Path": "/rpg/assets/"},
+        {"Path": "/rpg/assets/v1/"},
+        {"Path": "/rpg/.env"},
+        {"Path": "/rpg/assets/.git/config"},
+        {"Path": "/rpg/..%2F..%2Fpackage.json"},
+        {"Path": "/rpg/%2e%2e/%2e%2e/package.json"},
+        {"Path": "/rpg/assets/../../../package.json"},
+        {"Path": "/rpg/../rpg/game.js"},
+        {"Path": "/rpg/game.js", "Method": "DELETE"},
+        {"Path": "/rpg/", "JSON": {}},
+        {"Path": "/rpgame"}
+      ]
+    },
+    {
+      "Name": "endpoints",
+      "Upstream": [
+        {"Host": "bot.example.com", "Path": "/rpg/api/profile", "Method": "GET", "JSON": {"csrf": "abc", "profile": {"shards": 1600}}, "Headers": {"Set-Cookie": "__Secure-hara_rpg=bbbb; Path=/rpg/api; HttpOnly; Secure; SameSite=Lax", "X-Private": "1"}},
+        {"Host": "bot.example.com", "Path": "/rpg/api/session/logout", "JSON": {"ok": true}, "Headers": {"Set-Cookie": "other=1"}},
+        {"Host": "bot.example.com", "Path": "/rpg/api/*", "JSON": {"name": "Arunika é ✦", "text": "<b> & \u2028", "revision": 9007199254740993}}
+      ],
+      "Requests": [
+        {"Path": "/rpg/api/profile", "Headers": {"Cookie": "a=1; __Secure-hara_rpg=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "X-API-Key": ""}},
+        {"Path": "/RPG/Api/profile"},
+        {"Path": "/rpg/api/catalog", "Headers": {"If-None-Match": "*"}},
+        {"Path": "/rpg/api/gacha/history", "Headers": {"Cookie": "__Secure-hara_rpg=short; hara_rpg_local=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"}},
+        {"Path": "/rpg/api/session/exchange", "JSON": {"ticket":"t","exchange_id":"e"}, "Headers": {"Origin": "https://game.example.com"}},
+        {"Path": "/rpg/api/session/logout", "JSON": {}, "Headers": {"Origin": "https://game.example.com", "X-CSRF-Token": "csrf", "X-RPG-Gateway": "mine"}},
+        {"Path": "/rpg/api/characters/train", "JSON": {"character_id":"char_001"}},
+        {"Path": "/rpg/api/characters/awaken", "JSON": {"character_id":"char_001"}},
+        {"Path": "/rpg/api/equipment/buy", "JSON": {"item_id":"blade_dawn"}},
+        {"Path": "/rpg/api/equipment/enhance", "JSON": {"item_id":"blade_dawn"}},
+        {"Path": "/rpg/api/battles", "JSON": {"stage":"é"}},
+        {"Path": "/rpg/api/battles/dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd/actions", "JSON": {"skill":1}},
+        {"Path": "/rpg/api/battles/dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd/retreat", "Method": "POST"},
+        {"Path": "/rpg/api/gacha/pulls", "Text": "count=10", "Headers": {"Content-Type": "application/x-www-form-urlencoded"}},
+        {"Path": "/rpg/api/party", "Method": "PUT", "JSON": {"party":["char_001"]}},
+        {"Path": "/rpg/api/equipment/equip", "Method": "PUT", "JSON": ["a"]}
+      ]
+    },
+    {
+      "Name": "other endpoints",
+      "Requests": [
+        {"Path": "/rpg/api"},
+        {"Path": "/rpg/api/"},
+        {"Path": "/rpg/api/signup", "JSON": {}},
+        {"Path": "/rpg/api/profile?"},
+        {"Path": "/rpg/api/profile?url=http://evil.example"},
+        {"Path": "/rpg/api/profile/"},
+        {"Path": "/rpg/api/Profile"},
+        {"Path": "/rpg/api/pro%66ile"},
+        {"Path": "/rpg/api/profile", "Method": "HEAD"},
+        {"Path": "/rpg/api/profile", "JSON": {}},
+        {"Path": "/rpg/api/party", "Method": "DELETE"},
+        {"Path": "/rpg/api/battles/not-an-id/actions", "JSON": {}},
+        {"Path": "/rpg/api/nothing", "Text": "{", "Headers": {"Content-Type": "application/json"}}
+      ]
+    },
+    {
+      "Name": "request bodies",
+      "Upstream": [{"Host": "bot.example.com", "JSON": {"ok": true}}],
+      "Requests": [
+        {"Path": "/rpg/api/battles", "Text": "{\"ticket\":\"private\",}", "Headers": {"Content-Type": "application/json"}},
+        {"Path": "/rpg/api/battles", "Text": "\"text\"", "Headers": {"Content-Type": "application/json"}},
+        {"Path": "/rpg/api/battles", "File": "rpg/16kb.json", "Headers": {"Content-Type": "application/json; charset=utf-8"}},
+        {"Path": "/rpg/api/battles", "File": "rpg/over16kb.json", "Headers": {"Content-Type": "application/json"}}
+      ]
+    },
+    {
+      "Name": "failures of the bot",
+      "Upstream": [
+        {"Host": "bot.example.com", "Body": "unauthorized", "Status": 401, "JSON": {"error": {"code": "session_expired", "message": "Masuk lagi."}}},
+        {"Host": "bot.example.com", "Body": "conflict", "Status": 409, "JSON": {"error": {"code": "revision"}}},
+        {"Host": "bot.example.com", "Body": "too many", "Status": 429, "JSON": {"error": {"code": "busy"}}, "Headers": {"Retry-After": "9"}},
+        {"Host": "bot.example.com", "Body": "internal", "Status": 500, "JSON": {"error": {"code": "internal"}}},
+        {"Host": "bot.example.com", "Body": "bad gateway", "Status": 502, "JSON": {"error": {"code": "gateway"}}},
+        {"Host": "bot.example.com", "Body": "timeout", "Status": 504, "JSON": {"error": {"code": "timeout"}}},
+        {"Host": "bot.example.com", "Body": "redirect", "Status": 302, "JSON": {}, "Headers": {"Location": "http://elsewhere.example.com/"}},
+        {"Host": "bot.example.com", "Body": "page", "Text": "<p>404</p>", "Headers": {"Content-Type": "text/html"}},
+        {"Host": "bot.example.com", "Body": "half", "Text": "{\"a\":", "Headers": {"Content-Type": "application/json"}},
+        {"Host": "bot.example.com", "Body": "nothing", "Headers": {"Content-Type": "application/json"}},
+        {"Host": "bot.example.com", "Body": "scalar", "Text": "null", "Headers": {"Content-Type": "application/json"}},
+        {"Host": "bot.example.com", "Body": "huge", "Size": 2097153, "Headers": {"Content-Type": "application/json"}},
+        {"Host": "bot.example.com", "Body": "dropped", "Drop": true}
+      ],
+      "Requests": [
+        {"Path": "/rpg/api/battles", "JSON": {"case": "unauthorized"}},
+        {"Path": "/rpg/api/battles", "JSON": {"case": "conflict"}},
+        {"Path": "/rpg/api/battles", "JSON": {"case": "too many"}},
+        {"Path": "/rpg/api/battles", "JSON": {"case": "internal"}},
+        {"Path": "/rpg/api/battles", "JSON": {"case": "bad gateway"}},
+        {"Path": "/rpg/api/battles", "JSON": {"case": "timeout"}},
+        {"Path": "/rpg/api/battles", "JSON": {"case": "redirect"}},
+        {"Path": "/rpg/api/battles", "JSON": {"case": "page"}},
+        {"Path": "/rpg/api/battles", "JSON": {"case": "half"}},
+        {"Path": "/rpg/api/battles", "JSON": {"case": "nothing"}},
+        {"Path": "/rpg/api/battles", "JSON": {"case": "scalar"}},
+        {"Path": "/rpg/api/battles", "JSON": {"case": "huge"}},
+        {"Path": "/rpg/api/battles", "JSON": {"case": "dropped"}}
+      ]
+    }
+  ]
+}

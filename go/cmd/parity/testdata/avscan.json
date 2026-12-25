@@ -1,0 +1,133 @@
+{
+  "Env": {"AVSCAN_PYTHON_SCRIPT": "/app/src/modules/avscan/avscan_scraper.py"},
+  "Scenarios": [
+    {
+      "Name": "pictures that reach the program", 
+      "Programs": [
+        {"Name": "python", "Args": "avscan_scraper", "Script": "file=$2; name=${file##*/}\ncase \"$(head -c 8 \"$file\" | tr -d ' ')\" in\nrate) echo '{\"status\":\"error\",\"message\":\"AVScan rate limit exceeded. Please try again later.\"}' >&2; exit 1;;\nslow) echo '{\"status\":\"error\",\"message\":\"AVScan connection failed: Read timed out.\"}' >&2; exit 1;;\ncorrupt) echo '{\"status\":\"error\",\"message\":\"Image data is too small or corrupt.\"}' >&2; exit 1;;\nblocked) echo '{\"status\":\"error\",\"message\":\"AVScan request was blocked by Cloudflare.\"}' >&2; exit 1;;\nlost) echo \"{\\\"status\\\":\\\"error\\\",\\\"message\\\":\\\"Image file not found: $file\\\"}\" >&2; exit 1;;\ntrace) printf 'Traceback (most recent call last):\\n  File \"/app/x.py\"\\nInvalid image\\n' >&2; exit 1;;\nsilent) exit 1;;\nhtml) echo '<html>';;\nnull) echo null;;\nnan) echo '{\"results\":[{\"video_code\":\"A\",\"best_similarity\":NaN,\"frames\":[]}]}';;\nmuch) head -c 11000000 /dev/zero;;\nnone) echo '{\"status\":\"ok\",\"results\":[]}';;\n*) sum=$(md5sum < \"$file\" | cut -c1-32)\nprintf '%s\\n' \"{\\\"status\\\": \\\"ok\\\", \\\"results\\\": [{\\\"video_code\\\": \\\"$# $1 ${name%%-*} ${name##*.} $sum\\\", \\\"best_similarity\\\": 100.0, \\\"best_timestamp\\\": \\\"00:01:02\\\", \\\"best_thumb\\\": \\\"https://avscan.cc/thumb/a.webp?x=1&y=<2>\\\", \\\"frames\\\": [{\\\"image_name\\\": \\\"ABC-1_00-01-02.jpg\\\", \\\"similarity\\\": 100.0, \\\"timestamp\\\": \\\"00:01:02\\\", \\\"thumb_url\\\": \\\"\\\\u732b/\\\"}, {\\\"image_name\\\": 7, \\\"similarity\\\": 1e-05, \\\"timestamp\\\": \\\"Cover\\\", \\\"thumb_url\\\": \\\"\\\"}], \\\"watch_urls\\\": {\\\"missav\\\": \\\"m\\\", \\\"javdb\\\": \\\"d\\\", \\\"javbus\\\": \\\"b\\\", \\\"avscan_direct\\\": \\\"a\\\"}}, {\\\"video_code\\\": \\\"\\\", \\\"best_similarity\\\": 0.0, \\\"best_timestamp\\\": \\\"--:--:--\\\", \\\"best_thumb\\\": \\\"\\\", \\\"frames\\\": [], \\\"watch_urls\\\": {\\\"missav\\\": \\\"\\\", \\\"javdb\\\": \\\"\\\", \\\"javbus\\\": \\\"\\\", \\\"avscan_direct\\\": \\\"\\\"}}]}\";;\nesac"}
+      ], 
+      "Ignore": {"requests": "the temporary file has a random name; the answer shows the arguments and the checksum of the file"}, 
+      "Upstream": [
+        {"Host": "pictures.example", "Path": "/ok.png", "Text": "downloaded                                                  "},
+        {"Host": "pictures.example", "Path": "/moved", "Status": 301, "Headers": {"Location": "//pictures.example/a/../ok.png?x#y"}}
+      ], 
+      "Requests": [
+        {"Method": "POST", "Path": "/api/avscan", "Headers": {"Content-Type": "image/png"}, "Text": "picture                                                     "},
+        {"Method": "POST", "Path": "/api/avscan", "Headers": {"Content-Type": "image/jpeg"}, "Text": "picture                                                     "},
+        {"Method": "POST", "Path": "/api/avscan", "Headers": {"Content-Type": "IMAGE/WEBP; a=b"}, "Text": "picture                                                     "},
+        {"Name": "rate", "Method": "POST", "Path": "/api/avscan?url=http://pictures.example/ok.png", "Headers": {"Content-Type": "image/png"}, "Text": "rate                                                        "},
+        {"Name": "slow", "Method": "POST", "Path": "/api/avscan?url=http://pictures.example/ok.png", "Headers": {"Content-Type": "image/png"}, "Text": "slow                                                        "},
+        {"Name": "corrupt", "Method": "POST", "Path": "/api/avscan?url=http://pictures.example/ok.png", "Headers": {"Content-Type": "image/png"}, "Text": "corrupt                                                     "},
+        {"Name": "blocked", "Method": "POST", "Path": "/api/avscan?url=http://pictures.example/ok.png", "Headers": {"Content-Type": "image/png"}, "Text": "blocked                                                     "},
+        {"Name": "lost", "Method": "POST", "Path": "/api/avscan?url=http://pictures.example/ok.png", "Headers": {"Content-Type": "image/png"}, "Text": "lost                                                        "},
+        {"Name": "trace", "Method": "POST", "Path": "/api/avscan?url=http://pictures.example/ok.png", "Headers": {"Content-Type": "image/png"}, "Text": "trace                                                       "},
+        {"Name": "silent", "Method": "POST", "Path": "/api/avscan?url=http://pictures.example/ok.png", "Headers": {"Content-Type": "image/png"}, "Text": "silent                                                      "},
+        {"Name": "html", "Method": "POST", "Path": "/api/avscan?url=http://pictures.example/ok.png", "Headers": {"Content-Type": "image/png"}, "Text": "html                                                        "},
+        {"Name": "nan", "Method": "POST", "Path": "/api/avscan?url=http://pictures.example/ok.png", "Headers": {"Content-Type": "image/png"}, "Text": "nan                                                         "},
+        {"Name": "much", "Method": "POST", "Path": "/api/avscan?url=http://pictures.example/ok.png", "Headers": {"Content-Type": "image/png"}, "Text": "much                                                        "},
+        {"Name": "none", "Method": "POST", "Path": "/api/avscan?url=http://pictures.example/ok.png", "Headers": {"Content-Type": "image/png"}, "Text": "none                                                        "},
+        {"Path": "/api/avscan?url=http://pictures.example/ok.png"},
+        {"Path": "/api/avscan?url=+http://pictures.example/moved+"},
+        {"Method": "POST", "Path": "/api/avscan?url=https://pictures.example/ok.png"},
+        {"Method": "POST", "Path": "/api/avscan?url=https://pictures.example/ok.png", "Headers": {"Content-Type": "image/png"}},
+        {"Method": "POST", "Path": "/api/avscan", "Headers": {"Content-Type": "application/json"}, "JSON": {"url": " http://pictures.example/ok.png\n"}},
+        {"Method": "POST", "Path": "/api/avscan?url=http://pictures.example/ok.png", "Headers": {"Content-Type": "application/json"}, "JSON": {"url": "http://other.example/"}}
+      ]
+    },
+    {
+      "Name": "downloads that fail", 
+      "Programs": [
+        {"Name": "python", "Args": "avscan_scraper", "Script": "file=$2; name=${file##*/}\ncase \"$(head -c 8 \"$file\" | tr -d ' ')\" in\nrate) echo '{\"status\":\"error\",\"message\":\"AVScan rate limit exceeded. Please try again later.\"}' >&2; exit 1;;\nslow) echo '{\"status\":\"error\",\"message\":\"AVScan connection failed: Read timed out.\"}' >&2; exit 1;;\ncorrupt) echo '{\"status\":\"error\",\"message\":\"Image data is too small or corrupt.\"}' >&2; exit 1;;\nblocked) echo '{\"status\":\"error\",\"message\":\"AVScan request was blocked by Cloudflare.\"}' >&2; exit 1;;\nlost) echo \"{\\\"status\\\":\\\"error\\\",\\\"message\\\":\\\"Image file not found: $file\\\"}\" >&2; exit 1;;\ntrace) printf 'Traceback (most recent call last):\\n  File \"/app/x.py\"\\nInvalid image\\n' >&2; exit 1;;\nsilent) exit 1;;\nhtml) echo '<html>';;\nnull) echo null;;\nnan) echo '{\"results\":[{\"video_code\":\"A\",\"best_similarity\":NaN,\"frames\":[]}]}';;\nmuch) head -c 11000000 /dev/zero;;\nnone) echo '{\"status\":\"ok\",\"results\":[]}';;\n*) sum=$(md5sum < \"$file\" | cut -c1-32)\nprintf '%s\\n' \"{\\\"status\\\": \\\"ok\\\", \\\"results\\\": [{\\\"video_code\\\": \\\"$# $1 ${name%%-*} ${name##*.} $sum\\\", \\\"best_similarity\\\": 100.0, \\\"best_timestamp\\\": \\\"00:01:02\\\", \\\"best_thumb\\\": \\\"https://avscan.cc/thumb/a.webp?x=1&y=<2>\\\", \\\"frames\\\": [{\\\"image_name\\\": \\\"ABC-1_00-01-02.jpg\\\", \\\"similarity\\\": 100.0, \\\"timestamp\\\": \\\"00:01:02\\\", \\\"thumb_url\\\": \\\"\\\\u732b/\\\"}, {\\\"image_name\\\": 7, \\\"similarity\\\": 1e-05, \\\"timestamp\\\": \\\"Cover\\\", \\\"thumb_url\\\": \\\"\\\"}], \\\"watch_urls\\\": {\\\"missav\\\": \\\"m\\\", \\\"javdb\\\": \\\"d\\\", \\\"javbus\\\": \\\"b\\\", \\\"avscan_direct\\\": \\\"a\\\"}}, {\\\"video_code\\\": \\\"\\\", \\\"best_similarity\\\": 0.0, \\\"best_timestamp\\\": \\\"--:--:--\\\", \\\"best_thumb\\\": \\\"\\\", \\\"frames\\\": [], \\\"watch_urls\\\": {\\\"missav\\\": \\\"\\\", \\\"javdb\\\": \\\"\\\", \\\"javbus\\\": \\\"\\\", \\\"avscan_direct\\\": \\\"\\\"}}]}\";;\nesac"}
+      ], 
+      "Upstream": [
+        {"Host": "pictures.example", "Path": "/tiny", "Text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},
+        {"Host": "pictures.example", "Path": "/empty", "Text": ""},
+        {"Host": "pictures.example", "Path": "/404", "Status": 404, "Text": "no                                                          "},
+        {"Host": "pictures.example", "Path": "/403", "Status": 403},
+        {"Host": "pictures.example", "Path": "/429", "Status": 429},
+        {"Host": "pictures.example", "Path": "/500", "Status": 500},
+        {"Host": "pictures.example", "Path": "/304", "Status": 304},
+        {"Host": "pictures.example", "Path": "/300", "Status": 300, "Headers": {"Location": "/tiny"}},
+        {"Host": "pictures.example", "Path": "/huge", "Size": 15728641},
+        {"Host": "pictures.example", "Path": "/nowhere", "Status": 302},
+        {"Host": "pictures.example", "Path": "/loop", "Status": 302, "Headers": {"Location": "/loop"}},
+        {"Host": "pictures.example", "Path": "/local", "Status": 302, "Headers": {"Location": "http://127.0.0.1:3000/health"}},
+        {"Host": "pictures.example", "Path": "/file", "Status": 302, "Headers": {"Location": "file:///etc/hostname"}},
+        {"Host": "pictures.example", "Path": "/port", "Status": 302, "Headers": {"Location": "http://pictures.example:8080/"}},
+        {"Host": "pictures.example", "Path": "/hop301", "Status": 301, "Headers": {"Location": "tiny"}},
+        {"Host": "pictures.example", "Path": "/hop302", "Status": 302, "Headers": {"Location": "tiny"}},
+        {"Host": "pictures.example", "Path": "/hop303", "Status": 303, "Headers": {"Location": "tiny"}},
+        {"Host": "pictures.example", "Path": "/hop307", "Status": 307, "Headers": {"Location": "tiny"}},
+        {"Host": "pictures.example", "Path": "/hop308", "Status": 308, "Headers": {"Location": "tiny"}}
+      ], 
+      "Requests": [
+        {"Path": "/api/avscan?url=http://pictures.example/tiny"},
+        {"Path": "/api/avscan?url=http://pictures.example/empty"},
+        {"Path": "/api/avscan?url=http://pictures.example/404"},
+        {"Path": "/api/avscan?url=http://pictures.example/403"},
+        {"Path": "/api/avscan?url=http://pictures.example/429"},
+        {"Path": "/api/avscan?url=http://pictures.example/500"},
+        {"Path": "/api/avscan?url=http://pictures.example/304"},
+        {"Path": "/api/avscan?url=http://pictures.example/300"},
+        {"Path": "/api/avscan?url=http://pictures.example/huge"},
+        {"Path": "/api/avscan?url=http://pictures.example/nowhere"},
+        {"Path": "/api/avscan?url=http://pictures.example/loop"},
+        {"Path": "/api/avscan?url=http://pictures.example/local"},
+        {"Path": "/api/avscan?url=http://pictures.example/file"},
+        {"Path": "/api/avscan?url=http://pictures.example/port"},
+        {"Path": "/api/avscan?url=http://pictures.example/hop301"},
+        {"Path": "/api/avscan?url=http://pictures.example/hop302"},
+        {"Path": "/api/avscan?url=http://pictures.example/hop303"},
+        {"Path": "/api/avscan?url=http://pictures.example/hop307"},
+        {"Path": "/api/avscan?url=http://pictures.example/hop308"}
+      ]
+    },
+    {
+      "Name": "the first connection drops", 
+      "Fresh": true, 
+      "Upstream": [
+        {"Host": "pictures.example", "Path": "", "Drop": true}
+      ], 
+      "Requests": [
+        {"Path": "/api/avscan?url=http://pictures.example/"}
+      ]
+    },
+    {
+      "Name": "invalid parameters", 
+      "Programs": [
+        {"Name": "python", "Args": "avscan_scraper", "Script": "file=$2; name=${file##*/}\ncase \"$(head -c 8 \"$file\" | tr -d ' ')\" in\nrate) echo '{\"status\":\"error\",\"message\":\"AVScan rate limit exceeded. Please try again later.\"}' >&2; exit 1;;\nslow) echo '{\"status\":\"error\",\"message\":\"AVScan connection failed: Read timed out.\"}' >&2; exit 1;;\ncorrupt) echo '{\"status\":\"error\",\"message\":\"Image data is too small or corrupt.\"}' >&2; exit 1;;\nblocked) echo '{\"status\":\"error\",\"message\":\"AVScan request was blocked by Cloudflare.\"}' >&2; exit 1;;\nlost) echo \"{\\\"status\\\":\\\"error\\\",\\\"message\\\":\\\"Image file not found: $file\\\"}\" >&2; exit 1;;\ntrace) printf 'Traceback (most recent call last):\\n  File \"/app/x.py\"\\nInvalid image\\n' >&2; exit 1;;\nsilent) exit 1;;\nhtml) echo '<html>';;\nnull) echo null;;\nnan) echo '{\"results\":[{\"video_code\":\"A\",\"best_similarity\":NaN,\"frames\":[]}]}';;\nmuch) head -c 11000000 /dev/zero;;\nnone) echo '{\"status\":\"ok\",\"results\":[]}';;\n*) sum=$(md5sum < \"$file\" | cut -c1-32)\nprintf '%s\\n' \"{\\\"status\\\": \\\"ok\\\", \\\"results\\\": [{\\\"video_code\\\": \\\"$# $1 ${name%%-*} ${name##*.} $sum\\\", \\\"best_similarity\\\": 100.0, \\\"best_timestamp\\\": \\\"00:01:02\\\", \\\"best_thumb\\\": \\\"https://avscan.cc/thumb/a.webp?x=1&y=<2>\\\", \\\"frames\\\": [{\\\"image_name\\\": \\\"ABC-1_00-01-02.jpg\\\", \\\"similarity\\\": 100.0, \\\"timestamp\\\": \\\"00:01:02\\\", \\\"thumb_url\\\": \\\"\\\\u732b/\\\"}, {\\\"image_name\\\": 7, \\\"similarity\\\": 1e-05, \\\"timestamp\\\": \\\"Cover\\\", \\\"thumb_url\\\": \\\"\\\"}], \\\"watch_urls\\\": {\\\"missav\\\": \\\"m\\\", \\\"javdb\\\": \\\"d\\\", \\\"javbus\\\": \\\"b\\\", \\\"avscan_direct\\\": \\\"a\\\"}}, {\\\"video_code\\\": \\\"\\\", \\\"best_similarity\\\": 0.0, \\\"best_timestamp\\\": \\\"--:--:--\\\", \\\"best_thumb\\\": \\\"\\\", \\\"frames\\\": [], \\\"watch_urls\\\": {\\\"missav\\\": \\\"\\\", \\\"javdb\\\": \\\"\\\", \\\"javbus\\\": \\\"\\\", \\\"avscan_direct\\\": \\\"\\\"}}]}\";;\nesac"}
+      ], 
+      "Requests": [
+        {"Path": "/api/avscan"},
+        {"Path": "/api/avscan?url="},
+        {"Path": "/api/avscan?url=+"},
+        {"Path": "/api/avscan?url=a&url=b"},
+        {"Path": "/api/avscan?url=x"},
+        {"Path": "/api/avscan?url=ftp://a.example/"},
+        {"Path": "/api/avscan?url=http://127.0.0.1/"},
+        {"Path": "/api/avscan?url=http://[::1]/"},
+        {"Path": "/api/avscan?url=http://u:p@a.example/"},
+        {"Path": "/api/avscan?url=http://a.example:81/"},
+        {"Path": "/api/avscan?link=http://a.example/"},
+        {"Path": "/api/avscan/other"},
+        {"Method": "POST", "Path": "/api/avscan"},
+        {"Method": "POST", "Path": "/api/avscan", "Headers": {"Content-Type": "image/png"}},
+        {"Method": "POST", "Path": "/api/avscan", "Headers": {"Content-Type": "image/png"}, "Text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},
+        {"Method": "POST", "Path": "/api/avscan", "Headers": {"Content-Type": "image/gif"}, "Text": "GIF89a                                                      "},
+        {"Method": "POST", "Path": "/api/avscan", "Headers": {"Content-Type": "text/plain"}, "Text": "http://a.example/"},
+        {"Name": "json 0", "Method": "POST", "Path": "/api/avscan", "Headers": {"Content-Type": "application/json"}, "Text": "{}"},
+        {"Name": "json 1", "Method": "POST", "Path": "/api/avscan", "Headers": {"Content-Type": "application/json"}, "Text": "{\"url\":\"\"}"},
+        {"Name": "json 2", "Method": "POST", "Path": "/api/avscan", "Headers": {"Content-Type": "application/json"}, "Text": "{\"url\":\" \"}"},
+        {"Name": "json 3", "Method": "POST", "Path": "/api/avscan", "Headers": {"Content-Type": "application/json"}, "Text": "{\"url\":5}"},
+        {"Name": "json 4", "Method": "POST", "Path": "/api/avscan", "Headers": {"Content-Type": "application/json"}, "Text": "{\"url\":null}"},
+        {"Name": "json 5", "Method": "POST", "Path": "/api/avscan", "Headers": {"Content-Type": "application/json"}, "Text": "{\"URL\":\"http://a.example/\"}"},
+        {"Name": "json 6", "Method": "POST", "Path": "/api/avscan", "Headers": {"Content-Type": "application/json"}, "Text": "[\"http://a.example/\"]"},
+        {"Name": "json 7", "Method": "POST", "Path": "/api/avscan", "Headers": {"Content-Type": "application/json"}, "Text": "{\"url\":"},
+        {"Name": "json 8", "Method": "POST", "Path": "/api/avscan", "Headers": {"Content-Type": "application/json"}, "Text": "\"http://a.example/\""},
+        {"Name": "json 9", "Method": "POST", "Path": "/api/avscan", "Headers": {"Content-Type": "application/json"}, "Text": "{\"url\":\"http://10.0.0.1/\"}"},
+        {"Method": "PUT", "Path": "/api/avscan", "Headers": {"Content-Type": "image/png"}, "Text": "picture                                                     "},
+        {"Method": "DELETE", "Path": "/api/avscan"}
+      ]
+    }
+  ]
+}

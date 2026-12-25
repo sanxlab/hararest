@@ -1,0 +1,29 @@
+{
+  "Scenarios": [
+    {
+      "Name": "answers without a provider",
+      "Ignore": {"timestamp": "clock", "uptime": "clock", "header Retry-After": "a job that is gone does not come back later"},
+      "Requests": [
+        {"Path": "/health"},
+        {"Path": "/HEALTH/"},
+        {"Path": "/health", "Method": "HEAD"},
+        {"Path": "/health", "Method": "POST"},
+        {"Path": "/nothing"},
+        {"Path": "/nothing/%2e%2e/x?y=<b>"},
+        {"Path": "/api"},
+        {"Path": "/api/nothing"},
+        {"Path": "/api/nothing", "Headers": {"X-API-Key": ""}},
+        {"Path": "/api/nothing", "Headers": {"X-API-Key": "wrong"}},
+        {"Path": "/health", "Headers": {"X-API-Key": ""}},
+        {"Path": "/api/jobs/zzz"},
+        {"Path": "/api/jobs/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+        {"Path": "/api/jobs/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/file"}
+      ]
+    },
+    {
+      "Name": "the date",
+      "Ignore": {"body": "clock"},
+      "Requests": [{"Path": "/"}]
+    }
+  ]
+}

@@ -1,0 +1,105 @@
+{
+  "Env": {"BRAVE_SEARCH_API_KEY": "fixture"},
+  "Scenarios": [
+    {
+      "Name": "results",
+      "Ignore": {"data.searchTime": "clock"},
+      "Upstream": [
+        {"Host": "api.search.brave.com", "Query": {"q": "none"}, "JSON": {"type": "search", "query": {"original": "none"}}},
+        {"Host": "api.search.brave.com", "Query": {"q": "null web"}, "JSON": {"web": null}},
+        {"Host": "api.search.brave.com", "Query": {"q": "odd web"}, "JSON": {"web": "text"}},
+        {"Host": "api.search.brave.com", "Query": {"q": "list"}, "JSON": []},
+        {"Host": "api.search.brave.com", "Query": {"q": "odd entries"}, "JSON": {"web": {"results": [
+          null, "text", 7, ["a"], {"title": "No address"}, {"url": "https://example.com/no-title"}, {"title": 1, "url": "https://example.com"},
+          {"title": "", "url": ""},
+          {"title": "Odd", "url": "https://example.com/odd", "description": 12.50, "thumbnail": "text"},
+          {"title": "Null", "url": "https://example.com/null", "description": null, "thumbnail": null},
+          {"title": "Null source", "url": "https://example.com/null-source", "description": "", "thumbnail": {"src": null}}
+        ]}}},
+        {"Host": "api.search.brave.com", "Path": "/res/v1/web/search", "Method": "GET", "JSON": {"type": "search", "web": {"type": "search", "results": [
+          {"title": "Kucing &amp; <strong>anjing</strong>", "url": "https:\/\/example.com\/kucing?a=1&b=2", "description": "Hewan \u2028 peliharaan \ud83d\ude3a", "thumbnail": {"src": "https:\/\/imgs.search.brave.com\/1.jpg", "original": "https://example.com/1.jpg"}, "language": "id"},
+          {"title": "Second", "url": "https://example.com/2", "description": "Two"},
+          {"title": "Third", "url": "https://example.com/3"},
+          {"title": "Fourth", "url": "https://example.com/4"},
+          {"title": "Fifth", "url": "https://example.com/5"},
+          {"title": "Sixth", "url": "https://example.com/6"}
+        ]}}}
+      ],
+      "Requests": [
+        {"Path": "/api/brave/search?q=kucing"},
+        {"Path": "/api/brave/search?q=kucing+%26+anjing*~'()!%22%3Cb%3E&num=2"},
+        {"Path": "/api/brave/search?q=%E7%8C%AB%20%F0%9F%98%BA&num=020"},
+        {"Path": "/api/brave/search?q=%zz%ff&num=1"},
+        {"Path": "/API/Brave/Search/?q=kucing&unknown=1"},
+        {"Path": "/api/brave/search?q=kucing", "Method": "HEAD"},
+        {"Path": "/api/brave/search?q=none"},
+        {"Path": "/api/brave/search?q=null+web"},
+        {"Path": "/api/brave/search?q=odd+web"},
+        {"Path": "/api/brave/search?q=list"},
+        {"Path": "/api/brave/search?q=odd+entries"},
+        {"Path": "/api/brave/search?q=odd+entries&num=2"}
+      ]
+    },
+    {
+      "Name": "failures of the provider",
+      "Upstream": [
+        {"Host": "api.search.brave.com", "Query": {"q": "400"}, "Status": 400, "JSON": {"error": {"detail": "secret detail"}}},
+        {"Host": "api.search.brave.com", "Query": {"q": "401"}, "Status": 401, "JSON": {"error": {"detail": "secret detail"}}},
+        {"Host": "api.search.brave.com", "Query": {"q": "403"}, "Status": 403, "Text": "no"},
+        {"Host": "api.search.brave.com", "Query": {"q": "404"}, "Status": 404},
+        {"Host": "api.search.brave.com", "Query": {"q": "429"}, "Status": 429, "Headers": {"Retry-After": "60"}, "JSON": {}},
+        {"Host": "api.search.brave.com", "Query": {"q": "500"}, "Status": 500, "Size": 6000000},
+        {"Host": "api.search.brave.com", "Query": {"q": "503"}, "Status": 503, "Text": "<html>"},
+        {"Host": "api.search.brave.com", "Query": {"q": "204"}, "Status": 204},
+        {"Host": "api.search.brave.com", "Query": {"q": "304"}, "Status": 304},
+        {"Host": "api.search.brave.com", "Query": {"q": "301"}, "Status": 301, "Headers": {"Location": "https://example.com/"}},
+        {"Host": "api.search.brave.com", "Query": {"q": "302"}, "Status": 302},
+        {"Host": "api.search.brave.com", "Query": {"q": "308"}, "Status": 308, "Headers": {"Location": "/elsewhere"}},
+        {"Host": "api.search.brave.com", "Query": {"q": "cut"}, "Headers": {"Content-Length": "100"}, "Text": "{\"web\":{}}"},
+        {"Host": "api.search.brave.com", "Query": {"q": "html"}, "Text": "<html>error</html>"},
+        {"Host": "api.search.brave.com", "Query": {"q": "empty"}, "Text": ""},
+        {"Host": "api.search.brave.com", "Query": {"q": "half"}, "Text": "{\"web\":{\"results\":["},
+        {"Host": "api.search.brave.com", "Query": {"q": "null"}, "JSON": null, "Text": "null"},
+        {"Host": "api.search.brave.com", "Query": {"q": "null results"}, "JSON": {"web": {"results": null}}},
+        {"Host": "api.search.brave.com", "Query": {"q": "odd results"}, "JSON": {"web": {"results": {"0": {}}}}},
+        {"Host": "api.search.brave.com", "Query": {"q": "large"}, "Size": 5242881}
+      ],
+      "Requests": [
+        {"Path": "/api/brave/search?q=400"}, {"Path": "/api/brave/search?q=401"}, {"Path": "/api/brave/search?q=403"},
+        {"Path": "/api/brave/search?q=404"}, {"Path": "/api/brave/search?q=429"}, {"Path": "/api/brave/search?q=500"},
+        {"Path": "/api/brave/search?q=503"}, {"Path": "/api/brave/search?q=204"}, {"Path": "/api/brave/search?q=304"},
+        {"Path": "/api/brave/search?q=301"}, {"Path": "/api/brave/search?q=302"}, {"Path": "/api/brave/search?q=308"},
+        {"Path": "/api/brave/search?q=cut"}, {"Path": "/api/brave/search?q=html"},
+        {"Path": "/api/brave/search?q=empty"}, {"Path": "/api/brave/search?q=half"}, {"Path": "/api/brave/search?q=null"},
+        {"Path": "/api/brave/search?q=null+results"}, {"Path": "/api/brave/search?q=odd+results"}, {"Path": "/api/brave/search?q=large"}
+      ]
+    },
+    {
+      "Name": "the first connection drops",
+      "Fresh": true,
+      "Upstream": [{"Host": "api.search.brave.com", "Drop": true}],
+      "Requests": [{"Path": "/api/brave/search?q=drop"}]
+    },
+    {
+      "Name": "invalid parameters",
+      "Requests": [
+        {"Path": "/api/brave"},
+        {"Path": "/api/brave/search"},
+        {"Path": "/api/brave/search?q="},
+        {"Path": "/api/brave/search?q=%20%09"},
+        {"Path": "/api/brave/search?q=a&q=b"},
+        {"Path": "/api/brave/search?q[]=a"},
+        {"Path": "/api/brave/search?q=test&num=21"},
+        {"Path": "/api/brave/search?q=test&num=0"},
+        {"Path": "/api/brave/search?q=test&num=-1"},
+        {"Path": "/api/brave/search?q=test&num=1.5"},
+        {"Path": "/api/brave/search?q=test&num=2cats"},
+        {"Path": "/api/brave/search?q=test&num=99999999999999999999"},
+        {"Path": "/api/brave/search?q=test&num="},
+        {"Path": "/api/brave/search?num=21"},
+        {"Path": "/api/brave/search?q=test", "Method": "POST"},
+        {"Path": "/api/brave/search?q=test", "Headers": {"X-API-Key": ""}}
+      ]
+    }
+  ]
+}

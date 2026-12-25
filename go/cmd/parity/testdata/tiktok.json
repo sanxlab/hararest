@@ -1,0 +1,225 @@
+{
+  "Scenarios": [
+    {
+      "Name": "download",
+      "Upstream": [
+        {"Host": "www.tikwm.com", "Path": "/api/", "Method": "POST", "Body": "video%2F1%3F", "JSON": {
+          "code": 0, "msg": "success", "processed_time": 0.4741, "data": {
+            "aweme_id": "7406432218231983366", "id": "7406432218231983366", "region": "ID", "title": "Kucing lucu \ud83d\ude3a \u00e9 & <b> \"kutip\" #fyp",
+            "cover": "https:\/\/p16-sign-sg.tiktokcdn.com\/cover.jpeg?x-expires=1&x-signature=a%3D", "origin_cover": "https:\/\/p16-sign-sg.tiktokcdn.com\/origin.webp",
+            "duration": 15, "play": "https:\/\/v16m.tiktokcdn.com\/play.mp4?a=0&b=1", "wmplay": "https:\/\/v16m.tiktokcdn.com\/mark.mp4", "size": 1234567, "wm_size": 2345678,
+            "music": "https:\/\/sf16.tiktokcdn.com\/music.mp3",
+            "music_info": {"id": "7406432251001506566", "title": "original sound - kucing", "play": "https:\/\/sf16.tiktokcdn.com\/music.mp3", "cover": "https:\/\/p16.tiktokcdn.com\/song.jpeg", "author": "Kucing", "original": true, "duration": 15, "album": ""},
+            "play_count": 123456, "digg_count": 2345, "comment_count": 67, "share_count": 89, "download_count": 12, "collect_count": 34, "create_time": 1724400000, "anchors": null, "is_ad": false,
+            "author": {"id": "6800000000000000001", "unique_id": "kucing.oren", "nickname": "Kucing Oren \ud83d\udc31", "avatar": "https:\/\/p16.tiktokcdn.com\/avatar.jpeg"}
+          }}},
+        {"Host": "www.tikwm.com", "Path": "/api/", "Method": "POST", "Body": "photo%2F2", "JSON": {
+          "code": 0, "msg": "success", "data": {
+            "id": "7406432218231983367", "region": "ID", "title": "", "cover": "https:\/\/p16.tiktokcdn.com\/cover.jpeg", "duration": 0, "size": 0, "play": "https:\/\/sf16.tiktokcdn.com\/song.mp3",
+            "images": ["https:\/\/p16.tiktokcdn.com\/1.jpeg?a=1&b=2", "https:\/\/p16.tiktokcdn.com\/2.jpeg"], "music": "https:\/\/sf16.tiktokcdn.com\/song.mp3",
+            "music_info": {"id": "1", "title": "Lagu", "cover": "", "author": "", "duration": 60},
+            "play_count": 1, "comment_count": 0, "share_count": 0, "download_count": 0, "create_time": 1724400001, "author": {"id": "2", "unique_id": "foto", "nickname": "", "avatar": ""}
+          }}},
+        {"Host": "www.tikwm.com", "Path": "/api/", "Method": "POST", "Body": "short%2F3", "JSON": {"code": 0, "data": {"id": "123", "images": [], "play": "video.mp4"}}},
+        {"Host": "www.tikwm.com", "Path": "/api/", "Method": "POST", "Body": "odd%2F4", "JSON": {
+          "code": 0.0, "data": {"id": 0, "video_id": 4503599627370496, "region": null, "title": false, "duration": "60", "size": 1.5, "play": null, "images": null, "music_info": {"id": null, "title": 5}, "author": {"id": 7}}}},
+        {"Host": "www.tikwm.com", "Path": "/api/", "Method": "POST", "Body": "bare%2F5", "JSON": {"code": 0, "data": {"id": "", "video_id": "", "music_info": [], "author": "x"}}},
+        {"Host": "www.tikwm.com", "Path": "/api/", "Method": "POST", "Body": "list%2F6", "JSON": {"code": 0, "data": []}}
+      ],
+      "Requests": [
+        {"Path": "/api/tiktok/download?url=https://www.tiktok.com/@kucing.oren/video/1?is_from_webapp=1%26sender_device=pc"},
+        {"Path": "/api/tiktok/download?url=https://www.tiktok.com/@kucing.oren/photo/2"},
+        {"Path": "/api/tiktok/download?url=https%3A%2F%2Fvt.tiktok.com%2Fshort%2F3%2F"},
+        {"Path": "/API/TikTok/Download/?url=https://m.tiktok.com/odd/4"},
+        {"Path": "/api/tiktok/download?url=https://tiktok.com/bare/5"},
+        {"Path": "/api/tiktok/download?url=https://tiktok.com/list/6"},
+        {"Path": "/api/tiktok/download?url=https://www.tiktok.com/@kucing.oren/video/1?x", "Method": "HEAD"},
+        {"Path": "/api/tiktok/download?url=https://www.tiktok.com/@kucing.oren/video/1?x", "Method": "POST"}
+      ]
+    },
+    {
+      "Name": "trending and search",
+      "Upstream": [
+        {"Host": "www.tikwm.com", "Path": "/api/feed/list", "Method": "POST", "Body": "region=US", "JSON": {"code": 0, "msg": "success", "data": [
+          {"video_id": "v1", "region": "US", "title": "Trending", "cover": "https:\/\/p16.tiktokcdn.com\/1.jpeg", "play": "https:\/\/v16.tiktokcdn.com\/1.mp4", "music_info": {}, "author": {}, "play_count": 5},
+          {"video_id": "v2", "title": "Album", "images": ["https:\/\/p16.tiktokcdn.com\/a.jpeg"], "music_info": {"title": "Lagu"}, "author": {"unique_id": "b"}},
+          "teks"
+        ]}},
+        {"Host": "www.tikwm.com", "Path": "/api/feed/list", "Method": "POST", "Body": "region=ID", "JSON": {"code": 0, "data": []}},
+        {"Host": "www.tikwm.com", "Path": "/api/feed/list", "Method": "POST", "Body": "region=XA", "JSON": {"code": 0, "data": {}}},
+        {"Host": "www.tikwm.com", "Path": "/api/feed/list", "Method": "POST", "Body": "region=XB", "JSON": {"code": 0, "data": [null]}},
+        {"Host": "www.tikwm.com", "Path": "/api/feed/search", "Method": "POST", "Body": "keywords=kucing%20lucu%20%F0%9F%90%B1&count=15&cursor=15%26count%3D9", "JSON": {"code": 0, "data": {"videos": [], "cursor": 30, "hasMore": false}}},
+        {"Host": "www.tikwm.com", "Path": "/api/feed/search", "Method": "POST", "Body": "keywords=kucing%20lucu%20%F0%9F%90%B1&count=15", "JSON": {"code": 0, "msg": "success", "data": {"videos": [
+          {"video_id": "v1", "region": "ID", "title": "Kucing", "duration": 9, "play": "https:\/\/v16.tiktokcdn.com\/1.mp4", "music_info": {"id": "1", "title": "Lagu"}, "author": {"id": "2", "unique_id": "c"}}
+        ], "cursor": 15, "hasMore": true}}},
+        {"Host": "www.tikwm.com", "Path": "/api/feed/search", "Method": "POST", "Body": "keywords=(a'b)*!~&", "JSON": {"code": 0, "data": {"videos": [], "cursor": null}}},
+        {"Host": "www.tikwm.com", "Path": "/api/feed/search", "Method": "POST", "Body": "keywords=daftar&", "JSON": {"code": 0, "data": []}},
+        {"Host": "www.tikwm.com", "Path": "/api/feed/search", "Method": "POST", "Body": "keywords=objek&", "JSON": {"code": 0, "data": {"videos": {"0": {}}}}}
+      ],
+      "Requests": [
+        {"Path": "/api/tiktok/trending"},
+        {"Path": "/api/tiktok/trending?region=us"},
+        {"Path": "/api/tiktok/trending?region=id"},
+        {"Path": "/api/tiktok/trending?region=xa"},
+        {"Path": "/api/tiktok/trending?region=xb"},
+        {"Path": "/api/tiktok/search?query=kucing+lucu%20%F0%9F%90%B1"},
+        {"Path": "/api/tiktok/search?query=kucing+lucu%20%F0%9F%90%B1&cursor=15%26count%3D9"},
+        {"Path": "/api/tiktok/search?query=(a'b)*!~"},
+        {"Path": "/api/tiktok/search?query=daftar"},
+        {"Path": "/api/tiktok/search?query=objek"}
+      ]
+    },
+    {
+      "Name": "TikWM fails",
+      "Upstream": [
+        {"Host": "www.tikwm.com", "Body": "status%2F403", "Status": 403, "Text": "Forbidden"},
+        {"Host": "www.tikwm.com", "Body": "status%2F404", "Status": 404, "Text": "Not Found"},
+        {"Host": "www.tikwm.com", "Body": "status%2F429", "Status": 429, "JSON": {"code": -1, "msg": "Free Api Limit: 1 request/second."}},
+        {"Host": "www.tikwm.com", "Body": "status%2F500", "Status": 500, "Text": ""},
+        {"Host": "www.tikwm.com", "Body": "status%2F302", "Status": 302, "Headers": {"Location": "https://www.tikwm.com/elsewhere"}},
+        {"Host": "www.tikwm.com", "Body": "dropped", "Drop": true},
+        {"Host": "www.tikwm.com", "Body": "html", "Text": "<html>Just a moment...</html>"},
+        {"Host": "www.tikwm.com", "Body": "truncated", "Text": "{\"code\":0,\"data\":{\"id\":\"1\""},
+        {"Host": "www.tikwm.com", "Body": "trailing", "Text": "{\"code\":0,\"data\":{\"id\":\"1\"}} <!-- cached -->"},
+        {"Host": "www.tikwm.com", "Body": "empty", "Text": ""},
+        {"Host": "www.tikwm.com", "Body": "refused", "JSON": {"code": -1, "msg": "Url parsing is failed! Please check url."}},
+        {"Host": "www.tikwm.com", "Body": "textcode", "JSON": {"code": "0", "data": {"id": "1"}}},
+        {"Host": "www.tikwm.com", "Body": "nothing", "JSON": {"code": 0, "data": null}},
+        {"Host": "www.tikwm.com", "Body": "null", "JSON": null, "Text": "null"},
+        {"Host": "www.tikwm.com", "Body": "large", "Size": 5242881},
+        {"Host": "www.tikwm.com", "Path": "/api/feed/search", "Body": "keywords=tantangan", "Status": 403, "Headers": {"Cf-Mitigated": "challenge"}, "Text": "<title>Just a moment...</title>"},
+        {"Host": "www.tikwm.com", "Path": "/api/feed/search", "Body": "keywords=ditolak", "Status": 403, "Text": "Forbidden"},
+        {"Host": "www.tikwm.com", "Path": "/api/feed/search", "Body": "keywords=putus", "Drop": true},
+        {"Host": "www.tikwm.com", "Path": "/api/feed/list", "Body": "region=XC", "Status": 403, "Headers": {"Cf-Mitigated": "challenge"}},
+        {"Host": "www.tikwm.com", "Path": "/api/feed/list", "Body": "region=XD", "Status": 503}
+      ],
+      "Requests": [
+        {"Path": "/api/tiktok/download?url=https://tiktok.com/status/403"},
+        {"Path": "/api/tiktok/download?url=https://tiktok.com/status/404"},
+        {"Path": "/api/tiktok/download?url=https://tiktok.com/status/429"},
+        {"Path": "/api/tiktok/download?url=https://tiktok.com/status/500"},
+        {"Path": "/api/tiktok/download?url=https://tiktok.com/status/302"},
+        {"Path": "/api/tiktok/download?url=https://tiktok.com/dropped"},
+        {"Path": "/api/tiktok/download?url=https://tiktok.com/html"},
+        {"Path": "/api/tiktok/download?url=https://tiktok.com/truncated"},
+        {"Path": "/api/tiktok/download?url=https://tiktok.com/trailing"},
+        {"Path": "/api/tiktok/download?url=https://tiktok.com/empty"},
+        {"Path": "/api/tiktok/download?url=https://tiktok.com/refused"},
+        {"Path": "/api/tiktok/download?url=https://tiktok.com/textcode"},
+        {"Path": "/api/tiktok/download?url=https://tiktok.com/nothing"},
+        {"Path": "/api/tiktok/download?url=https://tiktok.com/null"},
+        {"Path": "/api/tiktok/download?url=https://tiktok.com/large"},
+        {"Path": "/api/tiktok/search?query=tantangan"},
+        {"Path": "/api/tiktok/search?query=ditolak"},
+        {"Path": "/api/tiktok/search?query=putus"},
+        {"Path": "/api/tiktok/trending?region=XC"},
+        {"Path": "/api/tiktok/trending?region=XD"}
+      ]
+    },
+    {
+      "Name": "profile",
+      "Upstream": [
+        {"Host": "www.tiktok.com", "Path": "/embed/@kucing.oren", "File": "tiktok/embed.html"},
+        {"Host": "www.tiktok.com", "Path": "/embed/@pindah", "Status": 302, "Headers": {"Location": "/embed/@kucing.oren?moved=1"}},
+        {"Host": "www.tiktok.com", "Path": "/embed/@kosong", "File": "tiktok/embed-empty.html"},
+        {"Host": "www.tiktok.com", "Path": "/embed/@tidak.ada", "Status": 404, "Text": "not found"},
+        {"Host": "www.tiktok.com", "Path": "/embed/@salah", "Status": 400}
+      ],
+      "Programs": [
+        {"Name": "yt-dlp", "Args": "--playlist-items 1:16 .*@kucing\\.oren$", "Script": "cat /work/cmd/parity/testdata/tiktok/posts.jsonl"},
+        {"Name": "yt-dlp", "Args": "--playlist-items 16:31 .*@kucing\\.oren$", "Script": "head -n 4 /work/cmd/parity/testdata/tiktok/posts.jsonl"},
+        {"Name": "yt-dlp", "Args": "--playlist-items 31:46 .*@kucing\\.oren$", "Script": "exit 0"},
+        {"Name": "yt-dlp", "Args": "--playlist-items (136:151|151:166) .*@kucing\\.oren$", "Script": "cat /work/cmd/parity/testdata/tiktok/posts.jsonl"},
+        {"Name": "yt-dlp", "Args": "@pindah$", "Script": "cat /work/cmd/parity/testdata/tiktok/odd-posts.jsonl"}
+      ],
+      "Requests": [
+        {"Path": "/api/tiktok/user?username=kucing.oren"},
+        {"Path": "/api/tiktok/user?username=%20@Kucing.OREN%C2%A0&cursor=15"},
+        {"Path": "/api/tiktok/user?username=kucing.oren&cursor=030"},
+        {"Path": "/api/tiktok/user?username=kucing.oren&cursor=135"},
+        {"Path": "/api/tiktok/user?username=kucing.oren&cursor=150"},
+        {"Path": "/api/tiktok/user?username=pindah"},
+        {"Path": "/api/tiktok/user?username=kosong"},
+        {"Path": "/api/tiktok/user?username=kosong&cursor=15"},
+        {"Path": "/api/tiktok/user?username=tidak.ada"},
+        {"Path": "/api/tiktok/user?username=salah"}
+      ]
+    },
+    {
+      "Name": "profile when TikTok refuses",
+      "Upstream": [
+        {"Host": "www.tiktok.com", "Path": "/embed/@kucing.oren", "File": "tiktok/embed.html"},
+        {"Host": "www.tiktok.com", "Path": "/embed/@sebagian", "File": "tiktok/embed.html"},
+        {"Host": "www.tiktok.com", "Path": "/embed/@nanti_ada", "Status": 429, "Times": 1},
+        {"Host": "www.tiktok.com", "Path": "/embed/@nanti_ada", "File": "tiktok/embed.html"},
+        {"Host": "www.tiktok.com", "Path": "/embed/@nanti_hilang", "Status": 503, "Times": 1},
+        {"Host": "www.tiktok.com", "Path": "/embed/@nanti_hilang", "Status": 400},
+        {"Host": "www.tiktok.com", "Path": "/embed/@ditolak", "Status": 403, "Headers": {"Connection": "close"}},
+        {"Host": "www.tiktok.com", "Path": "/embed/@putus", "Drop": true},
+        {"Host": "www.tiktok.com", "Path": "/embed/@tantangan", "Text": "<html>_wafchallengeid</html>"},
+        {"Host": "www.tiktok.com", "Path": "/embed/@rusak", "Text": "<script id=\"__FRONTITY_CONNECT_STATE__\">{oops</script>"},
+        {"Host": "www.tiktok.com", "Path": "/embed/@null", "Text": "<script id=\"__FRONTITY_CONNECT_STATE__\">null</script>"},
+        {"Host": "www.tiktok.com", "Path": "/embed/@tanpa_daftar", "Text": "<script id=\"__FRONTITY_CONNECT_STATE__\">{\"source\":{\"data\":{\"a\":null,\"b\":{\"videoList\":\"x\"}}}}</script>"},
+        {"Host": "www.tiktok.com", "Path": "/embed/@keluar", "Status": 301, "Headers": {"Location": "https://example.com/"}}
+      ],
+      "Programs": [
+        {"Name": "yt-dlp", "Args": "@sebagian$", "Script": "head -n 6 /work/cmd/parity/testdata/tiktok/posts.jsonl; printf '{\"id\": \"22\", \"tit'; echo 'ERROR: HTTP Error 429' >&2; exit 1"},
+        {"Name": "yt-dlp", "Args": "@(tantangan|rusak|null|tanpa_daftar|keluar)$", "Script": "head -n 2 /work/cmd/parity/testdata/tiktok/posts.jsonl"},
+        {"Name": "yt-dlp", "Args": ".", "Script": "echo 'ERROR: [tiktok:user] HTTP Error 403: Forbidden' >&2; exit 1"}
+      ],
+      "Requests": [
+        {"Path": "/api/tiktok/user?username=kucing.oren"},
+        {"Path": "/api/tiktok/user?username=kucing.oren&cursor=15"},
+        {"Path": "/api/tiktok/user?username=sebagian&cursor=15"},
+        {"Path": "/api/tiktok/user?username=nanti_ada"},
+        {"Path": "/api/tiktok/user?username=nanti_hilang"},
+        {"Path": "/api/tiktok/user?username=ditolak"},
+        {"Path": "/api/tiktok/user?username=putus"},
+        {"Path": "/api/tiktok/user?username=tantangan"},
+        {"Path": "/api/tiktok/user?username=rusak"},
+        {"Path": "/api/tiktok/user?username=null"},
+        {"Path": "/api/tiktok/user?username=tanpa_daftar"},
+        {"Path": "/api/tiktok/user?username=keluar"}
+      ]
+    },
+    {
+      "Name": "invalid parameters",
+      "Requests": [
+        {"Path": "/api/tiktok"},
+        {"Path": "/api/tiktok/other"},
+        {"Path": "/api/tiktok/download"},
+        {"Path": "/api/tiktok/download?url="},
+        {"Path": "/api/tiktok/download?url=tiktok.com/video/1"},
+        {"Path": "/api/tiktok/download?url=https://google.com/video/1"},
+        {"Path": "/api/tiktok/download?url=https://eviltiktok.com/video/1"},
+        {"Path": "/api/tiktok/download?url=https://tiktok.com/1&url=https://tiktok.com/2"},
+        {"Path": "/api/tiktok/trending?region=USA"},
+        {"Path": "/api/tiktok/trending?region=1D"},
+        {"Path": "/api/tiktok/trending?region="},
+        {"Path": "/api/tiktok/trending?url=https://google.com"},
+        {"Path": "/api/tiktok/search"},
+        {"Path": "/api/tiktok/search?query=%20"},
+        {"Path": "/api/tiktok/search?query=a&cursor=1&cursor=2"},
+        {"Path": "/api/tiktok/user"},
+        {"Path": "/api/tiktok/user?username=%20"},
+        {"Path": "/api/tiktok/user?username=@"},
+        {"Path": "/api/tiktok/user?username=@@a"},
+        {"Path": "/api/tiktok/user?username=@%20a"},
+        {"Path": "/api/tiktok/user?username=--exec%3Did"},
+        {"Path": "/api/tiktok/user?username=../admin"},
+        {"Path": "/api/tiktok/user?username=kucing%F0%9F%90%B1"},
+        {"Path": "/api/tiktok/user?username=a%0Ab"},
+        {"Path": "/api/tiktok/user?username=aaaaaaaaaaaaaaaaaaaaaaaaa"},
+        {"Path": "/api/tiktok/user?username=a&cursor=abc"},
+        {"Path": "/api/tiktok/user?username=a&cursor=-1"},
+        {"Path": "/api/tiktok/user?username=a&cursor=%2B1"},
+        {"Path": "/api/tiktok/user?username=a&cursor=1.5"},
+        {"Path": "/api/tiktok/user?username=a&cursor=1e2"},
+        {"Path": "/api/tiktok/user?username=a&cursor=151"},
+        {"Path": "/api/tiktok/user?username=a&cursor=0015"},
+        {"Path": "/api/tiktok/user?username=a&cursor=%201"},
+        {"Path": "/api/tiktok/user?username=a&cursor="}
+      ]
+    }
+  ]
+}

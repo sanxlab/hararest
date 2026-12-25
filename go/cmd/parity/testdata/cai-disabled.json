@@ -1,0 +1,16 @@
+{
+  "Scenarios": [
+    {
+      "Name": "without a token",
+      "Upstream": [
+      ],
+      "Requests": [
+        {"Name": "characters", "Path": "/api/cai/characters?q=sample"},
+        {"Name": "invalid limit", "Path": "/api/cai/characters?limit=x"},
+        {"Name": "chat", "Path": "/api/cai/chats", "JSON": {"characterId": "sample_character"}},
+        {"Name": "message", "Path": "/api/cai/chats/0508820d-2346-4b7e-9a94-b26693e755a5/messages", "Headers": {"Idempotency-Key": "parity-key-0000000000000023"}, "JSON": {"characterId": "sample_character", "text": "halo"}},
+        {"Name": "no key", "Path": "/api/cai/characters", "Headers": {"X-API-Key": ""}}
+      ]
+    }
+  ]
+}

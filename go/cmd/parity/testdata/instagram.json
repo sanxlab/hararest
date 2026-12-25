@@ -1,0 +1,110 @@
+{
+  "Scenarios": [
+    {
+      "Name": "SnapInsta script",
+      "Upstream": [
+        {"Host": "cdn.example.com", "Path": "/refused.mp4", "Method": "HEAD", "Status": 403},
+        {"Host": "cdn.example.com", "Path": "/moved.mp4", "Method": "HEAD", "Status": 302, "Headers": {"Location": "/video.mp4", "Content-Length": "5"}},
+        {"Host": "offline.example.com", "Method": "HEAD", "Drop": true},
+        {"Host": "cdn.example.com", "Method": "HEAD", "Headers": {"Content-Length": "1536"}}
+      ],
+      "Programs": [
+        {"Name": "python", "Args": "/p/album/\\?img_index=1$", "Script": "cat <<'END'\n{\"status\": \"ok\", \"source_url\": \"https://snapinsta.example\", \"media_links\": [{\"url\": \"https://cdn.example.com/video?token=a&b=2\", \"text\": \"Download Video\", \"title\": \"\"}, {\"url\": \"https://cdn.example.com/2?a=1&b=<2>\", \"text\": \"Download PHOTO\"}, {\"url\": \"https://cdn.example.com/3\", \"text\": null, \"title\": \"Unduh photo \\u00e9\"}, {\"url\": \"https://cdn.example.com/4.webp?x\"}, {\"url\": \"https://cdn.example.com/5.JPEG\"}, {\"url\": \"\"}, {\"text\": \"photo\"}, {\"url\": 5}, null, {\"url\": \"https://cdn.example.com/video?token=a&b=2\"}]}\nEND"},
+        {"Name": "python", "Args": "/reel/sizes$", "Script": "echo peringatan >&2; cat <<'END'\n{\"status\": \"ok\", \"message\": \"x\", \"media_links\": [{\"url\": \"https://cdn.example.com/refused.mp4\"}, {\"url\": \"https://cdn.example.com/moved.mp4\"}, {\"url\": \"https://offline.example.com/a.mp4\"}, {\"url\": \"http://127.0.0.1/private.mp4\"}, {\"url\": \"bukan alamat\"}, {\"url\": \"ftp://cdn.example.com/a.png\"}]}\nEND"},
+        {"Name": "python", "Args": "/natgeo/$", "Script": "cat <<'END'\n{\"status\": \"ok\", \"media_links\": [{\"url\": \"https://cdn.example.com/story.png\"}]}\nEND"}
+      ],
+      "Requests": [
+        {"Path": "/api/instagram?url=https://WWW.instagram.com/p/album/?img_index=1"},
+        {"Path": "/api/instagram?url=https://instagr.am/reel/sizes"},
+        {"Path": "/api/instagram?url=https://www.instagram.com/stories/natgeo/"},
+        {"Method": "HEAD", "Path": "/api/instagram?url=https://www.instagram.com/stories/natgeo/"}
+      ]
+    },
+    {
+      "Name": "yt-dlp",
+      "Programs": [
+        {"Name": "python", "Args": "/reel/private", "Script": "printf '%s' ''; cat >&2 <<'END'\n{\"message\":\"Video is private\"}\nEND\nexit 1"},
+        {"Name": "python", "Args": "/p/json", "Script": "echo Traceback"},
+        {"Name": "python", "Args": "/p/null", "Script": "echo null"},
+        {"Name": "python", "Args": "/p/status", "Script": "echo '{\"status\":\"error\",\"media_links\":[{\"url\":\"https://cdn.example.com/x.mp4\"}]}'"},
+        {"Name": "python", "Args": "/p/odd", "Script": "echo '{\"status\":\"ok\",\"media_links\":\"x\"}'"},
+        {"Name": "python", "Args": ".", "Script": "echo '{\"status\":\"ok\",\"media_links\":[{\"url\":\"\"},null]}'"},
+        {"Name": "yt-dlp", "Args": "/reel/private_-1/$", "Script": "cat <<'END'\n{\"id\": \"1\", \"title\": \"Video by x\", \"formats\": [{\"url\": \"https://cdn.example.com/low.mp4\", \"ext\": \"mp4\", \"width\": 360, \"height\": 640, \"vcodec\": \"h264\", \"acodec\": \"aac\", \"protocol\": \"https\"}, {\"url\": \"https://cdn.example.com/silent.mp4\", \"ext\": \"mp4\", \"width\": 1080, \"height\": 1920, \"acodec\": \"none\"}, {\"url\": \"https://cdn.example.com/dark.mp4\", \"ext\": \"mp4\", \"width\": 1080, \"height\": 1920, \"vcodec\": \"none\"}, {\"url\": \"https://cdn.example.com/stream.mp4\", \"ext\": \"mp4\", \"width\": 1080, \"height\": 1920, \"protocol\": \"m3u8_native\"}, {\"url\": \"https://cdn.example.com/a.m4a\", \"ext\": \"m4a\", \"width\": 9, \"height\": 999999}, {\"url\": \"https://cdn.example.com/best.mp4?a=1&b=2\", \"ext\": \"mp4\", \"width\": 720, \"height\": 1280, \"vcodec\": null, \"acodec\": null, \"filesize\": 2048, \"protocol\": \"http\"}, {\"url\": \"https://cdn.example.com/equal.mp4\", \"ext\": \"mp4\", \"width\": 1280, \"height\": 720, \"filesize\": 1}, null, {\"url\": \"file:///etc/passwd\", \"ext\": \"mp4\", \"width\": 9999, \"height\": 9999}, {\"ext\": \"mp4\", \"width\": 9999, \"height\": 9999}]}\nEND"},
+        {"Name": "yt-dlp", "Args": "/p/json$", "Script": "cat <<'END'\n{\"_type\": \"playlist\", \"url\": \"https://cdn.example.com/ignored.jpg\", \"ext\": \"jpg\", \"entries\": [{\"url\": \"https://cdn.example.com/1.jpg\", \"ext\": \"jpg\", \"width\": 1080, \"height\": 1350, \"filesize\": 1048576}, null, {\"formats\": null}, {\"formats\": [{\"url\": \"https://cdn.example.com/2.mp4\", \"ext\": \"mp4\", \"width\": 1, \"height\": 1, \"filesize\": -5}]}, {\"url\": \"https://cdn.example.com/3.png\", \"ext\": \"png\", \"width\": 0, \"height\": 0, \"formats\": [{\"url\": \"https://cdn.example.com/3-large.webp\", \"ext\": \"jpg\", \"width\": 1, \"height\": 1, \"filesize\": 1.5}]}]}\nEND"},
+        {"Name": "yt-dlp", "Args": "/p/null$", "Script": "cat <<'END'\n{\"entries\": null, \"url\": \"http://cdn.example.com/own.jpg\", \"ext\": \"jpeg\"}\nEND"},
+        {"Name": "yt-dlp", "Args": "/tv/status$", "Script": "cat <<'END'\n{\"entries\": [{\"url\": \"https://cdn.example.com/0.jpg\", \"ext\": \"jpg\", \"width\": 1, \"height\": 1}, {\"url\": \"https://cdn.example.com/1.jpg\", \"ext\": \"jpg\", \"width\": 1, \"height\": 1}, {\"url\": \"https://cdn.example.com/2.jpg\", \"ext\": \"jpg\", \"width\": 1, \"height\": 1}, {\"url\": \"https://cdn.example.com/3.jpg\", \"ext\": \"jpg\", \"width\": 1, \"height\": 1}, {\"url\": \"https://cdn.example.com/4.jpg\", \"ext\": \"jpg\", \"width\": 1, \"height\": 1}, {\"url\": \"https://cdn.example.com/5.jpg\", \"ext\": \"jpg\", \"width\": 1, \"height\": 1}, {\"url\": \"https://cdn.example.com/6.jpg\", \"ext\": \"jpg\", \"width\": 1, \"height\": 1}, {\"url\": \"https://cdn.example.com/7.jpg\", \"ext\": \"jpg\", \"width\": 1, \"height\": 1}, {\"url\": \"https://cdn.example.com/8.jpg\", \"ext\": \"jpg\", \"width\": 1, \"height\": 1}, {\"url\": \"https://cdn.example.com/9.jpg\", \"ext\": \"jpg\", \"width\": 1, \"height\": 1}, {\"url\": \"https://cdn.example.com/10.jpg\", \"ext\": \"jpg\", \"width\": 1, \"height\": 1}, {\"url\": \"https://cdn.example.com/11.jpg\", \"ext\": \"jpg\", \"width\": 1, \"height\": 1}, {\"url\": \"https://cdn.example.com/12.jpg\", \"ext\": \"jpg\", \"width\": 1, \"height\": 1}, {\"url\": \"https://cdn.example.com/13.jpg\", \"ext\": \"jpg\", \"width\": 1, \"height\": 1}, {\"url\": \"https://cdn.example.com/14.jpg\", \"ext\": \"jpg\", \"width\": 1, \"height\": 1}, {\"url\": \"https://cdn.example.com/15.jpg\", \"ext\": \"jpg\", \"width\": 1, \"height\": 1}, {\"url\": \"https://cdn.example.com/16.jpg\", \"ext\": \"jpg\", \"width\": 1, \"height\": 1}, {\"url\": \"https://cdn.example.com/17.jpg\", \"ext\": \"jpg\", \"width\": 1, \"height\": 1}, {\"url\": \"https://cdn.example.com/18.jpg\", \"ext\": \"jpg\", \"width\": 1, \"height\": 1}, {\"url\": \"https://cdn.example.com/19.jpg\", \"ext\": \"jpg\", \"width\": 1, \"height\": 1}]}\nEND"},
+        {"Name": "yt-dlp", "Args": ".", "Script": "cat <<'END'\n{\"url\": \"https://cdn.example.com/a.mp4\", \"ext\": \"mp4\", \"width\": 1, \"height\": 1, \"filesize\": 9007199254740991}\nEND"}
+      ],
+      "Requests": [
+        {"Path": "/api/instagram?url=https://instagram.com/reel/private_-1/?tracking=ignored%23x"},
+        {"Path": "/api/instagram?url=https://instagr.am/p/json"},
+        {"Path": "/api/instagram?url=http://www.instagram.com/p/null"},
+        {"Path": "/api/instagram?url=https://www.instagram.com/tv/status"},
+        {"Path": "/api/instagram?url=https://www.instagram.com/p/status/"},
+        {"Path": "/api/instagram?url=https://www.instagram.com/p/odd/"},
+        {"Path": "/api/instagram?url=https://www.instagram.com/reels/kosong"}
+      ]
+    },
+    {
+      "Name": "nothing found",
+      "Programs": [
+        {"Name": "python", "Args": ".", "Script": "exit 3"},
+        {"Name": "yt-dlp", "Args": "/p/private$", "Script": "printf '%s' ''; cat >&2 <<'END'\nERROR: [Instagram] private: This account is Private\nEND\nexit 1"},
+        {"Name": "yt-dlp", "Args": "/p/login$", "Script": "printf '%s' '{\"url\":\"https://cdn.example.com/a.jpg\",\"ext\":\"jpg\"}'; cat >&2 <<'END'\nERROR: [Instagram] login: Login Required\nEND\nexit 1"},
+        {"Name": "yt-dlp", "Args": "/p/some$", "Script": "printf '%s' ''; cat >&2 <<'END'\nERROR: This content isn't available to everyone: It can't be seen by certain audiences.\nEND\nexit 1"},
+        {"Name": "yt-dlp", "Args": "/p/failure$", "Script": "printf '%s' ''; cat >&2 <<'END'\nERROR: HTTP Error 429: Too Many Requests https://cdn.example.com/signed?token=1\nEND\nexit 1"},
+        {"Name": "yt-dlp", "Args": "/p/html$", "Script": "echo '<html>private</html>'; echo 'WARNING: private' >&2"},
+        {"Name": "yt-dlp", "Args": "/p/empty$", "Script": "exit 0"},
+        {"Name": "yt-dlp", "Args": "/p/null$", "Script": "echo null"},
+        {"Name": "yt-dlp", "Args": "/p/text$", "Script": "echo '\"x\"'"},
+        {"Name": "yt-dlp", "Args": "/p/none$", "Script": "echo '{\"entries\": []}'"},
+        {"Name": "yt-dlp", "Args": "/p/many$", "Script": "cat <<'END'\n{\"entries\": [{\"url\": \"https://cdn.example.com/a.jpg\", \"ext\": \"jpg\", \"width\": 1, \"height\": 1}, {\"url\": \"https://cdn.example.com/a.jpg\", \"ext\": \"jpg\", \"width\": 1, \"height\": 1}, {\"url\": \"https://cdn.example.com/a.jpg\", \"ext\": \"jpg\", \"width\": 1, \"height\": 1}, {\"url\": \"https://cdn.example.com/a.jpg\", \"ext\": \"jpg\", \"width\": 1, \"height\": 1}, {\"url\": \"https://cdn.example.com/a.jpg\", \"ext\": \"jpg\", \"width\": 1, \"height\": 1}, {\"url\": \"https://cdn.example.com/a.jpg\", \"ext\": \"jpg\", \"width\": 1, \"height\": 1}, {\"url\": \"https://cdn.example.com/a.jpg\", \"ext\": \"jpg\", \"width\": 1, \"height\": 1}, {\"url\": \"https://cdn.example.com/a.jpg\", \"ext\": \"jpg\", \"width\": 1, \"height\": 1}, {\"url\": \"https://cdn.example.com/a.jpg\", \"ext\": \"jpg\", \"width\": 1, \"height\": 1}, {\"url\": \"https://cdn.example.com/a.jpg\", \"ext\": \"jpg\", \"width\": 1, \"height\": 1}, {\"url\": \"https://cdn.example.com/a.jpg\", \"ext\": \"jpg\", \"width\": 1, \"height\": 1}, {\"url\": \"https://cdn.example.com/a.jpg\", \"ext\": \"jpg\", \"width\": 1, \"height\": 1}, {\"url\": \"https://cdn.example.com/a.jpg\", \"ext\": \"jpg\", \"width\": 1, \"height\": 1}, {\"url\": \"https://cdn.example.com/a.jpg\", \"ext\": \"jpg\", \"width\": 1, \"height\": 1}, {\"url\": \"https://cdn.example.com/a.jpg\", \"ext\": \"jpg\", \"width\": 1, \"height\": 1}, {\"url\": \"https://cdn.example.com/a.jpg\", \"ext\": \"jpg\", \"width\": 1, \"height\": 1}, {\"url\": \"https://cdn.example.com/a.jpg\", \"ext\": \"jpg\", \"width\": 1, \"height\": 1}, {\"url\": \"https://cdn.example.com/a.jpg\", \"ext\": \"jpg\", \"width\": 1, \"height\": 1}, {\"url\": \"https://cdn.example.com/a.jpg\", \"ext\": \"jpg\", \"width\": 1, \"height\": 1}, {\"url\": \"https://cdn.example.com/a.jpg\", \"ext\": \"jpg\", \"width\": 1, \"height\": 1}, {\"url\": \"https://cdn.example.com/a.jpg\", \"ext\": \"jpg\", \"width\": 1, \"height\": 1}]}\nEND"},
+        {"Name": "yt-dlp", "Args": "/p/inside$", "Script": "cat <<'END'\n{\"entries\": [{\"url\": \"https://cdn.example.com/a.jpg\", \"ext\": \"jpg\", \"width\": 1, \"height\": 1}, {\"url\": \"http://127.0.0.1/a.jpg\", \"ext\": \"jpg\"}]}\nEND"},
+        {"Name": "yt-dlp", "Args": "/p/invalid$", "Script": "cat <<'END'\n{\"url\": \"https://unknown.invalid./a.jpg\", \"ext\": \"jpg\"}\nEND"},
+        {"Name": "yt-dlp", "Args": "/p/large$", "Script": "head -c 4194305 /dev/zero | tr '\\0' ' '; echo '{}'"}
+      ],
+      "Requests": [
+        {"Path": "/api/instagram?url=https://www.instagram.com/p/private"},
+        {"Path": "/api/instagram?url=https://www.instagram.com/p/login"},
+        {"Path": "/api/instagram?url=https://www.instagram.com/p/some"},
+        {"Path": "/api/instagram?url=https://www.instagram.com/p/failure"},
+        {"Path": "/api/instagram?url=https://www.instagram.com/p/html"},
+        {"Path": "/api/instagram?url=https://www.instagram.com/p/empty"},
+        {"Path": "/api/instagram?url=https://www.instagram.com/p/null"},
+        {"Path": "/api/instagram?url=https://www.instagram.com/p/text"},
+        {"Path": "/api/instagram?url=https://www.instagram.com/p/none"},
+        {"Path": "/api/instagram?url=https://www.instagram.com/p/many"},
+        {"Path": "/api/instagram?url=https://www.instagram.com/p/inside"},
+        {"Path": "/api/instagram?url=https://www.instagram.com/p/invalid"},
+        {"Path": "/api/instagram?url=https://www.instagram.com/p/large"},
+        {"Path": "/api/instagram?url=https://www.instagram.com"},
+        {"Path": "/api/instagram?url=https://www.instagram.com/"},
+        {"Path": "/api/instagram?url=https://www.instagram.com/natgeo/"},
+        {"Path": "/api/instagram?url=https://www.instagram.com/p/"},
+        {"Path": "/api/instagram?url=https://www.instagram.com/p/a/b"},
+        {"Path": "/api/instagram?url=https://www.instagram.com/stories/natgeo/123/"},
+        {"Path": "/api/instagram?url=https://www.instagram.com/P/1"},
+        {"Path": "/api/instagram?url=https://www.instagram.com/p/a%252Fb"},
+        {"Path": "/api/instagram?url=https://www.instagram.com/p/%2541"}
+      ]
+    },
+    {
+      "Name": "invalid parameters",
+      "Requests": [
+        {"Path": "/api/instagram"},
+        {"Path": "/api/instagram/"},
+        {"Path": "/api/instagram/other"},
+        {"Path": "/api/instagram?url="},
+        {"Path": "/api/instagram?url=https://google.com"},
+        {"Path": "/api/instagram?url=https://instagram.com.evil.example/p/1"},
+        {"Path": "/api/instagram?url=ftp://instagram.com/p/1"},
+        {"Path": "/api/instagram?url=https://user:pass@instagram.com/p/1"},
+        {"Path": "/api/instagram?url=https://instagram.com:8443/p/1"},
+        {"Path": "/api/instagram?url=instagram.com/p/1"},
+        {"Path": "/api/instagram?url=https://instagram.com/p/1&url=https://instagram.com/p/2"},
+        {"Method": "HEAD", "Path": "/api/instagram"},
+        {"Method": "POST", "Path": "/api/instagram?url=https://instagram.com/p/1"}
+      ]
+    }
+  ]
+}

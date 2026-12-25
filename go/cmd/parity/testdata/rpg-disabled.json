@@ -1,0 +1,14 @@
+{
+  "Scenarios": [
+    {
+      "Name": "without an upstream",
+      "Requests": [
+        {"Path": "/rpg/"},
+        {"Path": "/rpg/api/profile"},
+        {"Path": "/rpg/api/nothing"},
+        {"Path": "/rpg/api/battles", "JSON": {}},
+        {"Path": "/rpg/api/battles", "Text": "{", "Headers": {"Content-Type": "application/json"}}
+      ]
+    }
+  ]
+}

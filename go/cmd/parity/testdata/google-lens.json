@@ -1,0 +1,386 @@
+{
+  "Env": {"GOOGLE_LENS_WORKER_URL": "https://lens-worker.example/base/", "GOOGLE_LENS_WORKER_TOKEN": "fixture", "CLOUDFLARE_ACCESS_CLIENT_ID": "fixture-id", "CLOUDFLARE_ACCESS_CLIENT_SECRET": "fixture-secret"},
+  "Scenarios": [
+    {
+      "Name": "searches", 
+      "Ignore": {"data.createdAt": "the time of the run", "data.expiresAt": "the time of the run", "header Ratelimit-Remaining": "asking for the job counts too, and how often that happens depends on the speed", "requests": "the picture is encoded again and no two JPEG encoders write the same bytes; the scenario only answers the expected method, host, path and mode, and unit tests compare the headers with those of Node"}, 
+      "Upstream": [
+        {"Host": "lens-worker.example", "Path": "/base/api/google-lens", "Method": "POST", "Query": {"mode": "visual"}, "JSON": {"status": "success", "data": {"mode": "visual", "lensPage": "https://lens.google.com/search?a=1&b=<2>", "aiResponse": "Jawaban \"é\" \\ 猫 😀\n\t\u0001", "aiImageCards": [{"title": "T", "sourceUrl": "https://a.example", "imageUrl": "https://b.example", "width": 300, "height": 200.5}], "aiImages": [], "visualMatches": [{"title": "Match", "url": "https://example.com", "thumbnail": ""}, {"zeta": 1, "alpha": null, "Beta": [true, {}]}], "imagesOnPage": [], "externalLinks": [{"title": "L", "url": "https://c.example"}], "pageText": "", "extra": {"b": 1, "a": 0}}}},
+        {"Host": "lens-worker.example", "Path": "/base/api/google-lens", "Method": "POST", "Query": {"mode": "ai"}, "JSON": {"status": "success", "data": {"mode": "ai", "lensPage": "https://lens.google.com/search?a=1&b=<2>", "aiResponse": "Jawaban \"é\" \\ 猫 😀\n\t\u0001", "aiImageCards": [{"title": "T", "sourceUrl": "https://a.example", "imageUrl": "https://b.example", "width": 300, "height": 200.5}], "aiImages": [], "visualMatches": [{"title": "Match", "url": "https://example.com", "thumbnail": ""}, {"zeta": 1, "alpha": null, "Beta": [true, {}]}], "imagesOnPage": [], "externalLinks": [{"title": "L", "url": "https://c.example"}], "pageText": "", "extra": {"b": 1, "a": 0}}}},
+        {"Host": "lens-worker.example", "Status": 404, "JSON": {"detail": "wrong request"}}
+      ], 
+      "Requests": [
+        {"Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/jpeg"}, "File": "ocr/chat.jpg", "Name": "chat.jpg", "Job": true},
+        {"Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/jpeg"}, "File": "ocr/turned.jpg", "Name": "turned.jpg", "Job": true},
+        {"Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/webp"}, "File": "ocr/photo.webp", "Name": "photo.webp", "Job": true},
+        {"Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/webp"}, "File": "ocr/animated.webp", "Name": "animated.webp", "Job": true},
+        {"Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/png"}, "File": "ocr/clear.png", "Name": "clear.png", "Job": true},
+        {"Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/png"}, "File": "ocr/deep.png", "Name": "deep.png", "Job": true},
+        {"Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/png"}, "File": "ocr/palette.png", "Name": "palette.png", "Job": true},
+        {"Method": "POST", "Path": "/api/google-lens?mode=ai", "Headers": {"Content-Type": "image/png"}, "Base64": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAEUlEQVR4nGNowAIYRgUHkyAAG0DIAW4ajBwAAAAASUVORK5CYII=", "Name": "ai", "Job": true},
+        {"Method": "POST", "Path": "/api/google-lens?mode=visual", "Headers": {"Content-Type": "image/png"}, "Base64": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAEUlEQVR4nGNowAIYRgUHkyAAG0DIAW4ajBwAAAAASUVORK5CYII=", "Name": "visual", "Job": true},
+        {"Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "IMAGE/PNG ;a=b", "Idempotency-Key": "lens-parity-key-1"}, "Base64": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAEUlEQVR4nGNowAIYRgUHkyAAG0DIAW4ajBwAAAAASUVORK5CYII=", "Name": "with a key", "Job": true},
+        {"Method": "POST", "Path": "/api/google-lens?mode=visual", "Headers": {"Content-Type": "image/png", "Idempotency-Key": "lens-parity-key-1"}, "Base64": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAEUlEQVR4nGNowAIYRgUHkyAAG0DIAW4ajBwAAAAASUVORK5CYII=", "Name": "same key again", "Job": true},
+        {"Method": "POST", "Path": "/api/google-lens?mode=ai", "Headers": {"Content-Type": "image/png", "Idempotency-Key": "lens-parity-key-1"}, "Base64": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAEUlEQVR4nGNowAIYRgUHkyAAG0DIAW4ajBwAAAAASUVORK5CYII=", "Name": "same key, other request"}
+      ]
+    },
+    {
+      "Name": "worker: other mode", 
+      "Ignore": {"data.createdAt": "the time of the run", "data.expiresAt": "the time of the run", "header Ratelimit-Remaining": "asking for the job counts too, and how often that happens depends on the speed", "requests": "the picture is encoded again and no two JPEG encoders write the same bytes; the scenario only answers the expected method, host, path and mode, and unit tests compare the headers with those of Node"}, 
+      "Upstream": [
+        {"Host": "lens-worker.example", "Path": "/base/api/google-lens", "Method": "POST", "Query": {"mode": "visual"}, "JSON": {"status": "success", "data": {"mode": "ai", "lensPage": "https://lens.google.com/search?a=1&b=<2>", "aiResponse": "Jawaban \"é\" \\ 猫 😀\n\t\u0001", "aiImageCards": [{"title": "T", "sourceUrl": "https://a.example", "imageUrl": "https://b.example", "width": 300, "height": 200.5}], "aiImages": [], "visualMatches": [{"title": "Match", "url": "https://example.com", "thumbnail": ""}, {"zeta": 1, "alpha": null, "Beta": [true, {}]}], "imagesOnPage": [], "externalLinks": [{"title": "L", "url": "https://c.example"}], "pageText": "", "extra": {"b": 1, "a": 0}}}}
+      ], 
+      "Requests": [
+        {"Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/png"}, "Base64": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAEUlEQVR4nGNowAIYRgUHkyAAG0DIAW4ajBwAAAAASUVORK5CYII=", "Name": "other mode", "Job": true}
+      ]
+    },
+    {
+      "Name": "worker: not successful", 
+      "Ignore": {"data.createdAt": "the time of the run", "data.expiresAt": "the time of the run", "header Ratelimit-Remaining": "asking for the job counts too, and how often that happens depends on the speed", "requests": "the picture is encoded again and no two JPEG encoders write the same bytes; the scenario only answers the expected method, host, path and mode, and unit tests compare the headers with those of Node"}, 
+      "Upstream": [
+        {"Host": "lens-worker.example", "Path": "/base/api/google-lens", "Method": "POST", "Query": {"mode": "visual"}, "JSON": {"status": "fail", "data": {"mode": "visual", "lensPage": "https://lens.google.com/search?a=1&b=<2>", "aiResponse": "Jawaban \"é\" \\ 猫 😀\n\t\u0001", "aiImageCards": [{"title": "T", "sourceUrl": "https://a.example", "imageUrl": "https://b.example", "width": 300, "height": 200.5}], "aiImages": [], "visualMatches": [{"title": "Match", "url": "https://example.com", "thumbnail": ""}, {"zeta": 1, "alpha": null, "Beta": [true, {}]}], "imagesOnPage": [], "externalLinks": [{"title": "L", "url": "https://c.example"}], "pageText": "", "extra": {"b": 1, "a": 0}}}}
+      ], 
+      "Requests": [
+        {"Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/png"}, "Base64": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAEUlEQVR4nGNowAIYRgUHkyAAG0DIAW4ajBwAAAAASUVORK5CYII=", "Name": "not successful", "Job": true}
+      ]
+    },
+    {
+      "Name": "worker: no data", 
+      "Ignore": {"data.createdAt": "the time of the run", "data.expiresAt": "the time of the run", "header Ratelimit-Remaining": "asking for the job counts too, and how often that happens depends on the speed", "requests": "the picture is encoded again and no two JPEG encoders write the same bytes; the scenario only answers the expected method, host, path and mode, and unit tests compare the headers with those of Node"}, 
+      "Upstream": [
+        {"Host": "lens-worker.example", "Path": "/base/api/google-lens", "Method": "POST", "Query": {"mode": "visual"}, "JSON": {"status": "success"}}
+      ], 
+      "Requests": [
+        {"Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/png"}, "Base64": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAEUlEQVR4nGNowAIYRgUHkyAAG0DIAW4ajBwAAAAASUVORK5CYII=", "Name": "no data", "Job": true}
+      ]
+    },
+    {
+      "Name": "worker: null data", 
+      "Ignore": {"data.createdAt": "the time of the run", "data.expiresAt": "the time of the run", "header Ratelimit-Remaining": "asking for the job counts too, and how often that happens depends on the speed", "requests": "the picture is encoded again and no two JPEG encoders write the same bytes; the scenario only answers the expected method, host, path and mode, and unit tests compare the headers with those of Node"}, 
+      "Upstream": [
+        {"Host": "lens-worker.example", "Path": "/base/api/google-lens", "Method": "POST", "Query": {"mode": "visual"}, "JSON": {"status": "success", "data": null}}
+      ], 
+      "Requests": [
+        {"Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/png"}, "Base64": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAEUlEQVR4nGNowAIYRgUHkyAAG0DIAW4ajBwAAAAASUVORK5CYII=", "Name": "null data", "Job": true}
+      ]
+    },
+    {
+      "Name": "worker: no lists", 
+      "Ignore": {"data.createdAt": "the time of the run", "data.expiresAt": "the time of the run", "header Ratelimit-Remaining": "asking for the job counts too, and how often that happens depends on the speed", "requests": "the picture is encoded again and no two JPEG encoders write the same bytes; the scenario only answers the expected method, host, path and mode, and unit tests compare the headers with those of Node"}, 
+      "Upstream": [
+        {"Host": "lens-worker.example", "Path": "/base/api/google-lens", "Method": "POST", "Query": {"mode": "visual"}, "JSON": {"status": "success", "data": {"mode": "visual"}}}
+      ], 
+      "Requests": [
+        {"Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/png"}, "Base64": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAEUlEQVR4nGNowAIYRgUHkyAAG0DIAW4ajBwAAAAASUVORK5CYII=", "Name": "no lists", "Job": true}
+      ]
+    },
+    {
+      "Name": "worker: null list", 
+      "Ignore": {"data.createdAt": "the time of the run", "data.expiresAt": "the time of the run", "header Ratelimit-Remaining": "asking for the job counts too, and how often that happens depends on the speed", "requests": "the picture is encoded again and no two JPEG encoders write the same bytes; the scenario only answers the expected method, host, path and mode, and unit tests compare the headers with those of Node"}, 
+      "Upstream": [
+        {"Host": "lens-worker.example", "Path": "/base/api/google-lens", "Method": "POST", "Query": {"mode": "visual"}, "JSON": {"status": "success", "data": {"mode": "visual", "lensPage": "https://lens.google.com/search?a=1&b=<2>", "aiResponse": "Jawaban \"é\" \\ 猫 😀\n\t\u0001", "aiImageCards": [{"title": "T", "sourceUrl": "https://a.example", "imageUrl": "https://b.example", "width": 300, "height": 200.5}], "aiImages": [], "visualMatches": [{"title": "Match", "url": "https://example.com", "thumbnail": ""}, {"zeta": 1, "alpha": null, "Beta": [true, {}]}], "imagesOnPage": [], "externalLinks": null, "pageText": "", "extra": {"b": 1, "a": 0}}}}
+      ], 
+      "Requests": [
+        {"Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/png"}, "Base64": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAEUlEQVR4nGNowAIYRgUHkyAAG0DIAW4ajBwAAAAASUVORK5CYII=", "Name": "null list", "Job": true}
+      ]
+    },
+    {
+      "Name": "worker: list", 
+      "Ignore": {"data.createdAt": "the time of the run", "data.expiresAt": "the time of the run", "header Ratelimit-Remaining": "asking for the job counts too, and how often that happens depends on the speed", "requests": "the picture is encoded again and no two JPEG encoders write the same bytes; the scenario only answers the expected method, host, path and mode, and unit tests compare the headers with those of Node"}, 
+      "Upstream": [
+        {"Host": "lens-worker.example", "Path": "/base/api/google-lens", "Method": "POST", "Query": {"mode": "visual"}, "JSON": []}
+      ], 
+      "Requests": [
+        {"Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/png"}, "Base64": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAEUlEQVR4nGNowAIYRgUHkyAAG0DIAW4ajBwAAAAASUVORK5CYII=", "Name": "list", "Job": true}
+      ]
+    },
+    {
+      "Name": "worker: html", 
+      "Ignore": {"data.createdAt": "the time of the run", "data.expiresAt": "the time of the run", "header Ratelimit-Remaining": "asking for the job counts too, and how often that happens depends on the speed", "requests": "the picture is encoded again and no two JPEG encoders write the same bytes; the scenario only answers the expected method, host, path and mode, and unit tests compare the headers with those of Node"}, 
+      "Upstream": [
+        {"Host": "lens-worker.example", "Path": "/base/api/google-lens", "Method": "POST", "Query": {"mode": "visual"}, "Text": "<html>"}
+      ], 
+      "Requests": [
+        {"Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/png"}, "Base64": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAEUlEQVR4nGNowAIYRgUHkyAAG0DIAW4ajBwAAAAASUVORK5CYII=", "Name": "html", "Job": true}
+      ]
+    },
+    {
+      "Name": "worker: empty", 
+      "Ignore": {"data.createdAt": "the time of the run", "data.expiresAt": "the time of the run", "header Ratelimit-Remaining": "asking for the job counts too, and how often that happens depends on the speed", "requests": "the picture is encoded again and no two JPEG encoders write the same bytes; the scenario only answers the expected method, host, path and mode, and unit tests compare the headers with those of Node"}, 
+      "Upstream": [
+        {"Host": "lens-worker.example", "Path": "/base/api/google-lens", "Method": "POST", "Query": {"mode": "visual"}, "Text": ""}
+      ], 
+      "Requests": [
+        {"Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/png"}, "Base64": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAEUlEQVR4nGNowAIYRgUHkyAAG0DIAW4ajBwAAAAASUVORK5CYII=", "Name": "empty", "Job": true}
+      ]
+    },
+    {
+      "Name": "worker: half", 
+      "Ignore": {"data.createdAt": "the time of the run", "data.expiresAt": "the time of the run", "header Ratelimit-Remaining": "asking for the job counts too, and how often that happens depends on the speed", "requests": "the picture is encoded again and no two JPEG encoders write the same bytes; the scenario only answers the expected method, host, path and mode, and unit tests compare the headers with those of Node"}, 
+      "Upstream": [
+        {"Host": "lens-worker.example", "Path": "/base/api/google-lens", "Method": "POST", "Query": {"mode": "visual"}, "Text": "{\"status\":\"success\",\"data\":{"}
+      ], 
+      "Requests": [
+        {"Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/png"}, "Base64": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAEUlEQVR4nGNowAIYRgUHkyAAG0DIAW4ajBwAAAAASUVORK5CYII=", "Name": "half", "Job": true}
+      ]
+    },
+    {
+      "Name": "worker: large", 
+      "Ignore": {"data.createdAt": "the time of the run", "data.expiresAt": "the time of the run", "header Ratelimit-Remaining": "asking for the job counts too, and how often that happens depends on the speed", "requests": "the picture is encoded again and no two JPEG encoders write the same bytes; the scenario only answers the expected method, host, path and mode, and unit tests compare the headers with those of Node"}, 
+      "Upstream": [
+        {"Host": "lens-worker.example", "Path": "/base/api/google-lens", "Method": "POST", "Query": {"mode": "visual"}, "Size": 2097153}
+      ], 
+      "Requests": [
+        {"Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/png"}, "Base64": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAEUlEQVR4nGNowAIYRgUHkyAAG0DIAW4ajBwAAAAASUVORK5CYII=", "Name": "large", "Job": true}
+      ]
+    },
+    {
+      "Name": "worker: redirect", 
+      "Ignore": {"data.createdAt": "the time of the run", "data.expiresAt": "the time of the run", "header Ratelimit-Remaining": "asking for the job counts too, and how often that happens depends on the speed", "requests": "the picture is encoded again and no two JPEG encoders write the same bytes; the scenario only answers the expected method, host, path and mode, and unit tests compare the headers with those of Node"}, 
+      "Upstream": [
+        {"Host": "lens-worker.example", "Path": "/base/api/google-lens", "Method": "POST", "Query": {"mode": "visual"}, "Status": 302, "Headers": {"Location": "/base/other"}}
+      ], 
+      "Requests": [
+        {"Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/png"}, "Base64": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAEUlEQVR4nGNowAIYRgUHkyAAG0DIAW4ajBwAAAAASUVORK5CYII=", "Name": "redirect", "Job": true}
+      ]
+    },
+    {
+      "Name": "worker: no body", 
+      "Ignore": {"data.createdAt": "the time of the run", "data.expiresAt": "the time of the run", "header Ratelimit-Remaining": "asking for the job counts too, and how often that happens depends on the speed", "requests": "the picture is encoded again and no two JPEG encoders write the same bytes; the scenario only answers the expected method, host, path and mode, and unit tests compare the headers with those of Node"}, 
+      "Upstream": [
+        {"Host": "lens-worker.example", "Path": "/base/api/google-lens", "Method": "POST", "Query": {"mode": "visual"}, "Status": 204}
+      ], 
+      "Requests": [
+        {"Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/png"}, "Base64": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAEUlEQVR4nGNowAIYRgUHkyAAG0DIAW4ajBwAAAAASUVORK5CYII=", "Name": "no body", "Job": true}
+      ]
+    },
+    {
+      "Name": "worker: status 400", 
+      "Ignore": {"data.createdAt": "the time of the run", "data.expiresAt": "the time of the run", "header Ratelimit-Remaining": "asking for the job counts too, and how often that happens depends on the speed", "requests": "the picture is encoded again and no two JPEG encoders write the same bytes; the scenario only answers the expected method, host, path and mode, and unit tests compare the headers with those of Node"}, 
+      "Upstream": [
+        {"Host": "lens-worker.example", "Path": "/base/api/google-lens", "Method": "POST", "Query": {"mode": "visual"}, "Status": 400, "JSON": {"detail": "Alasan 400"}}
+      ], 
+      "Requests": [
+        {"Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/png"}, "Base64": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAEUlEQVR4nGNowAIYRgUHkyAAG0DIAW4ajBwAAAAASUVORK5CYII=", "Name": "status 400", "Job": true}
+      ]
+    },
+    {
+      "Name": "worker: status 401", 
+      "Ignore": {"data.createdAt": "the time of the run", "data.expiresAt": "the time of the run", "header Ratelimit-Remaining": "asking for the job counts too, and how often that happens depends on the speed", "requests": "the picture is encoded again and no two JPEG encoders write the same bytes; the scenario only answers the expected method, host, path and mode, and unit tests compare the headers with those of Node"}, 
+      "Upstream": [
+        {"Host": "lens-worker.example", "Path": "/base/api/google-lens", "Method": "POST", "Query": {"mode": "visual"}, "Status": 401, "JSON": {"detail": "Alasan 401"}}
+      ], 
+      "Requests": [
+        {"Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/png"}, "Base64": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAEUlEQVR4nGNowAIYRgUHkyAAG0DIAW4ajBwAAAAASUVORK5CYII=", "Name": "status 401", "Job": true}
+      ]
+    },
+    {
+      "Name": "worker: status 403", 
+      "Ignore": {"data.createdAt": "the time of the run", "data.expiresAt": "the time of the run", "header Ratelimit-Remaining": "asking for the job counts too, and how often that happens depends on the speed", "requests": "the picture is encoded again and no two JPEG encoders write the same bytes; the scenario only answers the expected method, host, path and mode, and unit tests compare the headers with those of Node"}, 
+      "Upstream": [
+        {"Host": "lens-worker.example", "Path": "/base/api/google-lens", "Method": "POST", "Query": {"mode": "visual"}, "Status": 403, "JSON": {"detail": "Alasan 403"}}
+      ], 
+      "Requests": [
+        {"Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/png"}, "Base64": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAEUlEQVR4nGNowAIYRgUHkyAAG0DIAW4ajBwAAAAASUVORK5CYII=", "Name": "status 403", "Job": true}
+      ]
+    },
+    {
+      "Name": "worker: status 404", 
+      "Ignore": {"data.createdAt": "the time of the run", "data.expiresAt": "the time of the run", "header Ratelimit-Remaining": "asking for the job counts too, and how often that happens depends on the speed", "requests": "the picture is encoded again and no two JPEG encoders write the same bytes; the scenario only answers the expected method, host, path and mode, and unit tests compare the headers with those of Node"}, 
+      "Upstream": [
+        {"Host": "lens-worker.example", "Path": "/base/api/google-lens", "Method": "POST", "Query": {"mode": "visual"}, "Status": 404, "JSON": {"detail": "Alasan 404"}}
+      ], 
+      "Requests": [
+        {"Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/png"}, "Base64": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAEUlEQVR4nGNowAIYRgUHkyAAG0DIAW4ajBwAAAAASUVORK5CYII=", "Name": "status 404", "Job": true}
+      ]
+    },
+    {
+      "Name": "worker: status 413", 
+      "Ignore": {"data.createdAt": "the time of the run", "data.expiresAt": "the time of the run", "header Ratelimit-Remaining": "asking for the job counts too, and how often that happens depends on the speed", "requests": "the picture is encoded again and no two JPEG encoders write the same bytes; the scenario only answers the expected method, host, path and mode, and unit tests compare the headers with those of Node"}, 
+      "Upstream": [
+        {"Host": "lens-worker.example", "Path": "/base/api/google-lens", "Method": "POST", "Query": {"mode": "visual"}, "Status": 413, "JSON": {"detail": "Alasan 413"}}
+      ], 
+      "Requests": [
+        {"Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/png"}, "Base64": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAEUlEQVR4nGNowAIYRgUHkyAAG0DIAW4ajBwAAAAASUVORK5CYII=", "Name": "status 413", "Job": true}
+      ]
+    },
+    {
+      "Name": "worker: status 415", 
+      "Ignore": {"data.createdAt": "the time of the run", "data.expiresAt": "the time of the run", "header Ratelimit-Remaining": "asking for the job counts too, and how often that happens depends on the speed", "requests": "the picture is encoded again and no two JPEG encoders write the same bytes; the scenario only answers the expected method, host, path and mode, and unit tests compare the headers with those of Node"}, 
+      "Upstream": [
+        {"Host": "lens-worker.example", "Path": "/base/api/google-lens", "Method": "POST", "Query": {"mode": "visual"}, "Status": 415, "JSON": {"detail": "Alasan 415"}}
+      ], 
+      "Requests": [
+        {"Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/png"}, "Base64": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAEUlEQVR4nGNowAIYRgUHkyAAG0DIAW4ajBwAAAAASUVORK5CYII=", "Name": "status 415", "Job": true}
+      ]
+    },
+    {
+      "Name": "worker: status 422", 
+      "Ignore": {"data.createdAt": "the time of the run", "data.expiresAt": "the time of the run", "header Ratelimit-Remaining": "asking for the job counts too, and how often that happens depends on the speed", "requests": "the picture is encoded again and no two JPEG encoders write the same bytes; the scenario only answers the expected method, host, path and mode, and unit tests compare the headers with those of Node"}, 
+      "Upstream": [
+        {"Host": "lens-worker.example", "Path": "/base/api/google-lens", "Method": "POST", "Query": {"mode": "visual"}, "Status": 422, "JSON": {"detail": "Alasan 422"}}
+      ], 
+      "Requests": [
+        {"Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/png"}, "Base64": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAEUlEQVR4nGNowAIYRgUHkyAAG0DIAW4ajBwAAAAASUVORK5CYII=", "Name": "status 422", "Job": true}
+      ]
+    },
+    {
+      "Name": "worker: status 429", 
+      "Ignore": {"data.createdAt": "the time of the run", "data.expiresAt": "the time of the run", "header Ratelimit-Remaining": "asking for the job counts too, and how often that happens depends on the speed", "requests": "the picture is encoded again and no two JPEG encoders write the same bytes; the scenario only answers the expected method, host, path and mode, and unit tests compare the headers with those of Node"}, 
+      "Upstream": [
+        {"Host": "lens-worker.example", "Path": "/base/api/google-lens", "Method": "POST", "Query": {"mode": "visual"}, "Status": 429, "JSON": {"detail": "Alasan 429"}}
+      ], 
+      "Requests": [
+        {"Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/png"}, "Base64": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAEUlEQVR4nGNowAIYRgUHkyAAG0DIAW4ajBwAAAAASUVORK5CYII=", "Name": "status 429", "Job": true}
+      ]
+    },
+    {
+      "Name": "worker: status 500", 
+      "Ignore": {"data.createdAt": "the time of the run", "data.expiresAt": "the time of the run", "header Ratelimit-Remaining": "asking for the job counts too, and how often that happens depends on the speed", "requests": "the picture is encoded again and no two JPEG encoders write the same bytes; the scenario only answers the expected method, host, path and mode, and unit tests compare the headers with those of Node"}, 
+      "Upstream": [
+        {"Host": "lens-worker.example", "Path": "/base/api/google-lens", "Method": "POST", "Query": {"mode": "visual"}, "Status": 500, "JSON": {"detail": "Alasan 500"}}
+      ], 
+      "Requests": [
+        {"Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/png"}, "Base64": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAEUlEQVR4nGNowAIYRgUHkyAAG0DIAW4ajBwAAAAASUVORK5CYII=", "Name": "status 500", "Job": true}
+      ]
+    },
+    {
+      "Name": "worker: status 502", 
+      "Ignore": {"data.createdAt": "the time of the run", "data.expiresAt": "the time of the run", "header Ratelimit-Remaining": "asking for the job counts too, and how often that happens depends on the speed", "requests": "the picture is encoded again and no two JPEG encoders write the same bytes; the scenario only answers the expected method, host, path and mode, and unit tests compare the headers with those of Node"}, 
+      "Upstream": [
+        {"Host": "lens-worker.example", "Path": "/base/api/google-lens", "Method": "POST", "Query": {"mode": "visual"}, "Status": 502, "JSON": {"detail": "Alasan 502"}}
+      ], 
+      "Requests": [
+        {"Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/png"}, "Base64": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAEUlEQVR4nGNowAIYRgUHkyAAG0DIAW4ajBwAAAAASUVORK5CYII=", "Name": "status 502", "Job": true}
+      ]
+    },
+    {
+      "Name": "worker: status 503", 
+      "Ignore": {"data.createdAt": "the time of the run", "data.expiresAt": "the time of the run", "header Ratelimit-Remaining": "asking for the job counts too, and how often that happens depends on the speed", "requests": "the picture is encoded again and no two JPEG encoders write the same bytes; the scenario only answers the expected method, host, path and mode, and unit tests compare the headers with those of Node"}, 
+      "Upstream": [
+        {"Host": "lens-worker.example", "Path": "/base/api/google-lens", "Method": "POST", "Query": {"mode": "visual"}, "Status": 503, "JSON": {"detail": "Alasan 503"}}
+      ], 
+      "Requests": [
+        {"Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/png"}, "Base64": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAEUlEQVR4nGNowAIYRgUHkyAAG0DIAW4ajBwAAAAASUVORK5CYII=", "Name": "status 503", "Job": true}
+      ]
+    },
+    {
+      "Name": "worker: status 504", 
+      "Ignore": {"data.createdAt": "the time of the run", "data.expiresAt": "the time of the run", "header Ratelimit-Remaining": "asking for the job counts too, and how often that happens depends on the speed", "requests": "the picture is encoded again and no two JPEG encoders write the same bytes; the scenario only answers the expected method, host, path and mode, and unit tests compare the headers with those of Node"}, 
+      "Upstream": [
+        {"Host": "lens-worker.example", "Path": "/base/api/google-lens", "Method": "POST", "Query": {"mode": "visual"}, "Status": 504, "JSON": {"detail": "Alasan 504"}}
+      ], 
+      "Requests": [
+        {"Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/png"}, "Base64": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAEUlEQVR4nGNowAIYRgUHkyAAG0DIAW4ajBwAAAAASUVORK5CYII=", "Name": "status 504", "Job": true}
+      ]
+    },
+    {
+      "Name": "worker: status 400 without reason", 
+      "Ignore": {"data.createdAt": "the time of the run", "data.expiresAt": "the time of the run", "header Ratelimit-Remaining": "asking for the job counts too, and how often that happens depends on the speed", "requests": "the picture is encoded again and no two JPEG encoders write the same bytes; the scenario only answers the expected method, host, path and mode, and unit tests compare the headers with those of Node"}, 
+      "Upstream": [
+        {"Host": "lens-worker.example", "Path": "/base/api/google-lens", "Method": "POST", "Query": {"mode": "visual"}, "Status": 400, "JSON": {}}
+      ], 
+      "Requests": [
+        {"Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/png"}, "Base64": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAEUlEQVR4nGNowAIYRgUHkyAAG0DIAW4ajBwAAAAASUVORK5CYII=", "Name": "status 400 without reason", "Job": true}
+      ]
+    },
+    {
+      "Name": "worker: status 422 without reason", 
+      "Ignore": {"data.createdAt": "the time of the run", "data.expiresAt": "the time of the run", "header Ratelimit-Remaining": "asking for the job counts too, and how often that happens depends on the speed", "requests": "the picture is encoded again and no two JPEG encoders write the same bytes; the scenario only answers the expected method, host, path and mode, and unit tests compare the headers with those of Node"}, 
+      "Upstream": [
+        {"Host": "lens-worker.example", "Path": "/base/api/google-lens", "Method": "POST", "Query": {"mode": "visual"}, "Status": 422, "JSON": {}}
+      ], 
+      "Requests": [
+        {"Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/png"}, "Base64": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAEUlEQVR4nGNowAIYRgUHkyAAG0DIAW4ajBwAAAAASUVORK5CYII=", "Name": "status 422 without reason", "Job": true}
+      ]
+    },
+    {
+      "Name": "worker: status 500 without reason", 
+      "Ignore": {"data.createdAt": "the time of the run", "data.expiresAt": "the time of the run", "header Ratelimit-Remaining": "asking for the job counts too, and how often that happens depends on the speed", "requests": "the picture is encoded again and no two JPEG encoders write the same bytes; the scenario only answers the expected method, host, path and mode, and unit tests compare the headers with those of Node"}, 
+      "Upstream": [
+        {"Host": "lens-worker.example", "Path": "/base/api/google-lens", "Method": "POST", "Query": {"mode": "visual"}, "Status": 500, "JSON": {}}
+      ], 
+      "Requests": [
+        {"Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/png"}, "Base64": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAEUlEQVR4nGNowAIYRgUHkyAAG0DIAW4ajBwAAAAASUVORK5CYII=", "Name": "status 500 without reason", "Job": true}
+      ]
+    },
+    {
+      "Name": "worker: verification", 
+      "Ignore": {"data.createdAt": "the time of the run", "data.expiresAt": "the time of the run", "header Ratelimit-Remaining": "asking for the job counts too, and how often that happens depends on the speed", "requests": "the picture is encoded again and no two JPEG encoders write the same bytes; the scenario only answers the expected method, host, path and mode, and unit tests compare the headers with those of Node"}, 
+      "Upstream": [
+        {"Host": "lens-worker.example", "Path": "/base/api/google-lens", "Method": "POST", "Query": {"mode": "visual"}, "Status": 503, "JSON": {"detail": "Google Lens requires additional verification"}}
+      ], 
+      "Requests": [
+        {"Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/png"}, "Base64": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAEUlEQVR4nGNowAIYRgUHkyAAG0DIAW4ajBwAAAAASUVORK5CYII=", "Name": "verification", "Job": true}
+      ]
+    },
+    {
+      "Name": "worker: page with an error status", 
+      "Ignore": {"data.createdAt": "the time of the run", "data.expiresAt": "the time of the run", "header Ratelimit-Remaining": "asking for the job counts too, and how often that happens depends on the speed", "requests": "the picture is encoded again and no two JPEG encoders write the same bytes; the scenario only answers the expected method, host, path and mode, and unit tests compare the headers with those of Node"}, 
+      "Upstream": [
+        {"Host": "lens-worker.example", "Path": "/base/api/google-lens", "Method": "POST", "Query": {"mode": "visual"}, "Status": 400, "Text": "<html>"}
+      ], 
+      "Requests": [
+        {"Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/png"}, "Base64": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAEUlEQVR4nGNowAIYRgUHkyAAG0DIAW4ajBwAAAAASUVORK5CYII=", "Name": "page with an error status", "Job": true}
+      ]
+    },
+    {
+      "Name": "worker: empty reason", 
+      "Ignore": {"data.createdAt": "the time of the run", "data.expiresAt": "the time of the run", "header Ratelimit-Remaining": "asking for the job counts too, and how often that happens depends on the speed", "requests": "the picture is encoded again and no two JPEG encoders write the same bytes; the scenario only answers the expected method, host, path and mode, and unit tests compare the headers with those of Node"}, 
+      "Upstream": [
+        {"Host": "lens-worker.example", "Path": "/base/api/google-lens", "Method": "POST", "Query": {"mode": "visual"}, "Status": 401, "JSON": {"detail": ""}}
+      ], 
+      "Requests": [
+        {"Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/png"}, "Base64": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAEUlEQVR4nGNowAIYRgUHkyAAG0DIAW4ajBwAAAAASUVORK5CYII=", "Name": "empty reason", "Job": true}
+      ]
+    },
+    {
+      "Name": "worker drops the connection", 
+      "Fresh": true, 
+      "Ignore": {"data.createdAt": "the time of the run", "data.expiresAt": "the time of the run", "header Ratelimit-Remaining": "asking for the job counts too, and how often that happens depends on the speed", "requests": "the picture is encoded again and no two JPEG encoders write the same bytes; the scenario only answers the expected method, host, path and mode, and unit tests compare the headers with those of Node"}, 
+      "Upstream": [
+        {"Host": "lens-worker.example", "Drop": true}
+      ], 
+      "Requests": [
+        {"Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/png"}, "Base64": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAEUlEQVR4nGNowAIYRgUHkyAAG0DIAW4ajBwAAAAASUVORK5CYII=", "Name": "drop", "Job": true}
+      ]
+    },
+    {
+      "Name": "pictures that are refused in the job", 
+      "Ignore": {"data.createdAt": "the time of the run", "data.expiresAt": "the time of the run", "header Ratelimit-Remaining": "asking for the job counts too, and how often that happens depends on the speed"}, 
+      "Upstream": [
+        {"Host": "lens-worker.example", "Path": "/base/api/google-lens", "Method": "POST", "Query": {"mode": "visual"}, "JSON": {"status": "success", "data": {"mode": "visual", "lensPage": "https://lens.google.com/search?a=1&b=<2>", "aiResponse": "Jawaban \"é\" \\ 猫 😀\n\t\u0001", "aiImageCards": [{"title": "T", "sourceUrl": "https://a.example", "imageUrl": "https://b.example", "width": 300, "height": 200.5}], "aiImages": [], "visualMatches": [{"title": "Match", "url": "https://example.com", "thumbnail": ""}, {"zeta": 1, "alpha": null, "Beta": [true, {}]}], "imagesOnPage": [], "externalLinks": [{"title": "L", "url": "https://c.example"}], "pageText": "", "extra": {"b": 1, "a": 0}}}}
+      ], 
+      "Requests": [
+        {"Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/webp"}, "File": "ocr/wrong.gif", "Name": "wrong.gif", "Job": true},
+        {"Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/webp"}, "File": "ocr/wrong.tiff", "Name": "wrong.tiff", "Job": true},
+        {"Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/webp"}, "File": "ocr/wrong.avif", "Name": "wrong.avif", "Job": true},
+        {"Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/png"}, "Base64": "iVBORw0KGgoAAAANSUhEUgAAE4kAAA+gCAAAAADcsMLIAAAAAElEQVQ1rwYeAAAAAElFTkSuQmCC", "Name": "too many pixels", "Job": true},
+        {"Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/png"}, "Base64": "iVBORw0KGgoAAAANSUhEUgAAAAkAAAAJCAAAAADF+lnMAAAAAElEQVQ1rwYeAAAAAElFTkSuQmCC", "Name": "no pixels", "Job": true},
+        {"Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/png"}, "Base64": "anVzdCB0ZXh0", "Name": "text", "Job": true},
+        {"Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/png"}, "Base64": "PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPSc5JyBoZWlnaHQ9JzknLz4=", "Name": "SVG", "Job": true}
+      ]
+    },
+    {
+      "Name": "refused before a job starts", 
+      "Requests": [
+        {"Method": "POST", "Path": "/api/google-lens?mode=", "Headers": {"Content-Type": "image/png"}, "Base64": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAEUlEQVR4nGNowAIYRgUHkyAAG0DIAW4ajBwAAAAASUVORK5CYII="},
+        {"Method": "POST", "Path": "/api/google-lens?mode=AI", "Headers": {"Content-Type": "image/png"}, "Base64": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAEUlEQVR4nGNowAIYRgUHkyAAG0DIAW4ajBwAAAAASUVORK5CYII="},
+        {"Method": "POST", "Path": "/api/google-lens?mode=x", "Headers": {"Content-Type": "image/png"}, "Base64": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAEUlEQVR4nGNowAIYRgUHkyAAG0DIAW4ajBwAAAAASUVORK5CYII="},
+        {"Method": "POST", "Path": "/api/google-lens?mode=ai&mode=visual", "Headers": {"Content-Type": "image/png"}, "Base64": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAEUlEQVR4nGNowAIYRgUHkyAAG0DIAW4ajBwAAAAASUVORK5CYII="},
+        {"Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/png", "Idempotency-Key": "short"}, "Base64": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAEUlEQVR4nGNowAIYRgUHkyAAG0DIAW4ajBwAAAAASUVORK5CYII="},
+        {"Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/png", "Idempotency-Key": "lens parity key with blanks"}, "Base64": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAEUlEQVR4nGNowAIYRgUHkyAAG0DIAW4ajBwAAAAASUVORK5CYII="},
+        {"Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/gif"}, "Base64": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAEUlEQVR4nGNowAIYRgUHkyAAG0DIAW4ajBwAAAAASUVORK5CYII="},
+        {"Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "text/plain"}, "Text": "x"},
+        {"Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "application/json"}, "JSON": {"url": "x"}},
+        {"Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "application/json"}, "Text": "{"},
+        {"Method": "POST", "Path": "/api/google-lens"},
+        {"Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/png"}, "Text": ""},
+        {"Method": "POST", "Path": "/api/google-lens?mode=x", "Headers": {"Content-Type": "image/png"}, "Text": ""},
+        {"Path": "/api/google-lens"},
+        {"Method": "PUT", "Path": "/api/google-lens"},
+        {"Method": "POST", "Path": "/api/google-lens/other", "Headers": {"Content-Type": "image/png"}, "Base64": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAEUlEQVR4nGNowAIYRgUHkyAAG0DIAW4ajBwAAAAASUVORK5CYII="}
+      ]
+    }
+  ]
+}

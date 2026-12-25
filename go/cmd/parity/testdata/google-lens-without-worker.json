@@ -1,0 +1,12 @@
+{
+  "Env": {"GOOGLE_LENS_WORKER_URL": ""},
+  "Scenarios": [
+    {
+      "Name": "production without a worker", 
+      "Ignore": {"data.createdAt": "the time of the run", "data.expiresAt": "the time of the run", "header Ratelimit-Remaining": "asking for the job counts too, and how often that happens depends on the speed"}, 
+      "Requests": [
+        {"Method": "POST", "Path": "/api/google-lens", "Headers": {"Content-Type": "image/png"}, "Base64": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAEUlEQVR4nGNowAIYRgUHkyAAG0DIAW4ajBwAAAAASUVORK5CYII=", "Name": "search", "Job": true}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "Env": {"RULE34_USER_ID": "12345"},
+  "Scenarios": [
+    {
+      "Name": "without a key",
+      "Upstream": [
+      ],
+      "Requests": [
+        {"Name": "rule34", "Path": "/api/nsfw/rule34?tags=sample_tag"},
+        {"Name": "invalid", "Path": "/api/nsfw/rule34?tags=a&limit=0"}
+      ]
+    }
+  ]
+}

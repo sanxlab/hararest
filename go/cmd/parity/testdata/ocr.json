@@ -1,0 +1,121 @@
+{
+  "Scenarios": [
+    {
+      "Name": "pixels and density that reach Tesseract", 
+      "Programs": [
+        {"Name": "tesseract", "Args": "", "Script": "[ \"$OMP_THREAD_LIMIT\" = 1 ] || exit 7\nexec node -e '\nconst sharp = require(\"/app/node_modules/sharp\"), parts = [];\nprocess.stdin.on(\"data\", part => parts.push(part)).on(\"end\", async () => {\n  const file = Buffer.concat(parts), { width, height } = await sharp(file).metadata();\n  const at = file.indexOf(\"pHYs\"), density = at < 0 ? 0 : Math.floor(file.readUInt32BE(at + 8) / 39.37 + 0.5);\n  const pixels = await sharp(file).flatten({ background: \"#ffffff\" }).toColourspace(\"srgb\").raw().toBuffer();\n  const hash = require(\"crypto\").createHash(\"sha1\").update(pixels).digest(\"hex\");\n  console.log(\"\\n  \" + [process.argv.slice(1).join(\" \"), width + \"x\" + height, density < 70 ? \"unknown density\" : density + \" dpi\", pixels.length / width / height + \" colours\", hash].join(\"\\n\") + \"\\n\\f\");\n});' -- \"$@\""}
+      ], 
+      "Requests": [
+        {"Method": "POST", "Path": "/api/ocr", "Headers": {"Content-Type": "image/png"}, "Base64": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAEUlEQVR4nGP4jwUwjAoOJkEA7J6OgOdVB2oAAAAASUVORK5CYII=", "Name": "PNG without density"},
+        {"Method": "POST", "Path": "/api/ocr", "Headers": {"Content-Type": "image/png"}, "File": "ocr/colour.png", "Name": "colour.png"},
+        {"Method": "POST", "Path": "/api/ocr", "Headers": {"Content-Type": "image/png"}, "File": "ocr/density.png", "Name": "density.png"},
+        {"Method": "POST", "Path": "/api/ocr", "Headers": {"Content-Type": "image/png"}, "File": "ocr/clear.png", "Name": "clear.png"},
+        {"Method": "POST", "Path": "/api/ocr", "Headers": {"Content-Type": "image/png"}, "File": "ocr/palette.png", "Name": "palette.png"},
+        {"Method": "POST", "Path": "/api/ocr", "Headers": {"Content-Type": "image/png"}, "File": "ocr/grey.png", "Name": "grey.png"},
+        {"Method": "POST", "Path": "/api/ocr", "Headers": {"Content-Type": "image/png"}, "File": "ocr/greyclear.png", "Name": "greyclear.png"},
+        {"Method": "POST", "Path": "/api/ocr", "Headers": {"Content-Type": "image/png"}, "File": "ocr/interlaced.png", "Name": "interlaced.png"},
+        {"Method": "POST", "Path": "/api/ocr", "Headers": {"Content-Type": "image/png"}, "File": "ocr/deep.png", "Name": "deep.png"},
+        {"Method": "POST", "Path": "/api/ocr", "Headers": {"Content-Type": "image/webp"}, "File": "ocr/lossless.webp", "Name": "lossless.webp"},
+        {"Method": "POST", "Path": "/api/ocr", "Headers": {"Content-Type": "image/PNG; x=y"}, "File": "ocr/colour.png", "Name": "type with a parameter"},
+        {"Method": "POST", "Path": "/api/ocr", "Headers": {"Content-Type": "image/jpeg"}, "File": "ocr/colour.png", "Name": "wrong type"}
+      ]
+    },
+    {
+      "Name": "text that the real Tesseract reads", 
+      "Programs": [
+        {"Name": "tesseract", "Args": "", "Script": "exec /usr/bin/tesseract \"$@\""}
+      ], 
+      "Requests": [
+        {"Method": "POST", "Path": "/api/ocr", "Headers": {"Content-Type": "image/jpeg"}, "File": "ocr/chat.jpg", "Name": "chat.jpg"},
+        {"Method": "POST", "Path": "/api/ocr", "Headers": {"Content-Type": "image/jpeg"}, "File": "ocr/scan.jpg", "Name": "scan.jpg"},
+        {"Method": "POST", "Path": "/api/ocr", "Headers": {"Content-Type": "image/jpeg"}, "File": "ocr/turned.jpg", "Name": "turned.jpg"},
+        {"Method": "POST", "Path": "/api/ocr", "Headers": {"Content-Type": "image/webp"}, "File": "ocr/photo.webp", "Name": "photo.webp"},
+        {"Method": "POST", "Path": "/api/ocr", "Headers": {"Content-Type": "image/webp"}, "File": "ocr/clear.webp", "Name": "clear.webp"},
+        {"Method": "POST", "Path": "/api/ocr", "Headers": {"Content-Type": "image/webp"}, "File": "ocr/animated.webp", "Name": "animated.webp"},
+        {"Method": "POST", "Path": "/api/ocr", "Headers": {"Content-Type": "image/png"}, "File": "ocr/colour.png", "Name": "colour.png"},
+        {"Method": "POST", "Path": "/api/ocr", "Headers": {"Content-Type": "image/png"}, "File": "ocr/clear.png", "Name": "clear.png"}
+      ]
+    },
+    {
+      "Name": "exit code", 
+      "Programs": [
+        {"Name": "tesseract", "Args": "", "Script": "cat > /dev/null; echo partial; echo \"Error opening data file\" >&2; exit 1"}
+      ], 
+      "Requests": [
+        {"Method": "POST", "Path": "/api/ocr", "Headers": {"Content-Type": "image/png"}, "Base64": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAEUlEQVR4nGP4jwUwjAoOJkEA7J6OgOdVB2oAAAAASUVORK5CYII=", "Name": "exit code"}
+      ]
+    },
+    {
+      "Name": "killed", 
+      "Programs": [
+        {"Name": "tesseract", "Args": "", "Script": "cat > /dev/null; kill -9 $$"}
+      ], 
+      "Requests": [
+        {"Method": "POST", "Path": "/api/ocr", "Headers": {"Content-Type": "image/png"}, "Base64": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAEUlEQVR4nGP4jwUwjAoOJkEA7J6OgOdVB2oAAAAASUVORK5CYII=", "Name": "killed"}
+      ]
+    },
+    {
+      "Name": "no text", 
+      "Programs": [
+        {"Name": "tesseract", "Args": "", "Script": "cat > /dev/null; printf \" \\n\\f\""}
+      ], 
+      "Requests": [
+        {"Method": "POST", "Path": "/api/ocr", "Headers": {"Content-Type": "image/png"}, "Base64": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAEUlEQVR4nGP4jwUwjAoOJkEA7J6OgOdVB2oAAAAASUVORK5CYII=", "Name": "no text"}
+      ]
+    },
+    {
+      "Name": "much text", 
+      "Programs": [
+        {"Name": "tesseract", "Args": "", "Script": "cat > /dev/null; head -c 6000000 /dev/zero | tr \"\\0\" a"}
+      ], 
+      "Requests": [
+        {"Method": "POST", "Path": "/api/ocr", "Headers": {"Content-Type": "image/png"}, "Base64": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAEUlEQVR4nGP4jwUwjAoOJkEA7J6OgOdVB2oAAAAASUVORK5CYII=", "Name": "much text"}
+      ]
+    },
+    {
+      "Name": "much noise", 
+      "Programs": [
+        {"Name": "tesseract", "Args": "", "Script": "cat > /dev/null; echo text; head -c 300000 /dev/zero >&2"}
+      ], 
+      "Requests": [
+        {"Method": "POST", "Path": "/api/ocr", "Headers": {"Content-Type": "image/png"}, "Base64": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAEUlEQVR4nGP4jwUwjAoOJkEA7J6OgOdVB2oAAAAASUVORK5CYII=", "Name": "much noise"}
+      ]
+    },
+    {
+      "Name": "unusual text", 
+      "Programs": [
+        {"Name": "tesseract", "Args": "", "Script": "cat > /dev/null; printf 'caf\\303\\251 \"<&>\" \\\\ \\t|\\001|\\360\\237\\230\\200\\r\\n\\f' "}
+      ], 
+      "Requests": [
+        {"Method": "POST", "Path": "/api/ocr", "Headers": {"Content-Type": "image/png"}, "Base64": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAEUlEQVR4nGP4jwUwjAoOJkEA7J6OgOdVB2oAAAAASUVORK5CYII=", "Name": "unusual text"}
+      ]
+    },
+    {
+      "Name": "refused pictures", 
+      "Programs": [
+        {"Name": "tesseract", "Args": "", "Script": "echo started"}
+      ], 
+      "Requests": [
+        {"Method": "POST", "Path": "/api/ocr", "Headers": {"Content-Type": "image/png"}, "Base64": "bm90IGEgcGljdHVyZQ==", "Name": "text"},
+        {"Method": "POST", "Path": "/api/ocr", "Headers": {"Content-Type": "image/png"}, "Base64": "Qk0AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=", "Name": "BMP"},
+        {"Method": "POST", "Path": "/api/ocr", "Headers": {"Content-Type": "image/png"}, "Base64": "PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPSc5JyBoZWlnaHQ9JzknLz4=", "Name": "SVG"},
+        {"Method": "POST", "Path": "/api/ocr", "Headers": {"Content-Type": "image/png"}, "Base64": "iQ==", "Name": "one byte"},
+        {"Method": "POST", "Path": "/api/ocr", "Headers": {"Content-Type": "image/png"}, "Base64": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAAElEQVQ1rwYeAAAAAElFTkSuQmCC", "Name": "no pixels"},
+        {"Method": "POST", "Path": "/api/ocr", "Headers": {"Content-Type": "image/png"}, "Base64": "iVBORw0KGgoAAAANSUhEUgAAD6EAAA+gCAAAAAAk1tfgAAAAAElEQVQ1rwYeAAAAAElFTkSuQmCC", "Name": "too many pixels"},
+        {"Method": "POST", "Path": "/api/ocr", "Headers": {"Content-Type": "image/png"}, "Base64": "iVBORw0KGgoAAAANSUhEUgABhqAAAYagCAAAAACNOVQUAAAAAElEQVQ1rwYeAAAAAElFTkSuQmCC", "Name": "far too many pixels"},
+        {"Method": "POST", "Path": "/api/ocr", "Headers": {"Content-Type": "image/webp"}, "File": "ocr/wrong.gif", "Name": "wrong.gif"},
+        {"Method": "POST", "Path": "/api/ocr", "Headers": {"Content-Type": "image/webp"}, "File": "ocr/wrong.tiff", "Name": "wrong.tiff"},
+        {"Method": "POST", "Path": "/api/ocr", "Headers": {"Content-Type": "image/webp"}, "File": "ocr/wrong.avif", "Name": "wrong.avif"},
+        {"Method": "POST", "Path": "/api/ocr"},
+        {"Method": "POST", "Path": "/api/ocr", "Headers": {"Content-Type": "image/png"}},
+        {"Method": "POST", "Path": "/api/ocr", "Headers": {"Content-Type": "text/plain"}, "Text": "text"},
+        {"Method": "POST", "Path": "/api/ocr", "Headers": {"Content-Type": "image/gif"}, "File": "ocr/wrong.gif"},
+        {"Method": "POST", "Path": "/api/ocr", "Headers": {"Content-Type": "application/json"}, "JSON": {"url": "http://a.example/"}},
+        {"Method": "POST", "Path": "/api/ocr", "Headers": {"Content-Type": "application/json"}, "Text": "{"},
+        {"Path": "/api/ocr"},
+        {"Method": "POST", "Path": "/api/ocr/other", "Headers": {"Content-Type": "image/png"}, "Base64": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAEUlEQVR4nGP4jwUwjAoOJkEA7J6OgOdVB2oAAAAASUVORK5CYII="},
+        {"Method": "POST", "Path": "/api/ocr?x=1&x=2", "Headers": {"Content-Type": "image/png"}, "Base64": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAEUlEQVR4nGP4jwUwjAoOJkEA7J6OgOdVB2oAAAAASUVORK5CYII="}
+      ]
+    }
+  ]
+}
