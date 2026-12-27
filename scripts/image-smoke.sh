@@ -3,13 +3,19 @@
 # choice, and checks that it works: image-smoke.sh <image>
 set -eu
 docker=${DOCKER:-docker}
+image=$1
 name=hararest-smoke
 key=$(openssl rand -hex 32)
 cookies=$(printf '# Netscape HTTP Cookie File\n.youtube.com\tTRUE\t/\tTRUE\t2147483647\tfixture\tci-only\n' | base64 -w0)
 
+# Without an entry point, Heroku lets a shell run the command.
+if [ "$("$docker" image inspect --format '{{len .Config.Entrypoint}}' "$image")" = 0 ]; then
+  set -- --entrypoint /bin/sh "$image" -c "$("$docker" image inspect --format '{{join .Config.Cmd " "}}' "$image")"
+fi
+
 trap '"$docker" rm --force "$name" >/dev/null 2>&1 || true' EXIT
-"$docker" run --detach --name "$name" --user 12345:12345 --memory 512m \
-  --env PORT=18080 --env API_KEYS="$key" --env TRUST_PROXY_HOPS=1 --env YTDLP_COOKIES_BASE64="$cookies" "$1" >/dev/null
+"$docker" run --detach --init --name "$name" --user 12345:12345 --memory 512m \
+  --env PORT=18080 --env API_KEYS="$key" --env TRUST_PROXY_HOPS=1 --env YTDLP_COOKIES_BASE64="$cookies" "$@" >/dev/null
 
 if ! "$docker" exec --interactive "$name" /opt/media-fallback/bin/python - <<'PY'
 import base64, glob, json, os, stat, struct, time, urllib.error, urllib.request
@@ -63,6 +69,8 @@ then
   exit 1
 fi
 
-"$docker" stop --time 10 "$name" >/dev/null
-code=$("$docker" inspect --format '{{.State.ExitCode}}' "$name")
+# Heroku stops all processes at once. A shell around the server would end the
+# container before the server has answered its last requests.
+"$docker" exec "$name" sh -c 'kill -TERM -1' || true
+code=$(timeout 30 "$docker" wait "$name")
 [ "$code" = 0 ] || { "$docker" logs "$name"; echo "The server ended with $code"; exit 1; }

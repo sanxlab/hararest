@@ -61,7 +61,10 @@ VOLUME ["/app/cookies"]
 RUN useradd --uid 1000 --no-create-home hararest && install -d -o hararest /app/cookies
 USER hararest
 EXPOSE 1337
-CMD ["/app/tailscale.sh", "/app/hararest"]
+# Without an entry point, Heroku runs the command with a shell. That shell dies
+# at SIGTERM and takes the server with it, whatever it is still answering.
+ENTRYPOINT ["/app/tailscale.sh"]
+CMD ["/app/hararest"]
 
 # Tests that need the fonts and programs of the production image:
 #   docker build --target test .
