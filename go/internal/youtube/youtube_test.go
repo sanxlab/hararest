@@ -25,7 +25,11 @@ import (
 	"github.com/sanxlab/hararest/go/internal/web"
 )
 
-const video = "https://youtu.be/jNQXAC9IVRw"
+// A link to a video, and what yt-dlp gets for it.
+const (
+	video     = "https://youtu.be/jNQXAC9IVRw"
+	videoPage = "https://www.youtube.com/watch?v=jNQXAC9IVRw"
+)
 
 func TestMain(m *testing.M) {
 	slog.SetDefault(slog.New(slog.DiscardHandler))
@@ -249,40 +253,80 @@ func TestInfo(t *testing.T) {
 		`"uploaded":"20230101","channel":{"id":"channel123","handle":"@handle","name":"Channel","subscribers":1000,"verified":true},`+
 		`"videos":["360p","480p","720p","1080p"]}}`)
 	want := []string{"--js-runtimes", "node", "--socket-timeout", "15", "--retries", "2", "--fragment-retries", "2",
-		"--no-playlist", "--playlist-end", "1", "-j", "--", video}
+		"--use-extractors", "youtube.*", "--no-playlist", "--playlist-end", "1", "-j", "--", videoPage}
 	if got := calls(t, s.settings.Path); len(got) != 1 || !slices.Equal(got[0], want) {
 		t.Errorf("yt-dlp got %q, want %q", got, want)
 	}
 }
 
-// yt-dlp does not read every text the way ParseURL does, so it gets the address
-// that was checked.
+// yt-dlp gets the name of a video or a playlist and nothing else of a link.
 func TestTheAddressGivenToYtDlp(t *testing.T) {
 	s := setup(t, quoted(described))
 	for given, want := range map[string]string{
-		" HTTPS://YouTube.com:443/v ":        "https://youtube.com/v",
-		"https://youtube.com:/v":             "https://youtube.com/v",
-		"https://@youtube.com/v":             "https://youtube.com/v",
-		"https://youtube.com?v=1":            "https://youtube.com/?v=1",
-		"https://youtube.com/日本?q=é&r=<a b>": "https://youtube.com/%E6%97%A5%E6%9C%AC?q=%C3%A9&r=%3Ca%20b%3E",
+		" HTTPS://YouTube.com:443/watch?v=jNQXAC9IVRw ":                     videoPage,
+		"http://m.youtube.com/watch?app=desktop&list=PL1&v=jNQXAC9IVRw&t=5": videoPage,
+		"https://youtube.com?v=jNQXAC9IVRw":                                 videoPage,
+		"https://www.youtube.com/watch/?v=jNQXAC9IVRw#/logout":              videoPage,
+		"https://youtu.be/jNQXAC9IVRw?si=x":                                 videoPage,
+		"https://youtu.be/jNQXAC9IVRw).":                                    videoPage, // Copied with the end of a sentence.
+		"https://www.youtube.com/shorts/jNQXAC9IVRw?feature=share":          videoPage,
+		"https://www.youtube.com/live/jNQXAC9IVRw":                          videoPage,
+		"https://www.youtube.com/embed/jNQXAC9IVRw":                         videoPage,
+		"https://www.youtube.com/v/jNQXAC9IVRw":                             videoPage,
+		"https://music.youtube.com/watch?v=jNQXAC9IVRw&si=x":                "https://music.youtube.com/watch?v=jNQXAC9IVRw",
+		"https://youtube.com/playlist?si=x&list=PL-a_1":                     "https://www.youtube.com/playlist?list=PL-a_1",
+		"https://www.youtube.com/watch?list=PL-a_1":                         "https://www.youtube.com/playlist?list=PL-a_1",
+		"https://music.youtube.com/playlist?list=OLAK5uy_1":                 "https://music.youtube.com/playlist?list=OLAK5uy_1",
+		"https://youtube.com/clip/Ugkx-a_1?si=x":                            "https://www.youtube.com/clip/Ugkx-a_1",
 	} {
-		if _, err := s.Info(t.Context(), given); err != nil {
-			t.Fatal(err)
-		}
+		before := len(calls(t, s.settings.Path))
+		_, err := s.Info(t.Context(), given)
 		s.DownloadAudio(t.Context(), given, Download{}) // Fails: this yt-dlp writes no file.
-		got := calls(t, s.settings.Path)
-		for _, call := range got[len(got)-2:] {
+		got := calls(t, s.settings.Path)[before:]
+		if err != nil || len(got) != 2 {
+			t.Errorf("%q gave %v after %q", given, err, got)
+		}
+		for _, call := range got {
 			if last := call[len(call)-1]; last != want {
 				t.Errorf("%q was given to yt-dlp as %q, want %q", given, last, want)
 			}
 		}
 	}
-	before := len(calls(t, s.settings.Path))
-	broken := `http://youtube.com\@127.0.0.1/v`
+}
+
+// With the cookies of our account, /logout ends their login. yt-dlp also opens
+// addresses that are hidden in others, and pages that lead to any other site.
+func TestRefusesOtherPagesOfYouTube(t *testing.T) {
+	s := setup(t, saveBoth)
+	handler := server(t, s)
+	const want = `{"status":"fail","message":"Link ini tidak menunjuk ke video atau playlist YouTube."}`
+	for _, link := range []string{
+		"https://www.youtube.com/logout", "https://www.youtube.com/logout?v=jNQXAC9IVRw", "https://www.youtube.com/logout#/watch?v=jNQXAC9IVRw",
+		"https://www.youtube.com/@x/../logout", "https://www.youtube.com/@x/%2e%2e/logout", "https://www.youtube.com/watch/%2e%2e/logout?v=jNQXAC9IVRw",
+		"https://www.youtube.com/embed/jNQXAC9IVRw/../../logout",
+		"https://consent.youtube.com/m?continue=https://www.youtube.com/@x/../logout",
+		"https://www.youtube.com/redirect?q=http://127.0.0.1/&v=jNQXAC9IVRw", "https://www.youtube.com/attribution_link?u=/logout",
+		"https://www.youtube.com/", "https://www.youtube.com/@x", "https://www.youtube.com/watch?v=short", "https://www.youtube.com/playlist?list=",
+		"https://youtu.be/", "https://youtu.be/logout",
+	} {
+		for _, path := range []string{"/info", "/audio", "/video"} {
+			if got := get(t, s, path, "url", link); got.Code != 400 || got.Body.String() != want {
+				t.Errorf("%s for %s: got %d %s", path, link, got.Code, got.Body)
+			}
+		}
+		if got := post(t, handler, `{"url":"`+link+`","format":"audio"}`); got.Code != 400 || got.Body.String() != want {
+			t.Errorf("a job for %s: got %d %s", link, got.Code, got.Body)
+		}
+	}
+	// yt-dlp reads this host as 127.0.0.1, browsers as youtube.com.
+	broken := `http://youtube.com\@127.0.0.1/watch?v=jNQXAC9IVRw`
 	_, err := s.Info(t.Context(), broken)
 	_, downloadErr := s.DownloadAudio(t.Context(), broken, Download{})
-	if err == nil || downloadErr == nil || len(calls(t, s.settings.Path)) != before {
-		t.Errorf("a broken address gave %v and %v after %q", err, downloadErr, calls(t, s.settings.Path)[before:])
+	if err == nil || downloadErr == nil {
+		t.Errorf("a broken address gave %v and %v", err, downloadErr)
+	}
+	if got := calls(t, s.settings.Path); len(got) > 0 {
+		t.Errorf("yt-dlp ran: %q", got)
 	}
 }
 
@@ -307,7 +351,7 @@ func TestSearch(t *testing.T) {
 		`{"id":"a1","title":"One","thumbnail":"https://i.ytimg.com/large.jpg","duration":213,"views":1234567,"channel":{"name":"Channel","id":"UC1"},"url":"https://www.youtube.com/shorts/a1"},`+
 		`{"id":"b2","title":"Two","thumbnail":"https://i.ytimg.com/vi/b2/hqdefault.jpg","duration":0,"views":0,"channel":{"name":"Uploader","id":""},"url":"https://www.youtube.com/watch?v=b2"}]}`)
 	want := []string{"--js-runtimes", "node", "--socket-timeout", "15", "--retries", "2", "--fragment-retries", "2",
-		"ytsearch2:lagu; --exec=evil", "--flat-playlist", "-j", "--no-warnings"}
+		"--use-extractors", "youtube.*", "ytsearch2:lagu; --exec=evil", "--flat-playlist", "-j", "--no-warnings"}
 	if got := calls(t, s.settings.Path); len(got) != 1 || !slices.Equal(got[0], want) {
 		t.Errorf("yt-dlp got %q, want %q", got, want)
 	}

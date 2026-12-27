@@ -52,8 +52,8 @@ func TestRealTags(t *testing.T) {
 		want   map[string]string
 		covers int
 	}{
-		"a video":            {"https://www.youtube.com/watch?v=offline", video, map[string]string{"title": "Video title", "artist": "Channel name", "date": "2024", "description": "Description"}, 0},
-		"a song with lyrics": {"https://music.youtube.com/watch?v=offline", music, musicTags, 1},
+		"a video":            {"https://www.youtube.com/watch?v=offline_tag", video, map[string]string{"title": "Video title", "artist": "Channel name", "date": "2024", "description": "Description"}, 0},
+		"a song with lyrics": {"https://music.youtube.com/watch?v=offline_tag", music, musicTags, 1},
 	} {
 		t.Run(name, func(t *testing.T) {
 			s := setup(t, `exec yt-dlp --ignore-config --load-info-json "$0.json" --enable-file-urls "$@"`, func(o *Options) {

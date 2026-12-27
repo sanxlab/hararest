@@ -72,12 +72,11 @@ func (s *Service) get(w http.ResponseWriter, r *http.Request) error {
 	return web.Success(w, r, found)
 }
 
-// A link to one video, by its path or its v parameter.
-var videoLink = regexp.MustCompile(`/(?:reel|videos)/|[?&]v=\d`)
+// videoNumber finds the video in a link to one, such as /reel/1,
+// /name/videos/title/1 or /watch?v=1.
+var videoNumber = regexp.MustCompile(`(?:/reel/|/videos/(?:[^/?#]+/)?|[?&]v=)(\d+)`)
 
 func (s *Service) lookup(ctx context.Context, link string) (*media, error) {
-	// yt-dlp finds another host than ParseURL in some texts, so it only gets the
-	// form that was checked.
 	target, err := netguard.ParseURL(link)
 	if err != nil {
 		return nil, err
@@ -98,7 +97,7 @@ func (s *Service) lookup(ctx context.Context, link string) (*media, error) {
 		}
 	}
 	// A redirect can lose the number of a removed or restricted reel; keep such links as given.
-	if videoLink.MatchString(address) {
+	if videoNumber.MatchString(address) {
 		current.address = address
 	}
 	if isPost(current.address) {

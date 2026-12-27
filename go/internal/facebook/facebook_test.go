@@ -106,7 +106,7 @@ func (f *facebook) internet() fakeweb.Web {
 			w.Header().Set("Content-Length", "2048")
 		}
 	}
-	internet := fakeweb.Web{"www.facebook.com": page, "facebook.com": page, "video.xx.fbcdn.net": size, "cdn.example.com": size, "127.0.0.1": size}
+	internet := fakeweb.Web{"www.facebook.com": page, "facebook.com": page, "video.xx.fbcdn.net": size, "127.0.0.1": size}
 	if f.helper != nil && f.helper.status != 0 {
 		internet[helperHost] = func(w http.ResponseWriter, r *http.Request) {
 			body, _ := io.ReadAll(r.Body)
@@ -255,29 +255,32 @@ func TestReelPageLinks(t *testing.T) {
 }
 
 func TestFallsBackToYtDlp(t *testing.T) {
-	fake := &facebook{pages: map[string]string{"/watch?v=123": "<html></html>"}, stdout: `{"id":"123","thumbnail":"https://cdn.example.com/thumb.jpg","formats":[
-		{"format_id":"sd","ext":"mp4","url":"https://cdn.example.com/sd.mp4","filesize":1024,"height":null,"vcodec":null,"acodec":null},
-		{"format_id":"HD","ext":"mp4","url":"https://cdn.example.com/hd.mp4","filesize":2048},
-		{"format_id":"again","ext":"mp4","url":"https://cdn.example.com/hd.mp4"},
-		{"format_id":"1","ext":"mp4","url":"https://cdn.example.com/tall.mp4","height":720,"filesize":null},
-		{"format_id":"2","ext":"mp4","url":"http://cdn.example.com/small.mp4","height":719,"filesize":-5},
-		{"format_id":"dash","ext":"mp4","url":"https://cdn.example.com/silent.mp4","acodec":"none"},
-		{"format_id":"dash","ext":"mp4","url":"https://cdn.example.com/dark.mp4","vcodec":"none"},
-		{"format_id":"audio","ext":"m4a","url":"https://cdn.example.com/audio.m4a"},
+	fake := &facebook{pages: map[string]string{"/watch?v=123": "<html></html>"}, stdout: `{"id":"123","thumbnail":"https://video.xx.fbcdn.net/thumb.jpg","formats":[
+		{"format_id":"sd","ext":"mp4","url":"https://video.xx.fbcdn.net/sd.mp4","filesize":1024,"height":null,"vcodec":null,"acodec":null},
+		{"format_id":"HD","ext":"mp4","url":"https://video.xx.fbcdn.net/hd.mp4","filesize":2048},
+		{"format_id":"again","ext":"mp4","url":"https://video.xx.fbcdn.net/hd.mp4"},
+		{"format_id":"1","ext":"mp4","url":"https://video.xx.fbcdn.net/tall.mp4","height":720,"filesize":null},
+		{"format_id":"2","ext":"mp4","url":"https://video.xx.fbcdn.net/small.mp4","height":719,"filesize":-5},
+		{"format_id":"dash","ext":"mp4","url":"https://video.xx.fbcdn.net/silent.mp4","acodec":"none"},
+		{"format_id":"dash","ext":"mp4","url":"https://video.xx.fbcdn.net/dark.mp4","vcodec":"none"},
+		{"format_id":"audio","ext":"m4a","url":"https://video.xx.fbcdn.net/audio.m4a"},
 		{"format_id":"file","ext":"mp4","url":"file:///etc/passwd"},
+		{"format_id":"private","ext":"mp4","url":"http://100.64.0.1/private.mp4"},
+		{"format_id":"plain","ext":"mp4","url":"http://video.xx.fbcdn.net/plain.mp4"},
+		{"format_id":"other","ext":"mp4","url":"https://fbcdn.net.evil.test/other.mp4"},
 		{"format_id":"none","ext":"mp4"},null]}`}
 	status, body := fake.get(t, "https://www.facebook.com/watch?v=123")
-	want := `{"status":"success","data":{"thumbnail":"https://cdn.example.com/thumb.jpg","videos":[` +
-		`{"quality":"sd","url":"https://cdn.example.com/sd.mp4","size":1024,"fSize":"1.0 KB"},` +
-		`{"quality":"hd","url":"https://cdn.example.com/hd.mp4","size":2048,"fSize":"2.0 KB"},` +
-		`{"quality":"hd","url":"https://cdn.example.com/tall.mp4","size":2048,"fSize":"2.0 KB"},` +
-		`{"quality":"sd","url":"http://cdn.example.com/small.mp4","size":2048,"fSize":"2.0 KB"}],"images":[],"photoCount":0}}`
+	want := `{"status":"success","data":{"thumbnail":"https://video.xx.fbcdn.net/thumb.jpg","videos":[` +
+		`{"quality":"sd","url":"https://video.xx.fbcdn.net/sd.mp4","size":1024,"fSize":"1.0 KB"},` +
+		`{"quality":"hd","url":"https://video.xx.fbcdn.net/hd.mp4","size":2048,"fSize":"2.0 KB"},` +
+		`{"quality":"hd","url":"https://video.xx.fbcdn.net/tall.mp4","size":2048,"fSize":"2.0 KB"},` +
+		`{"quality":"sd","url":"https://video.xx.fbcdn.net/small.mp4","size":2048,"fSize":"2.0 KB"}],"images":[],"photoCount":0}}`
 	if status != 200 || body != want {
 		t.Errorf("got  %d %s\nwant     %s", status, body, want)
 	}
 	if want := [][]string{{
-		"--ignore-config", "--no-playlist", "--skip-download", "--socket-timeout", "15", "--retries", "1", "--dump-single-json",
-		"--", "https://www.facebook.com/watch?v=123",
+		"--ignore-config", "--use-extractors", "facebook.*", "--no-playlist", "--skip-download", "--socket-timeout", "15", "--retries", "1",
+		"--dump-single-json", "--", "https://www.facebook.com/watch/?v=123",
 	}}; !slices.EqualFunc(fake.runs, want, slices.Equal) {
 		t.Errorf("yt-dlp got %q, want %q", fake.runs, want)
 	}
@@ -289,38 +292,57 @@ func TestFallsBackToYtDlp(t *testing.T) {
 
 func TestUnknownSizes(t *testing.T) {
 	fake := &facebook{stdout: `{"formats":[
-		{"ext":"mp4","url":"https://cdn.example.com/moved.mp4"},{"ext":"mp4","url":"https://cdn.example.com/refused.mp4"},
-		{"ext":"mp4","url":"https://cdn.example.com/unknown.mp4"},{"ext":"mp4","url":"https://cdn.example.com/huge.mp4"},
-		{"ext":"mp4","url":"https://offline.example.com/a.mp4"},{"ext":"mp4","url":"http://127.0.0.1/private.mp4"}]}`}
+		{"ext":"mp4","url":"https://video.xx.fbcdn.net/moved.mp4"},{"ext":"mp4","url":"https://video.xx.fbcdn.net/refused.mp4"},
+		{"ext":"mp4","url":"https://video.xx.fbcdn.net/unknown.mp4"},{"ext":"mp4","url":"https://video.xx.fbcdn.net/huge.mp4"},
+		{"ext":"mp4","url":"https://offline.xx.fbcdn.net/a.mp4"}]}`}
 	status, body := fake.get(t, reel)
-	if status != 200 || strings.Count(body, `"size":0,"fSize":"0 B"`) != 6 || len(fake.measured) != 4 {
+	if status != 200 || strings.Count(body, `"size":0,"fSize":"0 B"`) != 5 || len(fake.measured) != 4 {
 		t.Errorf("got %d %s after %q", status, body, fake.measured)
 	}
 }
 
-// A redirect can lose the number of a removed or restricted reel.
+// yt-dlp gets the number of a video and nothing else of a link. A redirect can
+// lose the number of a removed or restricted reel.
 func TestTheAddressGivenToYtDlp(t *testing.T) {
 	pages := map[string]string{
 		"/reel/1/": "-> /", "/": "home", "/watch/?v=5": "-> /somewhere/", "/somewhere/": "x", "/someone/videos/7/": "-> /",
-		"/share/v/abc/": "-> /someone/other/9/?a=b", "/someone/other/9/?a=b": "x", "/share/v/login/": "-> /login/?next=", "/login/?next=": "x",
+		"/share/v/abc/": "-> /watch/live/?ref=watch&v=9", "/watch/live/?ref=watch&v=9": "x",
 	}
 	for given, want := range map[string]string{
-		"https://www.facebook.com/reel/1/":           "https://www.facebook.com/reel/1/",
-		"https://www.facebook.com/watch/?v=5":        "https://www.facebook.com/watch/?v=5",
-		"https://www.facebook.com/someone/videos/7/": "https://www.facebook.com/someone/videos/7/",
-		"https://www.facebook.com/share/v/abc/":      "https://www.facebook.com/someone/other/9/?a=b",
-		" https://WWW.Facebook.com:443 ":             "https://www.facebook.com/",
-		"https://www.facebook.com/unknown\u00a0":     "https://www.facebook.com/unknown",
-		"https://WWW.Facebook.com/reel/1/":           "https://www.facebook.com/reel/1/",
-		"https://www.facebook.com/x%2Fposts%2F1":     "https://www.facebook.com/x%2Fposts%2F1",
-		"https://www.facebook.com/share/v/login/":    "https://www.facebook.com/login/?next=",
+		"https://www.facebook.com/reel/1/":                      "1",
+		"https://WWW.Facebook.com/reel/1/?mibextid=2":           "1",
+		"https://www.facebook.com/watch/?v=5":                   "5",
+		"https://m.facebook.com/video.php?ref=8&v=6":            "6",
+		"https://www.facebook.com/someone/videos/7/":            "7",
+		"https://www.facebook.com/someone/videos/a-title/8/":    "8",
+		"https://www.facebook.com/someone/videos/vb.123/8?t=1":  "8",
+		"https://www.facebook.com/share/v/abc/":                 "9",
+		"https://l.facebook.com/l.php/videos/3?u=http://evil/":  "3",
+		"https://l.facebook.com/l.php?u=http://evil/&v=4#!/x/1": "4",
+		"https://www.facebook.com/l.php?u=x#!/x/videos/2":       "2",
 	} {
 		fake := &facebook{pages: pages, stdout: "{}"}
 		if status, body := fake.get(t, given); status != 404 || len(fake.runs) != 1 {
-			t.Fatalf("%s gave %d %s after %q", given, status, body, fake.runs)
+			t.Errorf("%s gave %d %s after %q", given, status, body, fake.runs)
+			continue
 		}
-		if got := fake.runs[0][len(fake.runs[0])-1]; got != want {
+		if got, want := fake.runs[0][len(fake.runs[0])-1], "https://www.facebook.com/watch/?v="+want; got != want {
 			t.Errorf("%s was looked up as %q, want %q", given, got, want)
+		}
+	}
+}
+
+// yt-dlp would follow these to any other site, or finds nothing there.
+func TestLooksUpNothingButVideos(t *testing.T) {
+	pages := map[string]string{"/": "home", "/share/v/abc/": "-> /someone/other/9/?a=b", "/someone/other/9/?a=b": "x", "/share/v/login/": "-> /login/?next=", "/login/?next=": "x"}
+	for _, link := range []string{
+		"https://l.facebook.com/l.php?u=http%3A%2F%2F127.0.0.1%2F", "https://www.facebook.com/l.php?u=http%3A%2F%2F127.0.0.1%2F#!/x/videos/a",
+		"https://www.facebook.com/flx/warn/?u=http%3A%2F%2F127.0.0.1%2Fvideos%2F1", "https://www.facebook.com/plugins/video.php?href=http%3A%2F%2F127.0.0.1%2Fvideos%2F1",
+		"https://fb.watch/xyz/", " https://WWW.Facebook.com:443 ", "https://www.facebook.com/unknown", "https://www.facebook.com/share/v/abc/", "https://www.facebook.com/share/v/login/",
+	} {
+		fake := &facebook{pages: pages, stdout: `{"formats":[{"ext":"mp4","url":"https://video.xx.fbcdn.net/a.mp4"}]}`, helper: &reply{200, foundAtHome}}
+		if status, body := fake.get(t, link); status != 503 || body != broken || fake.runs != nil || fake.sent != nil {
+			t.Errorf("%s gave %d %s after %q and %q", link, status, body, fake.runs, fake.sent)
 		}
 	}
 }
@@ -350,7 +372,7 @@ func TestFailuresOfYtDlp(t *testing.T) {
 		"nothing printed":   {"", "", 503, broken},
 		"nothing found":     {`{"formats":"x"}`, "", 404, nothing},
 		"null":              {"null", "", 404, nothing},
-		"only silent video": {`{"formats":[{"ext":"mp4","url":"https://cdn.example.com/silent.mp4","acodec":"none"}]}`, "", 404, nothing},
+		"only silent video": {`{"formats":[{"ext":"mp4","url":"https://video.xx.fbcdn.net/silent.mp4","acodec":"none"}]}`, "", 404, nothing},
 	} {
 		t.Run(name, func(t *testing.T) {
 			fake := &facebook{stdout: tt.stdout, stderr: tt.stderr}
@@ -389,22 +411,21 @@ func TestBusyServer(t *testing.T) {
 }
 
 const (
-	foundAtHome = `{"thumbnail":"https://cdn.example.com/t.jpg","formats":[
-		{"format_id":"hd","ext":"mp4","url":"https://cdn.example.com/hd.mp4","height":null,"vcodec":null,"acodec":null,"filesize":4096},
-		{"format_id":"1v","ext":"mp4","url":"https://cdn.example.com/silent.mp4","height":1280,"vcodec":"av01","acodec":"none","filesize":1}]}`
-	homeVideo = `{"status":"success","data":{"thumbnail":"https://cdn.example.com/t.jpg","videos":[` +
-		`{"quality":"hd","url":"https://cdn.example.com/hd.mp4","size":4096,"fSize":"4.0 KB"}],"images":[],"photoCount":0}}`
+	foundAtHome = `{"thumbnail":"https://video.xx.fbcdn.net/t.jpg","formats":[
+		{"format_id":"hd","ext":"mp4","url":"https://video.xx.fbcdn.net/hd.mp4","height":null,"vcodec":null,"acodec":null,"filesize":4096},
+		{"format_id":"1v","ext":"mp4","url":"https://video.xx.fbcdn.net/silent.mp4","height":1280,"vcodec":"av01","acodec":"none","filesize":1}]}`
+	homeVideo = `{"status":"success","data":{"thumbnail":"https://video.xx.fbcdn.net/t.jpg","videos":[` +
+		`{"quality":"hd","url":"https://video.xx.fbcdn.net/hd.mp4","size":4096,"fSize":"4.0 KB"}],"images":[],"photoCount":0}}`
 )
 
 func TestAsksTheHelperForWhatOnlyAMemberSees(t *testing.T) {
 	for _, stderr := range []string{loginOnly, unclear, "ERROR: [facebook] 1: No video formats found!; please report this issue"} {
 		fake := &facebook{stderr: stderr, helper: &reply{200, foundAtHome}}
-		// The helper refuses anything but https.
-		status, body := fake.get(t, "HTTP://www.facebook.com/reel/1/?a=b&c=d")
+		status, body := fake.get(t, "HTTP://m.facebook.com/reel/1/?a=b&c=d")
 		if status != 200 || body != homeVideo {
 			t.Errorf("%q gave %d %s, want %s", stderr, status, body, homeVideo)
 		}
-		if want := []string{`POST /facebook application/json {"url":"https://www.facebook.com/reel/1/?a=b&c=d"}`}; !slices.Equal(fake.sent, want) {
+		if want := []string{`POST /facebook application/json {"url":"https://www.facebook.com/watch/?v=1"}`}; !slices.Equal(fake.sent, want) {
 			t.Errorf("the helper got %q, want %q", fake.sent, want)
 		}
 	}
@@ -437,7 +458,7 @@ func TestAnswersOfTheHelper(t *testing.T) {
 		"no formats":    {loginOnly, detail("ERROR: [facebook] 1: No video formats found!; please report this issue"), 404, nothing, ""},
 		"no video":      {unclear, detail("No video found in this post"), 404, nothing, ""},
 		"login expired": {unclear, detail(unclear), 404, hidden, failed + `status=422 error=lookup_failed detail="` + unclear + `"`},
-		"silent video":  {loginOnly, &reply{200, `{"formats":[{"ext":"mp4","url":"https://cdn.example.com/silent.mp4","acodec":"none"}]}`}, 404, nothing, ""},
+		"silent video":  {loginOnly, &reply{200, `{"formats":[{"ext":"mp4","url":"https://video.xx.fbcdn.net/silent.mp4","acodec":"none"}]}`}, 404, nothing, ""},
 		"null":          {loginOnly, &reply{200, "null"}, 404, nothing, ""},
 	} {
 		t.Run(name, func(t *testing.T) {

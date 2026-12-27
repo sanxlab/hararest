@@ -14,8 +14,6 @@ import (
 	"github.com/sanxlab/hararest/go/internal/web"
 )
 
-var hosts = []string{"youtube.com", "youtu.be"}
-
 type order struct{ url, format, quality string }
 
 // CreateJob answers POST /api/youtube/jobs.
@@ -63,8 +61,8 @@ func readOrder(body []byte) (wanted order, err error) {
 	return wanted, checkLink(wanted.url)
 }
 
-// checkLink refuses what is not a link to YouTube. The address of the host
-// takes a DNS lookup, so the job checks it.
+// checkLink refuses what is not a link to something on YouTube. The address of
+// the host takes a DNS lookup, so the job checks it.
 func checkLink(link string) error {
 	target, err := netguard.ParseURL(link)
 	defaultPort := map[string]string{"http": "80", "https": "443"}
@@ -75,7 +73,8 @@ func checkLink(link string) error {
 		!netguard.AllowedHost(target.Hostname(), hosts):
 		return apperr.New(400, "Gunakan URL HTTP(S) YouTube tanpa kredensial atau port khusus.")
 	}
-	return nil
+	_, err = playable(link)
+	return err
 }
 
 func (s *Service) fulfil(ctx context.Context, wanted order) (jobs.Result, error) {

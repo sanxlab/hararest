@@ -54,6 +54,7 @@ func (s *Service) execute(ctx context.Context, withCookies bool, arguments []str
 	// Give up on a dead media connection in about a minute instead of yt-dlp's
 	// default of ten 20-second retries per file.
 	options = append(options, "--js-runtimes", "node", "--socket-timeout", "15", "--retries", "2", "--fragment-retries", "2")
+	options = append(options, "--use-extractors", "youtube.*") // Without this, yt-dlp reads any other site too.
 	output, err := proc.Run(ctx, proc.Command{
 		Path: s.settings.Path, Args: append(options, arguments...), Timeout: 9 * time.Minute, MaxOutput: 8 << 20,
 	})
