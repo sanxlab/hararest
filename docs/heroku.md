@@ -110,9 +110,11 @@ berjalan dengan cookie terakhir atau tanpa cookie.
 
 Ketika `yt-dlp` memperbarui isi cookie, Hararest mengirim balik (`PUT /cookies`)
 setelah jeda 5 menit (dan saat shutdown `SIGTERM`/`SIGINT`) memakai `If-Match`
-ETag selama sesi login YouTube (`__Secure-3PAPISID`) masih aktif. Jika ada
-cookie baru yang diunggah manual di home server, helper menolak dengan `412`
-dan Hararest mengambil salinan terbaru tersebut alih-alih menimpanya.
+ETag selama sesi login YouTube (`LOGIN_INFO` dan `__Secure-3PAPISID`) masih
+aktif. Salinan yang sudah kehilangan login tidak dikirim balik; Hararest
+mengambil lagi salinan dari rumah pada pengambilan berikutnya. Jika ada cookie
+baru yang diunggah manual di home server, helper menolak dengan `412` dan
+Hararest mengambil salinan terbaru tersebut alih-alih menimpanya.
 
 Untuk mengganti cookie cukup unggah ke home server, tanpa restart dyno:
 

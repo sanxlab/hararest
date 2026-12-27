@@ -532,8 +532,11 @@ func home(handler http.HandlerFunc) *homehelper.Helper {
 
 // jar is a cookie file with a YouTube login.
 func jar(value string) string {
-	return "# Netscape HTTP Cookie File\n.youtube.com\tTRUE\t/\tTRUE\t2147483647\t__Secure-3PAPISID\t" + value + "\n"
+	return loggedOut + "#HttpOnly_.youtube.com\tTRUE\t/\tTRUE\t2147483647\tLOGIN_INFO\t" + value + "\n"
 }
+
+// loggedOut is a jar after YouTube ended its login.
+const loggedOut = "# Netscape HTTP Cookie File\n.youtube.com\tTRUE\t/\tTRUE\t2147483647\t__Secure-3PAPISID\tx\n"
 
 func TestStopsWhenTheClientLeaves(t *testing.T) {
 	for _, path := range []string{"/audio", "/video", "/info"} {

@@ -149,7 +149,6 @@ func TestRefreshesCookiesRegularly(t *testing.T) {
 }
 
 func TestSavesRotatedCookies(t *testing.T) {
-	loggedOut := "# Netscape HTTP Cookie File\n.youtube.com\tTRUE\t/\tTRUE\t2147483647\tPREF\tx\n"
 	for name, tt := range map[string]struct {
 		local, home string
 		status      int
@@ -205,6 +204,23 @@ func TestSavesRotatedCookies(t *testing.T) {
 			})
 		})
 	}
+}
+
+// Without this, a login that YouTube ended here stays lost until the next start.
+func TestTakesTheJarFromHomeAfterALogout(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		server := &homeJar{jar: jar("one")}
+		cookies := server.sync(t)
+		cookies.refresh()
+		if err := os.WriteFile(cookies.path, []byte(loggedOut), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		cookies.changed()
+		time.Sleep(saveDelay + time.Second)
+		if !cookies.refresh() || read(t, cookies.path) != jar("one") {
+			t.Errorf("still has %q", read(t, cookies.path))
+		}
+	})
 }
 
 func TestSavesOnlyOverAKnownVersion(t *testing.T) {
