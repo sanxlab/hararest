@@ -5,7 +5,7 @@ menjalankan `go vet`, tes Go, dan tes skrip Python pada push ke `main`. Setelah
 lolos, workflow menjalankan tes yang butuh font, yt-dlp, dan FFmpeg di dalam image
 produksi, lalu membuat image `linux/amd64` dan mencobanya dengan
 `scripts/image-smoke.sh`: user non-root, port dinamis, memori 512 MB, cookie dummy,
-stiker kutipan, dan OCR. Hanya push ke `main` yang kemudian mengirim **image yang
+stiker kutipan, OCR, dan berhenti tanpa memotong pekerjaan. Hanya push ke `main` yang kemudian mengirim **image yang
 sama** ke `registry.heroku.com/<app>/web` dan menjalankan
 `heroku container:release web`. `workflow_dispatch` hanya menjalankan pemeriksaan,
 tanpa deploy.
