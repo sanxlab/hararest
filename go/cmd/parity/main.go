@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -18,6 +19,7 @@ import (
 // file is one JSON file in testdata.
 type file struct {
 	Env       map[string]string // Extra settings for both servers.
+	Ignore    map[string]string // Like that of a scenario, for all of them.
 	Scenarios []scenario
 }
 
@@ -28,8 +30,9 @@ type scenario struct {
 	Programs []program
 	Requests []request
 	// What may differ, with the reason: paths of JSON values such as
-	// "data.expiresAt" or "data.items.*.id", "body", "header Retry-After" or
-	// "requests" for what a server asks of providers and programs.
+	// "data.expiresAt" or "data.items.*.id", "body", "header Retry-After",
+	// "requests" for what a server asks of providers and programs, or "yt-dlp"
+	// for how it runs that program.
 	Ignore map[string]string
 }
 
@@ -66,6 +69,10 @@ func main() {
 		}
 		internet.directory = filepath.Dir(path)
 		for i, scenario := range tests.Scenarios {
+			if scenario.Ignore == nil {
+				scenario.Ignore = map[string]string{}
+			}
+			maps.Copy(scenario.Ignore, tests.Ignore)
 			if i == 0 || scenario.Fresh {
 				for _, server := range servers {
 					server.restart(tests.Env)

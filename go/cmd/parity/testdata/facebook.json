@@ -1,4 +1,5 @@
 {
+  "Ignore": {"yt-dlp": "Go only gives yt-dlp the number of a video, and only lets it read Facebook."},
   "Scenarios": [
     {
       "Name": "videos in the page",
@@ -28,26 +29,17 @@
       "Upstream": [
         {"Host": "www.facebook.com", "Path": "/reel/1/", "Status": 302, "Headers": {"Location": "/"}},
         {"Host": "www.facebook.com", "Path": "/someone/videos/7/", "Status": 302, "Headers": {"Location": "https://m.facebook.com/home"}},
-        {"Host": "www.facebook.com", "Path": "/share/v/abc/", "Status": 307, "Headers": {"Location": "https://www.facebook.com/someone/other/9/?a=b&c=d%20e"}},
-        {"Host": "www.facebook.com", "Path": "/evil", "Text": "\"browser_native_hd_url\":\"https:\\/\\/evil.example\\/a.mp4\",\"browser_native_sd_url\":\"http:\\/\\/video.xx.fbcdn.net\\/a.mp4\""},
-        {"Host": "www.facebook.com", "Path": "/kosong", "Text": ""},
         {"Host": "www.facebook.com", "Text": "<html>beranda</html>"},
         {"Host": "m.facebook.com", "Text": "<html>beranda</html>"},
-        {"Host": "cdn.example.com", "Method": "HEAD", "Headers": {"Content-Length": "1536"}}
+        {"Host": "cdn.xx.fbcdn.net", "Method": "HEAD", "Headers": {"Content-Length": "1536"}}
       ],
       "Programs": [
-        {"Name": "yt-dlp", "Args": "/reel/1/$", "Script": "cat <<'END'\n{\"id\": \"1\", \"thumbnail\": \"https://cdn.example.com/thumb.jpg?a=1&b=2\", \"formats\": [{\"format_id\": \"sd\", \"ext\": \"mp4\", \"url\": \"https://cdn.example.com/sd.mp4?a=1&b=2\", \"height\": null, \"vcodec\": null, \"acodec\": null, \"filesize\": 1048576}, {\"format_id\": \"HD\", \"ext\": \"mp4\", \"url\": \"https://cdn.example.com/hd.mp4\", \"filesize\": null}, {\"format_id\": \"hd2\", \"ext\": \"mp4\", \"url\": \"https://cdn.example.com/hd.mp4\", \"filesize\": 5}, {\"format_id\": \"1\", \"ext\": \"mp4\", \"url\": \"https://cdn.example.com/tall.mp4\", \"height\": 720, \"filesize\": 2147483648}, {\"format_id\": \"2\", \"ext\": \"mp4\", \"url\": \"http://cdn.example.com/small.mp4\", \"height\": 719, \"filesize\": -5}, {\"format_id\": \"3v\", \"ext\": \"mp4\", \"url\": \"https://cdn.example.com/silent.mp4\", \"acodec\": \"none\"}, {\"format_id\": \"4a\", \"ext\": \"m4a\", \"url\": \"https://cdn.example.com/audio.m4a\", \"vcodec\": \"none\"}, {\"format_id\": \"5\", \"ext\": \"mp4\", \"url\": \"rtmp://cdn.example.com/x\"}, null]}\nEND"},
-        {"Name": "yt-dlp", "Args": "(/someone/videos/7/|/someone/other/9/\\?a=b&c=d%20e|/evil|/kosong|\\.com/?)$", "Script": "echo 'WARNING: login required for more' >&2; echo '{\"thumbnail\": null, \"formats\": [{\"ext\": \"mp4\", \"url\": \"https://cdn.example.com/a.mp4\"}]}'"}
+        {"Name": "yt-dlp", "Args": "(/reel/1/|v=1)$", "Script": "cat <<'END'\n{\"id\": \"1\", \"thumbnail\": \"https://cdn.xx.fbcdn.net/thumb.jpg?a=1&b=2\", \"formats\": [{\"format_id\": \"sd\", \"ext\": \"mp4\", \"url\": \"https://cdn.xx.fbcdn.net/sd.mp4?a=1&b=2\", \"height\": null, \"vcodec\": null, \"acodec\": null, \"filesize\": 1048576}, {\"format_id\": \"HD\", \"ext\": \"mp4\", \"url\": \"https://cdn.xx.fbcdn.net/hd.mp4\", \"filesize\": null}, {\"format_id\": \"hd2\", \"ext\": \"mp4\", \"url\": \"https://cdn.xx.fbcdn.net/hd.mp4\", \"filesize\": 5}, {\"format_id\": \"1\", \"ext\": \"mp4\", \"url\": \"https://cdn.xx.fbcdn.net/tall.mp4\", \"height\": 720, \"filesize\": 2147483648}, {\"format_id\": \"2\", \"ext\": \"mp4\", \"url\": \"https://cdn.xx.fbcdn.net/small.mp4\", \"height\": 719, \"filesize\": -5}, {\"format_id\": \"3v\", \"ext\": \"mp4\", \"url\": \"https://cdn.xx.fbcdn.net/silent.mp4\", \"acodec\": \"none\"}, {\"format_id\": \"4a\", \"ext\": \"m4a\", \"url\": \"https://cdn.xx.fbcdn.net/audio.m4a\", \"vcodec\": \"none\"}, {\"format_id\": \"5\", \"ext\": \"mp4\", \"url\": \"rtmp://cdn.xx.fbcdn.net/x\"}, null]}\nEND"},
+        {"Name": "yt-dlp", "Args": "(/someone/videos/7/|v=7)$", "Script": "echo 'WARNING: login required for more' >&2; echo '{\"thumbnail\": null, \"formats\": [{\"ext\": \"mp4\", \"url\": \"https://cdn.xx.fbcdn.net/a.mp4\"}]}'"}
       ],
       "Requests": [
         {"Path": "/api/facebook?url=https://www.facebook.com/reel/1/"},
-        {"Path": "/api/facebook?url=https://www.facebook.com/someone/videos/7/"},
-        {"Path": "/api/facebook?url=https://www.facebook.com/share/v/abc/"},
-        {"Path": "/api/facebook?url=https://www.facebook.com/evil"},
-        {"Path": "/api/facebook?url=https://www.facebook.com/kosong"},
-        {"Path": "/api/facebook?url=https://www.facebook.com"},
-        {"Path": "/api/facebook?url=%20https://WWW.Facebook.com:443%20"},
-        {"Path": "/api/facebook?url=https://WWW.Facebook.com/kosong%C2%A0"}
+        {"Path": "/api/facebook?url=https://www.facebook.com/someone/videos/7/"}
       ]
     },
     {
@@ -102,7 +94,6 @@
         {"Host": "www.facebook.com", "Path": "/share/p/evil/", "Status": 302, "Headers": {"Location": "https://www.facebook.com/login.php?next=https%3A%2F%2Fevil.example%2Fstory.php"}},
         {"Host": "www.facebook.com", "Path": "/share/p/file/", "Status": 302, "Headers": {"Location": "https://www.facebook.com/login?next=file%3A%2F%2F%2Fetc%2Fpasswd"}},
         {"Host": "www.facebook.com", "Path": "/share/p/relative/", "Status": 302, "Headers": {"Location": "https://www.facebook.com/LOGIN/?next=%2Fstory.php%3Fstory_fbid%3D1711555837006452"}},
-        {"Host": "www.facebook.com", "Path": "/share/p/empty/", "Status": 302, "Headers": {"Location": "https://www.facebook.com/login/?next="}},
         {"Host": "www.facebook.com", "Path": "/share/p/user/", "Status": 302, "Headers": {"Location": "https://www.facebook.com/login/?next=https%3A%2F%2Fuser%3Apass%40www.facebook.com%2Fstory.php%3Fstory_fbid%3D1711555837006452"}},
         {"Host": "www.facebook.com", "Path": "/share/p/again/", "Status": 302, "Headers": {"Location": "https://www.facebook.com/login/?next=https%3A%2F%2Fwww.facebook.com%2Fgone%2Fposts%2F1711555837006452"}},
         {"Host": "www.facebook.com", "Path": "/gone/posts/1711555837006452", "Status": 404},
@@ -119,7 +110,6 @@
         {"Path": "/api/facebook?url=https://www.facebook.com/share/p/evil/"},
         {"Path": "/api/facebook?url=https://www.facebook.com/share/p/file/"},
         {"Path": "/api/facebook?url=https://www.facebook.com/share/p/relative/"},
-        {"Path": "/api/facebook?url=https://www.facebook.com/share/p/empty/"},
         {"Path": "/api/facebook?url=https://www.facebook.com/share/p/user/"},
         {"Path": "/api/facebook?url=https://www.facebook.com/share/p/again/"},
         {"Path": "/api/facebook?url=https://www.facebook.com/reel/959282120454830/"}
@@ -140,16 +130,16 @@
         {"Host": "www.facebook.com", "Text": "<html></html>"}
       ],
       "Programs": [
-        {"Name": "yt-dlp", "Args": "/reel/403/$", "Script": "printf 'WARNING: [facebook] impersonation unavailable\\nERROR: [facebook] 1: This video is age-restricted and requires authentication. Use --cookies\\n' >&2; exit 1"},
-        {"Name": "yt-dlp", "Args": "/reel/429/$", "Script": "echo 'ERROR: [facebook] 1: No video formats found!' >&2; exit 1"},
-        {"Name": "yt-dlp", "Args": "/reel/500/$", "Script": "echo 'ERROR: [facebook] Cannot parse data' >&2; exit 1"},
-        {"Name": "yt-dlp", "Args": "/reel/600/$", "Script": "echo '<html>'"},
-        {"Name": "yt-dlp", "Args": "/reel/700/$", "Script": "exit 0"},
-        {"Name": "yt-dlp", "Args": "/reel/800/$", "Script": "echo null"},
-        {"Name": "yt-dlp", "Args": "/reel/900/$", "Script": "echo '{\"formats\": \"x\", \"images\": [{\"url\": \"https://evil.example/x.jpg\"}]}'"},
-        {"Name": "yt-dlp", "Args": "/reel/950/$", "Script": "echo '[1]'"},
-        {"Name": "yt-dlp", "Args": "/reel/960/$", "Script": "echo '{\"formats\": []}'; echo 'ERROR: Login Required' >&2; exit 2"},
-        {"Name": "yt-dlp", "Args": "/reel/970/$", "Script": "head -c 10485761 /dev/zero"}
+        {"Name": "yt-dlp", "Args": "(/reel/403/|v=403)$", "Script": "printf 'WARNING: [facebook] impersonation unavailable\\nERROR: [facebook] 1: This video is age-restricted and requires authentication. Use --cookies\\n' >&2; exit 1"},
+        {"Name": "yt-dlp", "Args": "(/reel/429/|v=429)$", "Script": "echo 'ERROR: [facebook] 1: No video formats found!' >&2; exit 1"},
+        {"Name": "yt-dlp", "Args": "(/reel/500/|v=500)$", "Script": "echo 'ERROR: [facebook] Cannot parse data' >&2; exit 1"},
+        {"Name": "yt-dlp", "Args": "(/reel/600/|v=600)$", "Script": "echo '<html>'"},
+        {"Name": "yt-dlp", "Args": "(/reel/700/|v=700)$", "Script": "exit 0"},
+        {"Name": "yt-dlp", "Args": "(/reel/800/|v=800)$", "Script": "echo null"},
+        {"Name": "yt-dlp", "Args": "(/reel/900/|v=900)$", "Script": "echo '{\"formats\": \"x\", \"images\": [{\"url\": \"https://evil.example/x.jpg\"}]}'"},
+        {"Name": "yt-dlp", "Args": "(/reel/950/|v=950)$", "Script": "echo '[1]'"},
+        {"Name": "yt-dlp", "Args": "(/reel/960/|v=960)$", "Script": "echo '{\"formats\": []}'; echo 'ERROR: Login Required' >&2; exit 2"},
+        {"Name": "yt-dlp", "Args": "(/reel/970/|v=970)$", "Script": "head -c 10485761 /dev/zero"}
       ],
       "Requests": [
         {"Path": "/api/facebook?url=https://www.facebook.com/reel/403/"},

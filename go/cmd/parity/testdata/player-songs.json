@@ -1,4 +1,5 @@
 {
+  "Ignore": {"yt-dlp": "Go only gives yt-dlp the page of a video, and only lets it read YouTube."},
   "Scenarios": [
     {
       "Name": "songs",
@@ -8,21 +9,21 @@
         {"Name": "yt-dlp", "Args": "ytsearch1:channel", "Script": "cat <<'END'\n{\"id\": \"UCabcdefghijklmnopqrstuv\", \"title\": \"Channel\"}\nEND"},
         {"Name": "yt-dlp", "Args": "ytsearch1:broken", "Script": "exit 1"},
         {"Name": "yt-dlp", "Args": "ytsearch1:", "Script": "cat <<'END'\n{\"id\": \"jNQXAC9IVRw\", \"title\": \"Sample title\"}\nEND"},
-        {"Name": "yt-dlp", "Args": "-j .*long$", "Script": "cat <<'END'\n{\"id\": \"jNQXAC9IVRw\", \"title\": \"Sample title\", \"uploader\": \"Sample artist\", \"duration\": 600.5, \"formats\": []}\nEND"},
-        {"Name": "yt-dlp", "Args": "-j .*live$", "Script": "cat <<'END'\n{\"id\": \"jNQXAC9IVRw\", \"title\": \"Sample title\", \"uploader\": \"Sample artist\", \"duration\": null, \"formats\": []}\nEND"},
-        {"Name": "yt-dlp", "Args": "-j .*zero$", "Script": "cat <<'END'\n{\"id\": \"jNQXAC9IVRw\", \"title\": \"Sample title\", \"uploader\": \"Sample artist\", \"duration\": 0, \"formats\": []}\nEND"},
-        {"Name": "yt-dlp", "Args": "-j .*unknown$", "Script": "exit 1"},
-        {"Name": "yt-dlp", "Args": "-j .*special$", "Script": "cat <<'END'\n{\"id\": \"jNQXAC9IVRw\", \"title\": \"</script><b>\\\"Satu\\\" & 'Dua'</b> \\ud83c\\udfb5\\u2028\", \"uploader\": \"Caf\\u00e9 <i>\", \"duration\": 600, \"formats\": []}\nEND"},
+        {"Name": "yt-dlp", "Args": "-j .*long_*$", "Script": "cat <<'END'\n{\"id\": \"jNQXAC9IVRw\", \"title\": \"Sample title\", \"uploader\": \"Sample artist\", \"duration\": 600.5, \"formats\": []}\nEND"},
+        {"Name": "yt-dlp", "Args": "-j .*live_*$", "Script": "cat <<'END'\n{\"id\": \"jNQXAC9IVRw\", \"title\": \"Sample title\", \"uploader\": \"Sample artist\", \"duration\": null, \"formats\": []}\nEND"},
+        {"Name": "yt-dlp", "Args": "-j .*zero_*$", "Script": "cat <<'END'\n{\"id\": \"jNQXAC9IVRw\", \"title\": \"Sample title\", \"uploader\": \"Sample artist\", \"duration\": 0, \"formats\": []}\nEND"},
+        {"Name": "yt-dlp", "Args": "-j .*unknown_*$", "Script": "exit 1"},
+        {"Name": "yt-dlp", "Args": "-j .*special_*$", "Script": "cat <<'END'\n{\"id\": \"jNQXAC9IVRw\", \"title\": \"</script><b>\\\"Satu\\\" & 'Dua'</b> \\ud83c\\udfb5\\u2028\", \"uploader\": \"Caf\\u00e9 <i>\", \"duration\": 600, \"formats\": []}\nEND"},
         {"Name": "yt-dlp", "Args": "-j --", "Script": "cat <<'END'\n{\"id\": \"jNQXAC9IVRw\", \"title\": \"Sample title\", \"uploader\": \"Sample artist\", \"duration\": 213.5, \"formats\": []}\nEND"},
-        {"Name": "yt-dlp", "Args": "--extract-audio .*empty$", "Script": "for a; do [ \"$p\" = -o ] && t=${a%'%(ext)s'}; p=$a; done; : > \"${t}mp3\"; echo \"${t}mp3\""},
-        {"Name": "yt-dlp", "Args": "--extract-audio .*refused$", "Script": "echo 'ERROR: Private video' >&2; exit 1"},
+        {"Name": "yt-dlp", "Args": "--extract-audio .*empty_*$", "Script": "for a; do [ \"$p\" = -o ] && t=${a%'%(ext)s'}; p=$a; done; : > \"${t}mp3\"; echo \"${t}mp3\""},
+        {"Name": "yt-dlp", "Args": "--extract-audio .*refused_*$", "Script": "echo 'ERROR: Private video' >&2; exit 1"},
         {"Name": "yt-dlp", "Args": "--extract-audio", "Script": "for a; do [ \"$p\" = -o ] && t=${a%'%(ext)s'}; p=$a; done; echo sound > \"${t}mp3\"; echo \"${t}mp3\""}
       ],
       "Requests": [
         {"Name": "search", "Path": "/api/player/sessions", "JSON": {"query": " lagu --exec=x & \"kita\" ", "baseUrl": "https://api.example.com"}},
         {"Name": "address", "Path": "/api/player/sessions", "JSON": {"query": "https://www.youtube.com/watch?v=jNQXAC9IVRw&list=x", "baseUrl": "https://api.example.com"}},
         {"Name": "short address", "Path": "/api/player/sessions", "JSON": {"query": "https://youtu.be/jNQXAC9IVRw", "baseUrl": "http://127.0.0.1:1337"}},
-        {"Name": "special characters", "Path": "/api/player/sessions", "JSON": {"query": "https://youtu.be/special", "baseUrl": "https://api.example.com"}}
+        {"Name": "special characters", "Path": "/api/player/sessions", "JSON": {"query": "https://youtu.be/special____", "baseUrl": "https://api.example.com"}}
       ]
     },
     {
@@ -32,26 +33,26 @@
         {"Name": "yt-dlp", "Args": "ytsearch1:channel", "Script": "cat <<'END'\n{\"id\": \"UCabcdefghijklmnopqrstuv\", \"title\": \"Channel\"}\nEND"},
         {"Name": "yt-dlp", "Args": "ytsearch1:broken", "Script": "exit 1"},
         {"Name": "yt-dlp", "Args": "ytsearch1:", "Script": "cat <<'END'\n{\"id\": \"jNQXAC9IVRw\", \"title\": \"Sample title\"}\nEND"},
-        {"Name": "yt-dlp", "Args": "-j .*long$", "Script": "cat <<'END'\n{\"id\": \"jNQXAC9IVRw\", \"title\": \"Sample title\", \"uploader\": \"Sample artist\", \"duration\": 600.5, \"formats\": []}\nEND"},
-        {"Name": "yt-dlp", "Args": "-j .*live$", "Script": "cat <<'END'\n{\"id\": \"jNQXAC9IVRw\", \"title\": \"Sample title\", \"uploader\": \"Sample artist\", \"duration\": null, \"formats\": []}\nEND"},
-        {"Name": "yt-dlp", "Args": "-j .*zero$", "Script": "cat <<'END'\n{\"id\": \"jNQXAC9IVRw\", \"title\": \"Sample title\", \"uploader\": \"Sample artist\", \"duration\": 0, \"formats\": []}\nEND"},
-        {"Name": "yt-dlp", "Args": "-j .*unknown$", "Script": "exit 1"},
-        {"Name": "yt-dlp", "Args": "-j .*special$", "Script": "cat <<'END'\n{\"id\": \"jNQXAC9IVRw\", \"title\": \"</script><b>\\\"Satu\\\" & 'Dua'</b> \\ud83c\\udfb5\\u2028\", \"uploader\": \"Caf\\u00e9 <i>\", \"duration\": 600, \"formats\": []}\nEND"},
+        {"Name": "yt-dlp", "Args": "-j .*long_*$", "Script": "cat <<'END'\n{\"id\": \"jNQXAC9IVRw\", \"title\": \"Sample title\", \"uploader\": \"Sample artist\", \"duration\": 600.5, \"formats\": []}\nEND"},
+        {"Name": "yt-dlp", "Args": "-j .*live_*$", "Script": "cat <<'END'\n{\"id\": \"jNQXAC9IVRw\", \"title\": \"Sample title\", \"uploader\": \"Sample artist\", \"duration\": null, \"formats\": []}\nEND"},
+        {"Name": "yt-dlp", "Args": "-j .*zero_*$", "Script": "cat <<'END'\n{\"id\": \"jNQXAC9IVRw\", \"title\": \"Sample title\", \"uploader\": \"Sample artist\", \"duration\": 0, \"formats\": []}\nEND"},
+        {"Name": "yt-dlp", "Args": "-j .*unknown_*$", "Script": "exit 1"},
+        {"Name": "yt-dlp", "Args": "-j .*special_*$", "Script": "cat <<'END'\n{\"id\": \"jNQXAC9IVRw\", \"title\": \"</script><b>\\\"Satu\\\" & 'Dua'</b> \\ud83c\\udfb5\\u2028\", \"uploader\": \"Caf\\u00e9 <i>\", \"duration\": 600, \"formats\": []}\nEND"},
         {"Name": "yt-dlp", "Args": "-j --", "Script": "cat <<'END'\n{\"id\": \"jNQXAC9IVRw\", \"title\": \"Sample title\", \"uploader\": \"Sample artist\", \"duration\": 213.5, \"formats\": []}\nEND"},
-        {"Name": "yt-dlp", "Args": "--extract-audio .*empty$", "Script": "for a; do [ \"$p\" = -o ] && t=${a%'%(ext)s'}; p=$a; done; : > \"${t}mp3\"; echo \"${t}mp3\""},
-        {"Name": "yt-dlp", "Args": "--extract-audio .*refused$", "Script": "echo 'ERROR: Private video' >&2; exit 1"},
+        {"Name": "yt-dlp", "Args": "--extract-audio .*empty_*$", "Script": "for a; do [ \"$p\" = -o ] && t=${a%'%(ext)s'}; p=$a; done; : > \"${t}mp3\"; echo \"${t}mp3\""},
+        {"Name": "yt-dlp", "Args": "--extract-audio .*refused_*$", "Script": "echo 'ERROR: Private video' >&2; exit 1"},
         {"Name": "yt-dlp", "Args": "--extract-audio", "Script": "for a; do [ \"$p\" = -o ] && t=${a%'%(ext)s'}; p=$a; done; echo sound > \"${t}mp3\"; echo \"${t}mp3\""}
       ],
       "Requests": [
         {"Name": "nothing found", "Path": "/api/player/sessions", "JSON": {"query": "nothing", "baseUrl": "https://api.example.com"}},
         {"Name": "only a channel", "Path": "/api/player/sessions", "JSON": {"query": "channel", "baseUrl": "https://api.example.com"}},
         {"Name": "search fails", "Path": "/api/player/sessions", "JSON": {"query": "broken", "baseUrl": "https://api.example.com"}},
-        {"Name": "too long", "Path": "/api/player/sessions", "JSON": {"query": "https://youtu.be/long", "baseUrl": "https://api.example.com"}},
-        {"Name": "live", "Path": "/api/player/sessions", "JSON": {"query": "https://youtu.be/live", "baseUrl": "https://api.example.com"}},
-        {"Name": "without length", "Path": "/api/player/sessions", "JSON": {"query": "https://youtu.be/zero", "baseUrl": "https://api.example.com"}},
-        {"Name": "no details", "Path": "/api/player/sessions", "JSON": {"query": "https://youtu.be/unknown", "baseUrl": "https://api.example.com"}},
-        {"Name": "empty audio", "Path": "/api/player/sessions", "JSON": {"query": "https://youtu.be/empty", "baseUrl": "https://api.example.com"}},
-        {"Name": "download fails", "Path": "/api/player/sessions", "JSON": {"query": "https://youtu.be/refused", "baseUrl": "https://api.example.com"}}
+        {"Name": "too long", "Path": "/api/player/sessions", "JSON": {"query": "https://youtu.be/long_______", "baseUrl": "https://api.example.com"}},
+        {"Name": "live", "Path": "/api/player/sessions", "JSON": {"query": "https://youtu.be/live_______", "baseUrl": "https://api.example.com"}},
+        {"Name": "without length", "Path": "/api/player/sessions", "JSON": {"query": "https://youtu.be/zero_______", "baseUrl": "https://api.example.com"}},
+        {"Name": "no details", "Path": "/api/player/sessions", "JSON": {"query": "https://youtu.be/unknown____", "baseUrl": "https://api.example.com"}},
+        {"Name": "empty audio", "Path": "/api/player/sessions", "JSON": {"query": "https://youtu.be/empty______", "baseUrl": "https://api.example.com"}},
+        {"Name": "download fails", "Path": "/api/player/sessions", "JSON": {"query": "https://youtu.be/refused____", "baseUrl": "https://api.example.com"}}
       ]
     },
     {
@@ -63,21 +64,21 @@
         {"Name": "yt-dlp", "Args": "ytsearch1:channel", "Script": "cat <<'END'\n{\"id\": \"UCabcdefghijklmnopqrstuv\", \"title\": \"Channel\"}\nEND"},
         {"Name": "yt-dlp", "Args": "ytsearch1:broken", "Script": "exit 1"},
         {"Name": "yt-dlp", "Args": "ytsearch1:", "Script": "cat <<'END'\n{\"id\": \"jNQXAC9IVRw\", \"title\": \"Sample title\"}\nEND"},
-        {"Name": "yt-dlp", "Args": "-j .*long$", "Script": "cat <<'END'\n{\"id\": \"jNQXAC9IVRw\", \"title\": \"Sample title\", \"uploader\": \"Sample artist\", \"duration\": 600.5, \"formats\": []}\nEND"},
-        {"Name": "yt-dlp", "Args": "-j .*live$", "Script": "cat <<'END'\n{\"id\": \"jNQXAC9IVRw\", \"title\": \"Sample title\", \"uploader\": \"Sample artist\", \"duration\": null, \"formats\": []}\nEND"},
-        {"Name": "yt-dlp", "Args": "-j .*zero$", "Script": "cat <<'END'\n{\"id\": \"jNQXAC9IVRw\", \"title\": \"Sample title\", \"uploader\": \"Sample artist\", \"duration\": 0, \"formats\": []}\nEND"},
-        {"Name": "yt-dlp", "Args": "-j .*unknown$", "Script": "exit 1"},
-        {"Name": "yt-dlp", "Args": "-j .*special$", "Script": "cat <<'END'\n{\"id\": \"jNQXAC9IVRw\", \"title\": \"</script><b>\\\"Satu\\\" & 'Dua'</b> \\ud83c\\udfb5\\u2028\", \"uploader\": \"Caf\\u00e9 <i>\", \"duration\": 600, \"formats\": []}\nEND"},
+        {"Name": "yt-dlp", "Args": "-j .*long_*$", "Script": "cat <<'END'\n{\"id\": \"jNQXAC9IVRw\", \"title\": \"Sample title\", \"uploader\": \"Sample artist\", \"duration\": 600.5, \"formats\": []}\nEND"},
+        {"Name": "yt-dlp", "Args": "-j .*live_*$", "Script": "cat <<'END'\n{\"id\": \"jNQXAC9IVRw\", \"title\": \"Sample title\", \"uploader\": \"Sample artist\", \"duration\": null, \"formats\": []}\nEND"},
+        {"Name": "yt-dlp", "Args": "-j .*zero_*$", "Script": "cat <<'END'\n{\"id\": \"jNQXAC9IVRw\", \"title\": \"Sample title\", \"uploader\": \"Sample artist\", \"duration\": 0, \"formats\": []}\nEND"},
+        {"Name": "yt-dlp", "Args": "-j .*unknown_*$", "Script": "exit 1"},
+        {"Name": "yt-dlp", "Args": "-j .*special_*$", "Script": "cat <<'END'\n{\"id\": \"jNQXAC9IVRw\", \"title\": \"</script><b>\\\"Satu\\\" & 'Dua'</b> \\ud83c\\udfb5\\u2028\", \"uploader\": \"Caf\\u00e9 <i>\", \"duration\": 600, \"formats\": []}\nEND"},
         {"Name": "yt-dlp", "Args": "-j --", "Script": "cat <<'END'\n{\"id\": \"jNQXAC9IVRw\", \"title\": \"Sample title\", \"uploader\": \"Sample artist\", \"duration\": 213.5, \"formats\": []}\nEND"},
-        {"Name": "yt-dlp", "Args": "--extract-audio .*empty$", "Script": "for a; do [ \"$p\" = -o ] && t=${a%'%(ext)s'}; p=$a; done; : > \"${t}mp3\"; echo \"${t}mp3\""},
-        {"Name": "yt-dlp", "Args": "--extract-audio .*refused$", "Script": "echo 'ERROR: Private video' >&2; exit 1"},
+        {"Name": "yt-dlp", "Args": "--extract-audio .*empty_*$", "Script": "for a; do [ \"$p\" = -o ] && t=${a%'%(ext)s'}; p=$a; done; : > \"${t}mp3\"; echo \"${t}mp3\""},
+        {"Name": "yt-dlp", "Args": "--extract-audio .*refused_*$", "Script": "echo 'ERROR: Private video' >&2; exit 1"},
         {"Name": "yt-dlp", "Args": "--extract-audio", "Script": "for a; do [ \"$p\" = -o ] && t=${a%'%(ext)s'}; p=$a; done; echo sound > \"${t}mp3\"; echo \"${t}mp3\""}
       ],
       "Requests": [
         {"Name": "search", "Path": "/api/player/jobs", "JSON": {"query": " lagu --exec=x & \"kita\" ", "baseUrl": "https://api.example.com"}, "Job": true},
         {"Name": "address", "Path": "/api/player/jobs", "JSON": {"query": "https://www.youtube.com/watch?v=jNQXAC9IVRw&list=x", "baseUrl": "https://api.example.com"}, "Job": true},
         {"Name": "short address", "Path": "/api/player/jobs", "JSON": {"query": "https://youtu.be/jNQXAC9IVRw", "baseUrl": "http://127.0.0.1:1337"}, "Job": true},
-        {"Name": "special characters", "Path": "/api/player/jobs", "JSON": {"query": "https://youtu.be/special", "baseUrl": "https://api.example.com"}, "Job": true}
+        {"Name": "special characters", "Path": "/api/player/jobs", "JSON": {"query": "https://youtu.be/special____", "baseUrl": "https://api.example.com"}, "Job": true}
       ]
     },
     {
@@ -88,26 +89,26 @@
         {"Name": "yt-dlp", "Args": "ytsearch1:channel", "Script": "cat <<'END'\n{\"id\": \"UCabcdefghijklmnopqrstuv\", \"title\": \"Channel\"}\nEND"},
         {"Name": "yt-dlp", "Args": "ytsearch1:broken", "Script": "exit 1"},
         {"Name": "yt-dlp", "Args": "ytsearch1:", "Script": "cat <<'END'\n{\"id\": \"jNQXAC9IVRw\", \"title\": \"Sample title\"}\nEND"},
-        {"Name": "yt-dlp", "Args": "-j .*long$", "Script": "cat <<'END'\n{\"id\": \"jNQXAC9IVRw\", \"title\": \"Sample title\", \"uploader\": \"Sample artist\", \"duration\": 600.5, \"formats\": []}\nEND"},
-        {"Name": "yt-dlp", "Args": "-j .*live$", "Script": "cat <<'END'\n{\"id\": \"jNQXAC9IVRw\", \"title\": \"Sample title\", \"uploader\": \"Sample artist\", \"duration\": null, \"formats\": []}\nEND"},
-        {"Name": "yt-dlp", "Args": "-j .*zero$", "Script": "cat <<'END'\n{\"id\": \"jNQXAC9IVRw\", \"title\": \"Sample title\", \"uploader\": \"Sample artist\", \"duration\": 0, \"formats\": []}\nEND"},
-        {"Name": "yt-dlp", "Args": "-j .*unknown$", "Script": "exit 1"},
-        {"Name": "yt-dlp", "Args": "-j .*special$", "Script": "cat <<'END'\n{\"id\": \"jNQXAC9IVRw\", \"title\": \"</script><b>\\\"Satu\\\" & 'Dua'</b> \\ud83c\\udfb5\\u2028\", \"uploader\": \"Caf\\u00e9 <i>\", \"duration\": 600, \"formats\": []}\nEND"},
+        {"Name": "yt-dlp", "Args": "-j .*long_*$", "Script": "cat <<'END'\n{\"id\": \"jNQXAC9IVRw\", \"title\": \"Sample title\", \"uploader\": \"Sample artist\", \"duration\": 600.5, \"formats\": []}\nEND"},
+        {"Name": "yt-dlp", "Args": "-j .*live_*$", "Script": "cat <<'END'\n{\"id\": \"jNQXAC9IVRw\", \"title\": \"Sample title\", \"uploader\": \"Sample artist\", \"duration\": null, \"formats\": []}\nEND"},
+        {"Name": "yt-dlp", "Args": "-j .*zero_*$", "Script": "cat <<'END'\n{\"id\": \"jNQXAC9IVRw\", \"title\": \"Sample title\", \"uploader\": \"Sample artist\", \"duration\": 0, \"formats\": []}\nEND"},
+        {"Name": "yt-dlp", "Args": "-j .*unknown_*$", "Script": "exit 1"},
+        {"Name": "yt-dlp", "Args": "-j .*special_*$", "Script": "cat <<'END'\n{\"id\": \"jNQXAC9IVRw\", \"title\": \"</script><b>\\\"Satu\\\" & 'Dua'</b> \\ud83c\\udfb5\\u2028\", \"uploader\": \"Caf\\u00e9 <i>\", \"duration\": 600, \"formats\": []}\nEND"},
         {"Name": "yt-dlp", "Args": "-j --", "Script": "cat <<'END'\n{\"id\": \"jNQXAC9IVRw\", \"title\": \"Sample title\", \"uploader\": \"Sample artist\", \"duration\": 213.5, \"formats\": []}\nEND"},
-        {"Name": "yt-dlp", "Args": "--extract-audio .*empty$", "Script": "for a; do [ \"$p\" = -o ] && t=${a%'%(ext)s'}; p=$a; done; : > \"${t}mp3\"; echo \"${t}mp3\""},
-        {"Name": "yt-dlp", "Args": "--extract-audio .*refused$", "Script": "echo 'ERROR: Private video' >&2; exit 1"},
+        {"Name": "yt-dlp", "Args": "--extract-audio .*empty_*$", "Script": "for a; do [ \"$p\" = -o ] && t=${a%'%(ext)s'}; p=$a; done; : > \"${t}mp3\"; echo \"${t}mp3\""},
+        {"Name": "yt-dlp", "Args": "--extract-audio .*refused_*$", "Script": "echo 'ERROR: Private video' >&2; exit 1"},
         {"Name": "yt-dlp", "Args": "--extract-audio", "Script": "for a; do [ \"$p\" = -o ] && t=${a%'%(ext)s'}; p=$a; done; echo sound > \"${t}mp3\"; echo \"${t}mp3\""}
       ],
       "Requests": [
         {"Name": "nothing found", "Path": "/api/player/jobs", "JSON": {"query": "nothing", "baseUrl": "https://api.example.com"}, "Job": true},
         {"Name": "only a channel", "Path": "/api/player/jobs", "JSON": {"query": "channel", "baseUrl": "https://api.example.com"}, "Job": true},
         {"Name": "search fails", "Path": "/api/player/jobs", "JSON": {"query": "broken", "baseUrl": "https://api.example.com"}, "Job": true},
-        {"Name": "too long", "Path": "/api/player/jobs", "JSON": {"query": "https://youtu.be/long", "baseUrl": "https://api.example.com"}, "Job": true},
-        {"Name": "live", "Path": "/api/player/jobs", "JSON": {"query": "https://youtu.be/live", "baseUrl": "https://api.example.com"}, "Job": true},
-        {"Name": "without length", "Path": "/api/player/jobs", "JSON": {"query": "https://youtu.be/zero", "baseUrl": "https://api.example.com"}, "Job": true},
-        {"Name": "no details", "Path": "/api/player/jobs", "JSON": {"query": "https://youtu.be/unknown", "baseUrl": "https://api.example.com"}, "Job": true},
-        {"Name": "empty audio", "Path": "/api/player/jobs", "JSON": {"query": "https://youtu.be/empty", "baseUrl": "https://api.example.com"}, "Job": true},
-        {"Name": "download fails", "Path": "/api/player/jobs", "JSON": {"query": "https://youtu.be/refused", "baseUrl": "https://api.example.com"}, "Job": true}
+        {"Name": "too long", "Path": "/api/player/jobs", "JSON": {"query": "https://youtu.be/long_______", "baseUrl": "https://api.example.com"}, "Job": true},
+        {"Name": "live", "Path": "/api/player/jobs", "JSON": {"query": "https://youtu.be/live_______", "baseUrl": "https://api.example.com"}, "Job": true},
+        {"Name": "without length", "Path": "/api/player/jobs", "JSON": {"query": "https://youtu.be/zero_______", "baseUrl": "https://api.example.com"}, "Job": true},
+        {"Name": "no details", "Path": "/api/player/jobs", "JSON": {"query": "https://youtu.be/unknown____", "baseUrl": "https://api.example.com"}, "Job": true},
+        {"Name": "empty audio", "Path": "/api/player/jobs", "JSON": {"query": "https://youtu.be/empty______", "baseUrl": "https://api.example.com"}, "Job": true},
+        {"Name": "download fails", "Path": "/api/player/jobs", "JSON": {"query": "https://youtu.be/refused____", "baseUrl": "https://api.example.com"}, "Job": true}
       ]
     },
     {
@@ -119,14 +120,14 @@
         {"Name": "yt-dlp", "Args": "ytsearch1:channel", "Script": "cat <<'END'\n{\"id\": \"UCabcdefghijklmnopqrstuv\", \"title\": \"Channel\"}\nEND"},
         {"Name": "yt-dlp", "Args": "ytsearch1:broken", "Script": "exit 1"},
         {"Name": "yt-dlp", "Args": "ytsearch1:", "Script": "cat <<'END'\n{\"id\": \"jNQXAC9IVRw\", \"title\": \"Sample title\"}\nEND"},
-        {"Name": "yt-dlp", "Args": "-j .*long$", "Script": "cat <<'END'\n{\"id\": \"jNQXAC9IVRw\", \"title\": \"Sample title\", \"uploader\": \"Sample artist\", \"duration\": 600.5, \"formats\": []}\nEND"},
-        {"Name": "yt-dlp", "Args": "-j .*live$", "Script": "cat <<'END'\n{\"id\": \"jNQXAC9IVRw\", \"title\": \"Sample title\", \"uploader\": \"Sample artist\", \"duration\": null, \"formats\": []}\nEND"},
-        {"Name": "yt-dlp", "Args": "-j .*zero$", "Script": "cat <<'END'\n{\"id\": \"jNQXAC9IVRw\", \"title\": \"Sample title\", \"uploader\": \"Sample artist\", \"duration\": 0, \"formats\": []}\nEND"},
-        {"Name": "yt-dlp", "Args": "-j .*unknown$", "Script": "exit 1"},
-        {"Name": "yt-dlp", "Args": "-j .*special$", "Script": "cat <<'END'\n{\"id\": \"jNQXAC9IVRw\", \"title\": \"</script><b>\\\"Satu\\\" & 'Dua'</b> \\ud83c\\udfb5\\u2028\", \"uploader\": \"Caf\\u00e9 <i>\", \"duration\": 600, \"formats\": []}\nEND"},
+        {"Name": "yt-dlp", "Args": "-j .*long_*$", "Script": "cat <<'END'\n{\"id\": \"jNQXAC9IVRw\", \"title\": \"Sample title\", \"uploader\": \"Sample artist\", \"duration\": 600.5, \"formats\": []}\nEND"},
+        {"Name": "yt-dlp", "Args": "-j .*live_*$", "Script": "cat <<'END'\n{\"id\": \"jNQXAC9IVRw\", \"title\": \"Sample title\", \"uploader\": \"Sample artist\", \"duration\": null, \"formats\": []}\nEND"},
+        {"Name": "yt-dlp", "Args": "-j .*zero_*$", "Script": "cat <<'END'\n{\"id\": \"jNQXAC9IVRw\", \"title\": \"Sample title\", \"uploader\": \"Sample artist\", \"duration\": 0, \"formats\": []}\nEND"},
+        {"Name": "yt-dlp", "Args": "-j .*unknown_*$", "Script": "exit 1"},
+        {"Name": "yt-dlp", "Args": "-j .*special_*$", "Script": "cat <<'END'\n{\"id\": \"jNQXAC9IVRw\", \"title\": \"</script><b>\\\"Satu\\\" & 'Dua'</b> \\ud83c\\udfb5\\u2028\", \"uploader\": \"Caf\\u00e9 <i>\", \"duration\": 600, \"formats\": []}\nEND"},
         {"Name": "yt-dlp", "Args": "-j --", "Script": "cat <<'END'\n{\"id\": \"jNQXAC9IVRw\", \"title\": \"Sample title\", \"uploader\": \"Sample artist\", \"duration\": 213.5, \"formats\": []}\nEND"},
-        {"Name": "yt-dlp", "Args": "--extract-audio .*empty$", "Script": "for a; do [ \"$p\" = -o ] && t=${a%'%(ext)s'}; p=$a; done; : > \"${t}mp3\"; echo \"${t}mp3\""},
-        {"Name": "yt-dlp", "Args": "--extract-audio .*refused$", "Script": "echo 'ERROR: Private video' >&2; exit 1"},
+        {"Name": "yt-dlp", "Args": "--extract-audio .*empty_*$", "Script": "for a; do [ \"$p\" = -o ] && t=${a%'%(ext)s'}; p=$a; done; : > \"${t}mp3\"; echo \"${t}mp3\""},
+        {"Name": "yt-dlp", "Args": "--extract-audio .*refused_*$", "Script": "echo 'ERROR: Private video' >&2; exit 1"},
         {"Name": "yt-dlp", "Args": "--extract-audio", "Script": "for a; do [ \"$p\" = -o ] && t=${a%'%(ext)s'}; p=$a; done; echo sound > \"${t}mp3\"; echo \"${t}mp3\""}
       ],
       "Requests": [
