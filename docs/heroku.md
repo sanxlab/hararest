@@ -109,12 +109,14 @@ menit, lalu mencoba ulang satu kali). Cookie disimpan di `/tmp` dengan izin
 berjalan dengan cookie terakhir atau tanpa cookie.
 
 Ketika `yt-dlp` memperbarui isi cookie, Hararest mengirim balik (`PUT /cookies`)
-setelah jeda 5 menit (dan saat shutdown `SIGTERM`/`SIGINT`) memakai `If-Match`
+setelah jeda 15 detik (dan saat shutdown `SIGTERM`/`SIGINT`) memakai `If-Match`
 ETag selama sesi login YouTube (`LOGIN_INFO` dan `__Secure-3PAPISID`) masih
 aktif. Salinan yang sudah kehilangan login tidak dikirim balik; Hararest
 mengambil lagi salinan dari rumah pada pengambilan berikutnya. Jika ada cookie
 baru yang diunggah manual di home server, helper menolak dengan `412` dan
-Hararest mengambil salinan terbaru tersebut alih-alih menimpanya.
+Hararest mengambil salinan terbaru tersebut alih-alih menimpanya. Jedanya pendek
+karena Heroku menghentikan Tailscale bersamaan dengan Hararest, sehingga kiriman
+saat shutdown di sana tidak sampai ke rumah.
 
 Untuk mengganti cookie cukup unggah ke home server, tanpa restart dyno:
 
@@ -153,6 +155,23 @@ ssh ihsan@192.168.0.5 "curl -fsSL -o $dir/yt-dlp https://github.com/yt-dlp/yt-dl
 gagal membaca Facebook. Jika log Hararest menulis `Facebook home lookup failed`
 dengan `cookies_unavailable` atau pesan login, ekspor ulang cookies lalu jalankan
 `push-cookies.sh --facebook` lagi, tanpa restart.
+
+### Bilibili
+
+Bilibili menolak sebagian besar API dan halamannya (HTTP 412) untuk alamat pusat data
+seperti Heroku, dengan atau tanpa cookie. Karena itu Hararest memintanya lewat home helper
+(`POST /bilibili`). File video dan gambar tetap diunduh langsung, karena servernya
+terbuka untuk semua alamat. `BILIBILI_SESSDATA` tetap disimpan di Config Vars;
+helper hanya meneruskannya dan tidak menyimpan atau mencatatnya. Tidak ada Config Var
+tambahan, tetapi helper versi lama belum mengenal endpoint ini:
+
+```bash
+scp deploy/home-helper/server.py ihsan@192.168.0.5:.local/share/hararest-home-helper/
+ssh ihsan@192.168.0.5 systemctl --user restart hararest-home-helper
+```
+
+Jika helper mati atau belum diperbarui, Hararest bertanya langsung ke Bilibili dan
+menulis `Bilibili home lookup failed` di log.
 
 ### Opsi B: Config Var base64
 File lokal dyno bersifat sementara. Mengunggah cookie ke satu dyno lewat terminal

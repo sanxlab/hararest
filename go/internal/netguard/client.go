@@ -201,6 +201,13 @@ func ReadLimited(response *http.Response, limit int64) ([]byte, error) {
 // Page fetches a page that may redirect. Short links need that, but every
 // step must stay on a public address of one of hosts.
 func (c *Client) Page(ctx context.Context, request Request, hosts []string) (*Response, error) {
+	return c.Follow(ctx, request, hosts, func(*url.URL) bool { return false })
+}
+
+// Follow is Page for links that only have to be resolved. A redirect to an
+// address that found accepts ends it: the response has that URL and nothing
+// else, because nobody asked its server.
+func (c *Client) Follow(ctx context.Context, request Request, hosts []string, found func(*url.URL) bool) (*Response, error) {
 	for range maxRedirects + 1 {
 		if _, err := c.AssertPublic(ctx, request.URL, hosts); err != nil {
 			return nil, err
@@ -217,6 +224,9 @@ func (c *Client) Page(ctx context.Context, request Request, hosts []string) (*Re
 		next, err := failure.URL.Parse(location)
 		if err != nil {
 			return nil, apperr.New(502, "Upstream redirect has no location.")
+		}
+		if found(next) {
+			return &Response{URL: next}, nil
 		}
 		request.URL = next.String()
 	}

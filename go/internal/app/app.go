@@ -113,7 +113,7 @@ func New(settings config.Config, helper *homehelper.Helper, client *netguard.Cli
 			from("instagram.com", "instagr.am")),
 		platform("tiktok", tiktok.New(client, settings.YouTube.Path, processes).Routes(), from("tiktok.com")),
 		platform("xiaohongshu", xiaohongshu.New(client).Routes(), from("xiaohongshu.com", "xhslink.com")),
-		platform("bilibili", bilibili.New(client, settings.BilibiliSession).Routes(), from("bilibili.com", "b23.tv", "bili2233.cn")),
+		platform("bilibili", bilibili.New(client, helper, settings.BilibiliSession).Routes(), from("bilibili.com", "b23.tv", "bili2233.cn")),
 		platform("twitter", twitter.New(client).Routes(), from("twitter.com", "x.com")),
 		platform("threads", threads.New(client).Routes(), from("threads.net", "threads.com")),
 		platform("pinterest", pinterest.New(client).Routes(), from("pinterest.com", "pin.it")),

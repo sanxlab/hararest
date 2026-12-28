@@ -18,7 +18,9 @@ import (
 const (
 	refreshInterval = 30 * time.Minute
 	minRefreshPause = time.Minute
-	saveDelay       = 5 * time.Minute
+	// Short, because Heroku stops Tailscale together with the server. What still
+	// waits at that moment does not get home anymore.
+	saveDelay = 15 * time.Second
 )
 
 // cookieSync keeps the cookie jar of yt-dlp in step with the home helper:

@@ -1,4 +1,4 @@
-"""Private Hararest home helper: lyrics, YouTube cookies and Facebook lookups.
+"""Private Hararest home helper: lyrics, YouTube cookies, Facebook and Bilibili lookups.
 
 Endpoints (all require ``Authorization: Bearer <HOME_HELPER_TOKEN>``):
   GET /health            -> {"ok": true, "cookies": bool}
@@ -7,6 +7,8 @@ Endpoints (all require ``Authorization: Bearer <HOME_HELPER_TOKEN>``):
   PUT /cookies           -> save yt-dlp rotated cookies (requires matching If-Match ETag)
   POST /facebook         -> video and photo links for {"url": ...}, looked up with the
                             Facebook account whose cookies stay here (no endpoint returns them)
+  POST /bilibili         -> what Bilibili answers to {"url": ..., "headers": {...}}, because it refuses
+                            data centers; status and redirect are in Upstream-Status and Upstream-Location
 
 Bind exclusively to the tailnet address. Never log credentials or content.
 """
@@ -22,6 +24,7 @@ import sys
 import tempfile
 import threading
 import time
+import urllib.error
 import urllib.request
 import zlib
 from http.client import HTTPException
@@ -46,7 +49,14 @@ FACEBOOK_FORMAT_FIELDS = ('format_id', 'ext', 'url', 'height', 'vcodec', 'acodec
 # HOME_LOOKUP_TIMEOUT_MS in src/modules/facebook/facebook.service.ts.
 FACEBOOK_WAIT = 4
 FACEBOOK_TIMEOUT = 16
-# Requests run in parallel threads, but each kind of work stays one at a time.
+BILIBILI_HOSTS = ('bilibili.com',)
+BILIBILI_HEADERS = ('Accept', 'Cookie', 'Referer', 'User-Agent')
+MAX_BILIBILI_BYTES = 5 * 1024 * 1024
+# Together they must stay below homeTimeout in go/internal/bilibili/home.go.
+BILIBILI_WAIT = 1
+BILIBILI_TIMEOUT = 5
+BILIBILI_SLOTS = threading.BoundedSemaphore(4)
+# Requests run in parallel threads, but each of the other kinds of work stays one at a time.
 LYRICS_LOCK = threading.Lock()
 COOKIES_LOCK = threading.Lock()
 FACEBOOK_LOCK = threading.Lock()
@@ -126,7 +136,7 @@ def read_facebook_cookies():
     return data if {'c_user', 'xs'} <= names else None
 
 
-def is_facebook_url(value):
+def is_url_of(hosts, value):
     if not isinstance(value, str) or len(value) > 2048:
         return False
     try:
@@ -135,7 +145,11 @@ def is_facebook_url(value):
     except ValueError:
         return False
     return (url.scheme == 'https' and port is None and '@' not in url.netloc
-            and any(host == name or host.endswith('.' + name) for name in FACEBOOK_HOSTS))
+            and any(host == name or host.endswith('.' + name) for name in hosts))
+
+
+def is_facebook_url(value):
+    return is_url_of(FACEBOOK_HOSTS, value)
 
 
 class LookupFailed(Exception):
@@ -376,6 +390,28 @@ def lookup_facebook(url, cookies):
                 'images': images, 'photoCount': count}
 
 
+class NoRedirects(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        return None
+
+
+def open_bilibili(url, headers):
+    """Return the status, redirect target and body of any answer Bilibili gives."""
+    request = urllib.request.Request(url, headers={name: headers[name] for name in BILIBILI_HEADERS if name in headers})
+    try:
+        try:
+            response = urllib.request.build_opener(NoRedirects).open(request, timeout=BILIBILI_TIMEOUT)
+        except urllib.error.HTTPError as error:
+            response = error
+        with response:
+            body = response.read(MAX_BILIBILI_BYTES + 1)
+            if len(body) > MAX_BILIBILI_BYTES:
+                raise LookupFailed('too large')
+            return response.status, response.headers.get('Location'), body
+    except (OSError, HTTPException, ValueError):
+        raise LookupFailed('page could not be opened') from None
+
+
 def etag_for(data):
     return f'"{hashlib.sha256(data).hexdigest()}"'
 
@@ -391,13 +427,15 @@ class Handler(BaseHTTPRequestHandler):
     def authorized(self):
         return hmac.compare_digest(self.headers.get('Authorization', ''), 'Bearer ' + TOKEN)
 
-    def send(self, status, body, content_type, etag=None):
+    def send(self, status, body, content_type, etag=None, headers={}):
         self.send_response(status)
         self.send_header('Content-Type', content_type)
         self.send_header('Content-Length', str(len(body)))
         self.send_header('Cache-Control', 'no-store')
         if etag is not None:
             self.send_header('ETag', etag)
+        for name, value in headers.items():
+            self.send_header(name, value)
         self.send_header('Connection', 'close')
         self.end_headers()
         self.wfile.write(body)
@@ -435,7 +473,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.authorized():
             return self.reply(401, {'error': 'unauthorized'})
-        if self.path != '/facebook':
+        if self.path not in ('/facebook', '/bilibili'):
             return self.reply(404, {'error': 'not_found'})
         try:
             length = int(self.headers.get('Content-Length', ''))
@@ -444,9 +482,12 @@ class Handler(BaseHTTPRequestHandler):
         if length > 4096:
             return self.reply(413, {'error': 'invalid_length'})
         try:
-            url = json.loads(self.rfile.read(max(length, 0)))['url']
+            question = json.loads(self.rfile.read(max(length, 0)))
+            url = question['url']
         except (ValueError, KeyError, TypeError):
             return self.reply(400, {'error': 'invalid_request'})
+        if self.path == '/bilibili':
+            return self.answer_bilibili(url, question.get('headers'))
         if not is_facebook_url(url):
             return self.reply(400, {'error': 'invalid_url'})
         cookies = read_facebook_cookies()
@@ -461,6 +502,22 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             FACEBOOK_LOCK.release()
         return self.reply(200, value)
+
+    def answer_bilibili(self, url, headers):
+        if not isinstance(headers, dict) or not all(isinstance(value, str) for value in headers.values()):
+            return self.reply(400, {'error': 'invalid_request'})
+        if not is_url_of(BILIBILI_HOSTS, url):
+            return self.reply(400, {'error': 'invalid_url'})
+        if not BILIBILI_SLOTS.acquire(timeout=BILIBILI_WAIT):
+            return self.reply(429, {'error': 'busy'})
+        try:
+            status, location, body = open_bilibili(url, headers)
+        except LookupFailed as error:
+            return self.reply(502, {'error': 'lookup_failed', 'detail': str(error)})
+        finally:
+            BILIBILI_SLOTS.release()
+        upstream = {'Upstream-Status': str(status), **({'Upstream-Location': location} if location else {})}
+        return self.send(200, body, 'application/octet-stream', headers=upstream)
 
     def do_PUT(self):
         if not self.authorized():

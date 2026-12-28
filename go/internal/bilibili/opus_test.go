@@ -87,11 +87,12 @@ func TestOpusModuleTitle(t *testing.T) {
 }
 
 func TestOpusShortLink(t *testing.T) {
-	provider := &provider{answers: map[string]string{"/opus-test": opusLink + "/", pagePath + "/": "<html></html>", pagePath: page(threePictures)}}
+	// Some links pass a page that is no post before they reach one.
+	provider := &provider{answers: map[string]string{"/opus-test": "https://www.bilibili.com/read/cv1", "/read/cv1": opusLink + "/", pagePath: page(threePictures)}}
 	if got := provider.get("/download", "url", "https://b23.tv/opus-test"); got.status != 200 || !strings.Contains(got.body, `"format":"images"`) {
 		t.Errorf("answer = %d %s, want a post", got.status, got.body)
 	}
-	provider.expectAsked(t, "https://b23.tv/opus-test", opusLink+"/", opusLink)
+	provider.expectAsked(t, "https://b23.tv/opus-test", "https://www.bilibili.com/read/cv1", opusLink)
 }
 
 type opusPost struct {

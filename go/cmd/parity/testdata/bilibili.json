@@ -122,6 +122,7 @@
     },
     {
       "Name": "short links",
+      "Ignore": {"requests": "Go does not open the page behind a short link, because Bilibili refuses it to data centers."},
       "Upstream": [
         {"Host": "b23.tv", "Path": "/video", "Status": 302, "Headers": {"Location": "https://www.bilibili.com/video/BV1Ak8Q6hECg/?p=2&share_from=ugc"}},
         {"Host": "bili2233.cn", "Path": "/hop", "Status": 301, "Headers": {"Location": "/next"}},
