@@ -156,6 +156,23 @@ gagal membaca Facebook. Jika log Hararest menulis `Facebook home lookup failed`
 dengan `cookies_unavailable` atau pesan login, ekspor ulang cookies lalu jalankan
 `push-cookies.sh --facebook` lagi, tanpa restart.
 
+### Bilibili
+
+Bilibili menolak sebagian besar API dan halamannya (HTTP 412) untuk alamat pusat data
+seperti Heroku, dengan atau tanpa cookie. Karena itu Hararest memintanya lewat home helper
+(`POST /bilibili`). File video dan gambar tetap diunduh langsung, karena servernya
+terbuka untuk semua alamat. `BILIBILI_SESSDATA` tetap disimpan di Config Vars;
+helper hanya meneruskannya dan tidak menyimpan atau mencatatnya. Tidak ada Config Var
+tambahan, tetapi helper versi lama belum mengenal endpoint ini:
+
+```bash
+scp deploy/home-helper/server.py ihsan@192.168.0.5:.local/share/hararest-home-helper/
+ssh ihsan@192.168.0.5 systemctl --user restart hararest-home-helper
+```
+
+Jika helper mati atau belum diperbarui, Hararest bertanya langsung ke Bilibili dan
+menulis `Bilibili home lookup failed` di log.
+
 ### Opsi B: Config Var base64
 File lokal dyno bersifat sementara. Mengunggah cookie ke satu dyno lewat terminal
 tidak membuatnya tersedia setelah restart/deploy atau pada dyno lain. Cookie

@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/sanxlab/hararest/go/internal/fakeweb"
+	"github.com/sanxlab/hararest/go/internal/homehelper"
 	"github.com/sanxlab/hararest/go/internal/netguard"
 	"github.com/sanxlab/hararest/go/internal/web"
 )
@@ -26,6 +27,7 @@ func TestMain(m *testing.M) {
 // "412", or the address of a redirect; other paths do not exist.
 type provider struct {
 	session  string
+	home     *homehelper.Helper
 	answers  map[string]string // By path.
 	requests []*http.Request
 }
@@ -53,10 +55,13 @@ type reply struct {
 // get sends a request through the checks of the app to the endpoint.
 func (p *provider) get(path string, params ...string) reply {
 	client := fakeweb.Web{"api.bilibili.com": p.answer, "www.bilibili.com": p.answer, "b23.tv": p.answer}.Client()
+	if p.home == nil {
+		p.home = homehelper.New(func(string) string { return "" })
+	}
 	server := web.NewServer(web.Group{
 		Prefix: "/api/bilibili",
 		Use:    []web.Middleware{web.ValidateQuery, web.PublicURL(client, "bilibili.com", "b23.tv", "bili2233.cn")},
-		Routes: New(client, p.session).Routes(),
+		Routes: New(client, p.home, p.session).Routes(),
 	})
 	response := httptest.NewRecorder()
 	server.ServeHTTP(response, httptest.NewRequest("GET", "/api/bilibili"+path+"?"+netguard.Query(params...), nil))
@@ -198,7 +203,7 @@ func TestLoginCookie(t *testing.T) {
 
 func TestShortLinkDoesNotGetTheLoginCookie(t *testing.T) {
 	provider := &provider{session: "test,secret", answers: map[string]string{
-		"/abc123": link + "&p=2", "/video/BV1Ak8Q6hECg/": "<html></html>", viewPath: view, playPath: play,
+		"/abc123": link + "&p=2", viewPath: view, playPath: play,
 	}}
 	if got := data[struct{ Page int }](t, "short link", provider.get("", "url", "https://b23.tv/abc123")); got.Page != 2 {
 		t.Errorf("page = %d, want the one in the resolved link", got.Page)
@@ -207,7 +212,7 @@ func TestShortLinkDoesNotGetTheLoginCookie(t *testing.T) {
 	for _, request := range provider.requests {
 		cookies = append(cookies, request.URL.Host+" "+request.Header.Get("Cookie"))
 	}
-	if want := []string{"b23.tv ", "www.bilibili.com ", "api.bilibili.com SESSDATA=test%2Csecret", "api.bilibili.com SESSDATA=test%2Csecret"}; !slices.Equal(cookies, want) {
+	if want := []string{"b23.tv ", "api.bilibili.com SESSDATA=test%2Csecret", "api.bilibili.com SESSDATA=test%2Csecret"}; !slices.Equal(cookies, want) {
 		t.Errorf("cookies = %q, want %q", cookies, want)
 	}
 }

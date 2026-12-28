@@ -1,7 +1,8 @@
-"""Offline tests for the Facebook lookup on the private home helper."""
+"""Offline tests for the Facebook and Bilibili lookups on the private home helper."""
 
 import base64
 import http.client
+import http.server
 import importlib.util
 import json
 import os
@@ -445,6 +446,121 @@ class FacebookLookupTest(unittest.TestCase):
         self.assertEqual((status, json.loads(body)), (200, {"ok": True, "cookies": False, "facebook": True}))
         for path in ["/facebook", "/facebook-cookies.txt", "/facebook/cookies"]:
             self.assertEqual(self.request("GET", path)[0], 404)
+
+
+class FakeBilibili(http.server.BaseHTTPRequestHandler):
+    """Answers with what the test put into server.answer and keeps the requests."""
+
+    def do_GET(self):
+        self.server.requests.append((self.path, dict(self.headers)))
+        status, headers, body, sleep = self.server.answer
+        time.sleep(sleep)
+        try:
+            self.send_response(status)
+            for name, value in headers.items():
+                self.send_header(name, value)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+        except ConnectionError:
+            pass  # The helper gave up waiting.
+
+    def log_message(self, *args):
+        pass
+
+
+class BilibiliTest(unittest.TestCase):
+    VIDEO = "https://api.bilibili.com/x/web-interface/wbi/view?bvid=BV1Ak8Q6hECg"
+
+    def serve(self, server):
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(thread.join)
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        return server
+
+    def setUp(self):
+        self.bilibili = self.serve(http.server.ThreadingHTTPServer(("127.0.0.1", 0), FakeBilibili))
+        self.bilibili.requests = []
+        self.answers(b'{"code":0}')
+        self.server = self.serve(helper.Server(("127.0.0.1", 0), helper.Handler))
+        # Every HTTPS connection ends at the fake; the rest of urllib is real.
+        address = self.bilibili.server_address
+        patcher = patch.object(
+            helper.urllib.request.HTTPSHandler, "https_open",
+            lambda handler, request: handler.do_open(
+                lambda host, timeout, **_: http.client.HTTPConnection(*address, timeout=timeout), request))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def answers(self, body, status=200, headers={}, sleep=0):
+        self.bilibili.answer = status, headers, body, sleep
+
+    def ask(self, url=VIDEO, headers={}, token=TOKEN, body=None):
+        connection = http.client.HTTPConnection(*self.server.server_address, timeout=20)
+        self.addCleanup(connection.close)
+        connection.request("POST", "/bilibili", body=json.dumps({"url": url, "headers": headers}) if body is None else body,
+                           headers={"Authorization": f"Bearer {token}"})
+        response = connection.getresponse()
+        return response.status, response.headers, response.read()
+
+    def test_returns_the_answer_unchanged(self):
+        self.answers('{"title":"知更鸟"}\n'.encode())
+        status, headers, body = self.ask(headers={"Cookie": "SESSDATA=secret", "User-Agent": "Browser", "Host": "elsewhere"})
+        self.assertEqual((status, headers["Upstream-Status"], headers["Upstream-Location"]), (200, "200", None))
+        self.assertEqual(body, '{"title":"知更鸟"}\n'.encode())
+        path, sent = self.bilibili.requests[0]
+        self.assertEqual(path, "/x/web-interface/wbi/view?bvid=BV1Ak8Q6hECg")
+        self.assertEqual((sent["Host"], sent["Cookie"], sent["User-Agent"]), ("api.bilibili.com", "SESSDATA=secret", "Browser"))
+
+    def test_leaves_refusals_and_redirects_to_hararest(self):
+        self.answers(b"<html>blocked</html>", status=412)
+        status, headers, body = self.ask()
+        self.assertEqual((status, headers["Upstream-Status"], body), (200, "412", b"<html>blocked</html>"))
+        self.answers(b"", status=302, headers={"Location": "http://127.0.0.1/private"})
+        status, headers, _ = self.ask("https://www.bilibili.com/read/cv1")
+        self.assertEqual((status, headers["Upstream-Status"], headers["Upstream-Location"]), (200, "302", "http://127.0.0.1/private"))
+        self.assertEqual(len(self.bilibili.requests), 2)
+
+    def test_opens_nothing_but_bilibili(self):
+        self.assertEqual(self.ask(token="x" * 43)[0], 401)
+        for url in ["http://www.bilibili.com/opus/1", "https://192.168.0.5/", "https://bilibili.com.evil.example/",
+                    "https://evilbilibili.com/", "https://user:pass@www.bilibili.com/", "https://www.bilibili.com:8443/",
+                    "https://www.facebook.com/reel/1/", "file:///etc/passwd", "https://www.bilibili.com/" + "a" * 3000, None]:
+            with self.subTest(url=url):
+                self.assertEqual(self.ask(url)[0], 400)
+        for body in ["", "[]", "{}", json.dumps({"url": self.VIDEO}), json.dumps({"url": self.VIDEO, "headers": "x"}),
+                     json.dumps({"url": self.VIDEO, "headers": {"Cookie": 5}})]:
+            with self.subTest(body=body):
+                self.assertEqual(self.ask(body=body)[0], 400)
+        self.assertEqual(self.bilibili.requests, [])
+
+    def test_reports_what_cannot_be_fetched(self):
+        with self.subTest("header with a line break"):
+            self.assertEqual(self.ask(headers={"Cookie": "a\r\nX-Injected: 1"})[0], 502)
+        with self.subTest("address with a space"):
+            self.assertEqual(self.ask("https://www.bilibili.com/opus/1 HTTP/1.1")[0], 502)
+        with self.subTest("too large"), patch.object(helper, "MAX_BILIBILI_BYTES", 100):
+            self.answers(b"x" * 101)
+            self.assertEqual(self.ask()[0], 502)
+        with self.subTest("too slow"), patch.object(helper, "BILIBILI_TIMEOUT", 0.2):
+            self.answers(b"{}", sleep=2)
+            started = time.monotonic()
+            self.assertEqual(self.ask()[0], 502)
+            self.assertLess(time.monotonic() - started, 1.5)
+
+    def test_answers_a_few_requests_at_once(self):
+        self.answers(b"{}", sleep=1)
+        with patch.object(helper, "BILIBILI_SLOTS", threading.BoundedSemaphore(2)), patch.object(helper, "BILIBILI_WAIT", 0.1):
+            found = []
+            threads = [threading.Thread(target=lambda: found.append(self.ask()[0])) for _ in range(3)]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join()
+            self.assertEqual(sorted(found), [200, 200, 429])
+            self.assertEqual(self.ask()[0], 200)
 
 
 if __name__ == "__main__":

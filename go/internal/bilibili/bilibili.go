@@ -15,6 +15,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/sanxlab/hararest/go/internal/apperr"
+	"github.com/sanxlab/hararest/go/internal/homehelper"
 	"github.com/sanxlab/hararest/go/internal/netguard"
 	"github.com/sanxlab/hararest/go/internal/web"
 )
@@ -53,11 +54,14 @@ type Service struct {
 }
 
 // New takes the value of a SESSDATA login cookie. Without one, Bilibili only
-// shows what everybody may see.
-func New(client *netguard.Client, session string) *Service {
+// shows what everybody may see. A configured helper asks Bilibili for us.
+func New(client *netguard.Client, helper *homehelper.Helper, session string) *Service {
 	apiHeaders := maps.Clone(headers)
 	if session != "" {
 		apiHeaders["Cookie"] = "SESSDATA=" + encodeSession(session)
+	}
+	if helper.Configured() {
+		client = home{helper: helper}.through(client)
 	}
 	return &Service{client, apiHeaders}
 }
@@ -125,7 +129,9 @@ func qualityNumber(name string) (json.Number, error) {
 	return "", apperr.Newf(400, "Invalid quality. Choose %s.", strings.Join(names, ", "))
 }
 
-// resolve checks where an address leads, and follows it when it is a short link.
+// resolve checks where an address leads, and follows it when it is a short
+// link. Bilibili's page behind that stays closed, because only its address
+// matters.
 func (s *Service) resolve(ctx context.Context, raw string) (*url.URL, error) {
 	address, err := parseURL(raw)
 	if err != nil {
@@ -137,7 +143,7 @@ func (s *Service) resolve(ctx context.Context, raw string) (*url.URL, error) {
 	if !slices.Contains(shortHosts, address.Host) {
 		return nil, apperr.New(400, "Unsupported Bilibili domain.")
 	}
-	page, err := s.client.Page(ctx, netguard.Request{URL: address.String(), Header: headers}, redirectHosts)
+	page, err := s.client.Follow(ctx, netguard.Request{URL: address.String(), Header: headers}, redirectHosts, readable)
 	if _, public := errors.AsType[*apperr.Error](err); public {
 		return nil, err
 	} else if err != nil {
@@ -147,6 +153,12 @@ func (s *Service) resolve(ctx context.Context, raw string) (*url.URL, error) {
 		return nil, errAddress
 	}
 	return address, nil
+}
+
+// readable reports whether address names a video or a post.
+func readable(address *url.URL) bool {
+	path := address.EscapedPath()
+	return slices.Contains(sites, address.Host) && (opusPath.MatchString(path) || videoPath.MatchString(path))
 }
 
 // pageNumber is the part of a video to read: the page parameter, or p in the
