@@ -206,6 +206,24 @@ func TestSavesRotatedCookies(t *testing.T) {
 	}
 }
 
+// Heroku stops Tailscale together with the server, so by then it is too late.
+func TestSavesSoonAfterUse(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		server := &homeJar{jar: jar("one")}
+		cookies := server.sync(t)
+		cookies.refresh()
+		if err := os.WriteFile(cookies.path, []byte(jar("rotated")), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		cookies.changed()
+		time.Sleep(20 * time.Second)
+		synctest.Wait()
+		if server.jar != jar("rotated") {
+			t.Errorf("after 20 seconds home has %q", server.jar)
+		}
+	})
+}
+
 // Without this, a login that YouTube ended here stays lost until the next start.
 func TestTakesTheJarFromHomeAfterALogout(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
@@ -216,7 +234,7 @@ func TestTakesTheJarFromHomeAfterALogout(t *testing.T) {
 			t.Fatal(err)
 		}
 		cookies.changed()
-		time.Sleep(saveDelay + time.Second)
+		time.Sleep(minRefreshPause) // The save came long before.
 		if !cookies.refresh() || read(t, cookies.path) != jar("one") {
 			t.Errorf("still has %q", read(t, cookies.path))
 		}
