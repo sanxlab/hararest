@@ -35,7 +35,7 @@ func TestDownloadJobs(t *testing.T) {
 			t.Errorf("file = %d %s", file.Code, file.Body)
 		}
 		got := calls(t, s.settings.Path)
-		if len(got) != 1 || got[0][len(got[0])-1] != video || (tt.sort != "") != slices.Contains(got[0], tt.sort) || slices.Contains(got[0], "-S") != (tt.sort != "") {
+		if len(got) != 1 || got[0][len(got[0])-1] != videoPage || (tt.sort != "") != slices.Contains(got[0], tt.sort) || slices.Contains(got[0], "-S") != (tt.sort != "") {
 			t.Errorf("yt-dlp got %q", got)
 		}
 		if !strings.HasPrefix(got[0][slices.Index(got[0], "-o")+1], s.settings.TmpDir+"/jobs/") {

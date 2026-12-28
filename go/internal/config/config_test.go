@@ -129,21 +129,25 @@ func TestRestoreCookieFile(t *testing.T) {
 
 func TestHasYouTubeLogin(t *testing.T) {
 	now := time.Unix(1_700_000_000, 0)
-	row := func(prefix, expires, name string) []byte {
-		return []byte("# Netscape HTTP Cookie File\n" + prefix + ".youtube.com\tTRUE\t/\tTRUE\t" + expires + "\t" + name + "\tsecret\n")
+	row := func(prefix, expires, name string) string {
+		return prefix + ".youtube.com\tTRUE\t/\tTRUE\t" + expires + "\t" + name + "\tsecret\n"
 	}
+	const later = "2147483647"
+	session, account := row("#HttpOnly_", later, "LOGIN_INFO"), row("", later, "__Secure-3PAPISID")
 	for name, tt := range map[string]struct {
-		jar  []byte
+		rows string
 		want bool
 	}{
-		"valid":        {row("", "2147483647", "__Secure-3PAPISID"), true},
-		"HTTP only":    {row("#HttpOnly_", "2147483647", "__Secure-3PAPISID"), true},
-		"session":      {row("", "0", "__Secure-3PAPISID"), true},
-		"expired":      {row("", "1000", "__Secure-3PAPISID"), false},
-		"visitor only": {row("", "2147483647", "VISITOR_INFO1_LIVE"), false},
-		"commented":    {row("# ", "2147483647", "__Secure-3PAPISID"), false},
+		"valid":           {session + account, true},
+		"HTTP only":       {session + row("#HttpOnly_", later, "__Secure-3PAPISID"), true},
+		"session":         {session + row("", "0", "__Secure-3PAPISID"), true},
+		"expired account": {session + row("", "1000", "__Secure-3PAPISID"), false},
+		"expired session": {row("#HttpOnly_", "1000", "LOGIN_INFO") + account, false},
+		"logged out":      {account + row("#HttpOnly_", later, "__Secure-3PSID"), false}, // What /logout of YouTube leaves.
+		"visitor only":    {row("", later, "VISITOR_INFO1_LIVE"), false},
+		"commented":       {session + "# " + account, false},
 	} {
-		if got := HasYouTubeLogin(tt.jar, now); got != tt.want {
+		if got := HasYouTubeLogin([]byte("# Netscape HTTP Cookie File\n"+tt.rows), now); got != tt.want {
 			t.Errorf("%s: HasYouTubeLogin() = %v, want %v", name, got, tt.want)
 		}
 	}

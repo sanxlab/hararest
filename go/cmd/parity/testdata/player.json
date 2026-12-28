@@ -1,4 +1,5 @@
 {
+  "Ignore": {"yt-dlp": "Go only gives yt-dlp the page of a video, and only lets it read YouTube."},
   "Scenarios": [
     {
       "Name": "sessions that are refused",

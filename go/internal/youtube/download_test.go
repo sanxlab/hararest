@@ -16,8 +16,9 @@ const saveBoth = `case " $* " in *" --extract-audio "*) type=mp3;; *) type=mp4;;
 printf 'media %s' $type > "$(file $type)"; echo; file $type`
 
 func TestDownloads(t *testing.T) {
-	network := []string{"--js-runtimes", "node", "--socket-timeout", "15", "--retries", "2", "--fragment-retries", "2"}
-	limits := []string{"--no-playlist", "--playlist-end", "1", "--print", "after_move:filepath", "--max-filesize", "268435456", "--", video}
+	network := []string{"--js-runtimes", "node", "--socket-timeout", "15", "--retries", "2", "--fragment-retries", "2",
+		"--use-extractors", "youtube.*"}
+	limits := []string{"--no-playlist", "--playlist-end", "1", "--print", "after_move:filepath", "--max-filesize", "268435456", "--", videoPage}
 	movie := []string{"--merge-output-format", "mp4", "--recode-video", "mp4", "--postprocessor-args",
 		"ffmpeg:-c:v libx264 -profile:v main -level 3.1 -preset veryfast -crf 23 -pix_fmt yuv420p -c:a aac -b:a 128k -movflags +faststart"}
 	for _, tt := range []struct {

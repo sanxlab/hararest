@@ -41,7 +41,8 @@ docker build -t hararest . && scripts/image-smoke.sh hararest
 
 `parity.sh` mengirim permintaan yang sama ke server Go dan Node lalu
 membandingkan status, header, isi jawaban, dan permintaan yang keluar ke
-penyedia. Keduanya tidak bisa menjangkau internet:
+penyedia. Keduanya tidak bisa menjangkau internet. Perbedaan yang disengaja
+ditulis di `Ignore` pada berkas skenario, beserta alasannya:
 
 ```bash
 podman build -f ../Dockerfile.node -t localhost/hararest-ref:node ..

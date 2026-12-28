@@ -29,6 +29,7 @@ var (
 	errRestricted = apperr.New(403, "Video ini dibatasi umur atau privat di Facebook, jadi tidak bisa diunduh.")
 	errNothing    = apperr.New(404, "Tidak ada video atau foto yang bisa diunduh di postingan ini.")
 	errHidden     = apperr.New(404, "Video atau foto tidak ditemukan. Postingan ini mungkin hanya bisa dilihat setelah login.")
+	errUnreadable = apperr.New(502, "Facebook video could not be retrieved from either extractor.")
 
 	// yt-dlp's wording for videos Facebook only shows to a logged-in (or age-verified) viewer.
 	loginRequired = regexp.MustCompile(`(?i)age-restricted|requires authentication|only available for registered users|login required|you must log in`)
@@ -65,15 +66,23 @@ func decode(data []byte, target any) error {
 	return err
 }
 
-// askYtDlp looks up a video on this server; no account is involved.
-func (s *Service) askYtDlp(ctx context.Context, address string) (*media, error) {
+// askYtDlp looks up a video on this server; no account is involved. Of the link
+// it only passes on the number: yt-dlp would also follow one like /l.php?u=...
+// to any other site.
+func (s *Service) askYtDlp(ctx context.Context, link string) (*media, error) {
+	number := videoNumber.FindStringSubmatch(link)
+	if number == nil {
+		slog.Warn("Facebook yt-dlp fallback skipped", "reason", "not_a_video_link")
+		return nil, errUnreadable
+	}
+	address := "https://www.facebook.com/watch/?v=" + number[1]
 	var output proc.Output
 	err := s.processes.Do(ctx, func() (err error) {
 		output, err = proc.Run(ctx, proc.Command{
 			Path: s.ytdlp,
 			Args: []string{
-				"--ignore-config", "--no-playlist", "--skip-download", "--socket-timeout", "15", "--retries", "1",
-				"--dump-single-json", "--", address,
+				"--ignore-config", "--use-extractors", "facebook.*", "--no-playlist", "--skip-download",
+				"--socket-timeout", "15", "--retries", "1", "--dump-single-json", "--", address,
 			},
 			Timeout: 90 * time.Second, MaxOutput: 10 << 20,
 		})
@@ -92,7 +101,7 @@ func (s *Service) askYtDlp(ctx context.Context, address string) (*media, error) 
 	} else if err != nil {
 		reason := strings.TrimSpace(string(output.Stderr))
 		slog.Warn("Facebook yt-dlp fallback failed", "error", err, "detail", fmt.Sprintf("%.300s", reason[strings.LastIndexByte(reason, '\n')+1:]))
-		return nil, apperr.New(502, "Facebook video could not be retrieved from either extractor.")
+		return nil, errUnreadable
 	}
 	return s.describe(ctx, found)
 }
@@ -135,13 +144,13 @@ func (s *Service) askHome(ctx context.Context, address string, unresolved error)
 }
 
 // describe keeps what is complete in one file: formats with only video or only
-// audio are not.
+// audio are not. Whoever asked downloads the files, so they must be on
+// Facebook's own media servers.
 func (s *Service) describe(ctx context.Context, found dump) (*media, error) {
 	result := &media{Thumbnail: found.Thumbnail, Videos: []video{}, Images: []image{}}
 	for _, format := range found.Formats {
 		known := slices.ContainsFunc(result.Videos, func(other video) bool { return other.URL == format.URL })
-		link := strings.HasPrefix(format.URL, "https://") || strings.HasPrefix(format.URL, "http://")
-		if known || !link || format.Ext != "mp4" || format.ACodec == "none" || format.VCodec == "none" {
+		if known || cdnURL(format.URL) == "" || format.Ext != "mp4" || format.ACodec == "none" || format.VCodec == "none" {
 			continue
 		}
 		quality := "sd"

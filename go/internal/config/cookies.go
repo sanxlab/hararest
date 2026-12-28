@@ -41,22 +41,24 @@ var youtubeDomain = regexp.MustCompile(`(?:^|\.)youtube\.com$`)
 
 // HasYouTubeLogin reports whether the jar still holds an unexpired YouTube
 // login. A jar that YouTube logged out must never overwrite the good copy on
-// the home server.
+// the home server. Such a jar still has __Secure-3PAPISID but no LOGIN_INFO;
+// yt-dlp looks for both too.
 func HasYouTubeLogin(jar []byte, now time.Time) bool {
+	valid := map[string]bool{}
 	for line := range strings.Lines(string(jar)) {
 		line = strings.TrimRight(line, "\r\n")
 		if strings.HasPrefix(line, "#") && !strings.HasPrefix(line, "#HttpOnly_") {
 			continue
 		}
 		fields := strings.Split(strings.TrimPrefix(line, "#HttpOnly_"), "\t")
-		if len(fields) != 7 || !youtubeDomain.MatchString(fields[0]) || fields[5] != "__Secure-3PAPISID" || fields[6] == "" {
+		if len(fields) != 7 || !youtubeDomain.MatchString(fields[0]) || fields[6] == "" {
 			continue
 		}
 		if expires, err := strconv.ParseFloat(fields[4], 64); err == nil && (expires == 0 || expires > float64(now.Unix())) {
-			return true
+			valid[fields[5]] = true
 		}
 	}
-	return false
+	return valid["LOGIN_INFO"] && valid["__Secure-3PAPISID"]
 }
 
 // privateCookiePath names a cookie file in a new private directory.

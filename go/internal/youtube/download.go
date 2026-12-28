@@ -15,7 +15,6 @@ import (
 	"strings"
 
 	"github.com/sanxlab/hararest/go/internal/apperr"
-	"github.com/sanxlab/hararest/go/internal/netguard"
 	"github.com/sanxlab/hararest/go/internal/proc"
 )
 
@@ -76,7 +75,7 @@ func (s *Service) DownloadAudio(ctx context.Context, url string, options Downloa
 }
 
 func (s *Service) download(ctx context.Context, url string, options Download, how recipe) (string, error) {
-	address, err := netguard.ParseURL(url) // As in Info.
+	page, err := playable(url)
 	if err != nil {
 		return "", err
 	}
@@ -92,7 +91,7 @@ func (s *Service) download(ctx context.Context, url string, options Download, ho
 	file := base + how.extension
 	output, err := s.run(ctx, slices.Concat(how.selection, []string{"-o", base + ".%(ext)s"}, how.processing, []string{
 		"--no-playlist", "--playlist-end", "1", "--print", "after_move:filepath",
-		"--max-filesize", strconv.FormatInt(maxBytes, 10), "--", address.String(),
+		"--max-filesize", strconv.FormatInt(maxBytes, 10), "--", page,
 	})...)
 	if err == nil {
 		err = check(file, output, maxBytes)

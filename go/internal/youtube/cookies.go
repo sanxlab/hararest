@@ -185,6 +185,9 @@ func (c *cookieSync) save(ctx context.Context) {
 	const refused = "Home helper cookies not saved"
 	if !config.HasYouTubeLogin(jar, time.Now()) {
 		slog.Warn(refused, "reason", "login_missing")
+		c.lock.Lock()
+		c.version = "" // So the next refresh takes the jar from home again.
+		c.lock.Unlock()
 		return
 	}
 	answer, err := c.helper.Do(ctx, homehelper.Request{

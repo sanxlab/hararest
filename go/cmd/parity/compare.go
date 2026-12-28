@@ -52,13 +52,16 @@ func compare(node, port outcome, ignore map[string]string) string {
 			report("header "+name, a.headers[name], b.headers[name])
 		}
 	}
+	ignored := func(request string) bool {
+		return ignore["requests"] != "" || ignore["yt-dlp"] != "" && strings.HasPrefix(request, "RUN yt-dlp ")
+	}
 	for _, request := range missing(node.asked, port.asked) {
-		if ignore["requests"] == "" {
+		if !ignored(request) {
 			problems = append(problems, "  only node did: "+shorten(request))
 		}
 	}
 	for _, request := range missing(port.asked, node.asked) {
-		if ignore["requests"] == "" {
+		if !ignored(request) {
 			problems = append(problems, "  only go did:   "+shorten(request))
 		}
 	}
