@@ -51,6 +51,8 @@ func (s *Service) askHome(ctx context.Context, page string) (*post, error) {
 		return nil, errNoAnswer
 	case response.Status == http.StatusOK:
 		return gather(reply.Entries, onInstagram)
+	case reply.Error == "not_a_post":
+		return nil, errNotPost
 	case hidden.MatchString(reply.Detail) || restricted.MatchString(reply.Detail):
 		return nil, errUnavailable
 	}

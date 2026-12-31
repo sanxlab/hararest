@@ -181,6 +181,13 @@ cookies**. Yang kembali hanya link media di server Instagram; filenya diunduh la
 Tidak ada Config Var tambahan, tetapi helper versi lama belum mengenal endpoint ini.
 Pasang dengan perintah yang sama seperti untuk Bilibili di atas.
 
+Tautan dari tombol bagikan (`instagram.com/share/...`) punya kode sendiri. Helper mencari
+postingan di baliknya, jadi tautan seperti itu hanya berfungsi selama helper hidup dan
+versinya sudah mengenalnya. Profil dan story dijawab HTTP 400.
+
+Satu pencarian berjalan dalam satu waktu dan makan sekitar 10 detik. Dua permintaan lain
+boleh menunggu paling lama 15 detik; sisanya langsung dijawab "sedang sibuk".
+
 Jika helper mati atau belum diperbarui, Hararest menjalankan yt-dlp sendiri dan menulis
 `Instagram home lookup failed` di log. Cara itu biasanya ditolak. Pesan `redirected to
 the login page` di log berarti Instagram meminta login: alamat rumah sedang dibatasi,

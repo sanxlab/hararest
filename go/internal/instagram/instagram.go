@@ -6,7 +6,6 @@ import (
 	"errors"
 	"net/http"
 	"path/filepath"
-	"sync"
 	"time"
 
 	"github.com/sanxlab/hararest/go/internal/apperr"
@@ -16,8 +15,12 @@ import (
 	"github.com/sanxlab/hararest/go/internal/web"
 )
 
-// patience ends a lookup before Heroku cuts the request off, which is after 30 s.
-const patience = 28 * time.Second
+const (
+	// patience ends a lookup before Heroku cuts the request off, which is after 30 s.
+	patience = 28 * time.Second
+	// maxWait leaves enough of it for a lookup, which takes about 10 s.
+	maxWait = 15 * time.Second
+)
 
 // Service answers /api/instagram.
 type Service struct {
@@ -25,7 +28,7 @@ type Service struct {
 	helper                *homehelper.Helper
 	ytdlp, python, script string
 	processes             *limiter.Limiter
-	extracting            sync.Mutex // Held by the only extraction that may run at a time.
+	turns                 *limiter.Limiter // Lets one lookup run at a time.
 }
 
 // New returns a service that runs script with the program python. When that
@@ -33,7 +36,8 @@ type Service struct {
 // within the limits of processes.
 func New(client *netguard.Client, helper *homehelper.Helper, ytdlp, python, script string, processes *limiter.Limiter) *Service {
 	script, _ = filepath.Abs(script) // Without a working directory there is no script either.
-	return &Service{client: client, helper: helper, ytdlp: ytdlp, python: python, script: script, processes: processes}
+	return &Service{client: client, helper: helper, ytdlp: ytdlp, python: python, script: script, processes: processes,
+		turns: limiter.New(1, 2, maxWait)}
 }
 
 // Routes are the endpoints below /api/instagram.
@@ -80,22 +84,36 @@ func (s *Service) get(w http.ResponseWriter, r *http.Request) error {
 	return web.Success(w, r, found)
 }
 
-func (s *Service) lookup(ctx context.Context, address string) (*post, error) {
-	if !s.extracting.TryLock() {
-		return nil, apperr.New(503, "Instagram sedang sibuk. Coba lagi sebentar.")
-	}
-	defer s.extracting.Unlock()
+// lookup waits for its turn.
+func (s *Service) lookup(ctx context.Context, address string) (found *post, err error) {
 	ctx, cancel := context.WithTimeout(ctx, patience)
 	defer cancel()
+	started := false
+	err = s.turns.Do(ctx, func() error {
+		started = true
+		found, err = s.extract(ctx, address)
+		return err
+	})
+	if !started {
+		return nil, apperr.New(503, "Instagram sedang sibuk. Coba lagi sebentar.")
+	}
+	return found, err
+}
+
+func (s *Service) extract(ctx context.Context, address string) (*post, error) {
 	if links := s.askSnapInsta(ctx, address); len(links) > 0 {
 		return s.measure(ctx, links), nil
 	}
-	page := postPage(address)
+	page, shared := postPage(address)
 	if page == "" {
-		return nil, errUnavailable
+		return nil, errNotPost
 	}
-	if found, err := s.askHome(ctx, page); !errors.Is(err, errNoAnswer) {
+	found, err := s.askHome(ctx, page)
+	switch {
+	case !errors.Is(err, errNoAnswer):
 		return found, err
+	case shared: // yt-dlp does not know such links.
+		return nil, errFailed
 	}
 	return s.askYtDlp(ctx, page)
 }

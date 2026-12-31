@@ -20,9 +20,11 @@ import (
 var (
 	errUnavailable = apperr.New(404, "Media Instagram tidak tersedia untuk akses publik.")
 	errFailed      = apperr.New(502, "Gagal mengambil media Instagram. Coba lagi sebentar.")
+	errNotPost     = apperr.New(400, "Tautan ini tidak menuju postingan Instagram. Gunakan tautan foto, video, atau reel; profil dan story tidak didukung.")
 
 	photoLink = regexp.MustCompile(`(?i)photo|\.jpe?g|\.png|\.webp`)
 	postPath  = regexp.MustCompile(`^(?:/[A-Za-z0-9_.]+)?(/(?:p|reel|reels|tv)/[A-Za-z0-9_-]+/?)$`)
+	sharePath = regexp.MustCompile(`^/share(?:/(?:p|reel|reels|tv))?/[A-Za-z0-9_-]+/?$`)
 	httpLink  = regexp.MustCompile(`^https?://`)
 	// yt-dlp's wording for posts that not everyone can see.
 	restricted = regexp.MustCompile(`(?i)private|login required|not available to everyone|can't be seen by certain audiences|content isn't available`)
@@ -47,17 +49,22 @@ func decode(data []byte, target any) error {
 }
 
 // postPage is the address of the post that a link points at, or "". A link can
-// name the author before the post.
-func postPage(address string) string {
+// name the author before the post. The share button gives another kind of link:
+// it has a code of its own, and only Instagram knows the post behind it.
+func postPage(address string) (page string, shared bool) {
 	link, err := netguard.ParseURL(address)
 	if err != nil {
-		return ""
+		return "", false
 	}
-	path := postPath.FindStringSubmatch(link.EscapedPath())
-	if path == nil {
-		return ""
+	path := link.EscapedPath()
+	if shared = sharePath.MatchString(path); !shared {
+		post := postPath.FindStringSubmatch(path)
+		if post == nil {
+			return "", false
+		}
+		path = post[1]
 	}
-	return "https://www.instagram.com" + path[1]
+	return "https://www.instagram.com" + path, shared
 }
 
 type link struct{ URL, Text, Title string }
