@@ -8,7 +8,8 @@ Endpoints (all require ``Authorization: Bearer <HOME_HELPER_TOKEN>``):
   POST /facebook         -> video and photo links for {"url": ...}, looked up with the
                             Facebook account whose cookies stay here (no endpoint returns them)
   POST /instagram        -> video and photo links of the public post {"url": ...}, looked up without an
-                            account, because Instagram refuses Heroku
+                            account, because Instagram refuses Heroku; {"error": "not_a_post"} for a
+                            share link that leads to something else
   POST /bilibili         -> what Bilibili answers to {"url": ..., "headers": {...}}, because it refuses
                             data centers; status and redirect are in Upstream-Status and Upstream-Location
 
@@ -32,7 +33,7 @@ import zlib
 from http.client import HTTPException
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, urljoin, urlsplit
 
 ROOT = Path(__file__).resolve().parent
 TOKEN = os.environ['HOME_HELPER_TOKEN']
@@ -56,6 +57,7 @@ INSTAGRAM_FORMAT_FIELDS = ('url', 'ext', 'protocol', 'container', 'width', 'heig
 # Together they must stay below homeTimeout in go/internal/instagram/home.go.
 INSTAGRAM_WAIT = 1
 INSTAGRAM_TIMEOUT = 14
+INSTAGRAM_SHARE_TIMEOUT = 4  # Part of INSTAGRAM_TIMEOUT.
 BILIBILI_HOSTS = ('bilibili.com',)
 BILIBILI_HEADERS = ('Accept', 'Cookie', 'Referer', 'User-Agent')
 MAX_BILIBILI_BYTES = 5 * 1024 * 1024
@@ -161,6 +163,10 @@ def is_facebook_url(value):
 
 
 class LookupFailed(Exception):
+    pass
+
+
+class NotAPost(Exception):
     pass
 
 
@@ -410,15 +416,58 @@ def instagram_post(value):
     """Return the address of the post that a link points at, or None."""
     if not is_url_of(INSTAGRAM_HOSTS, value):
         return None
-    path = re.fullmatch(r'/(p|reel|reels|tv)/([A-Za-z0-9_-]+)/?', urlsplit(value).path)
+    # A link can name the author before the post.
+    path = re.fullmatch(r'(?:/(?!share/)[A-Za-z0-9_.]+)?/(p|reel|reels|tv)/([A-Za-z0-9_-]+)/?', urlsplit(value).path)
     return f'https://www.instagram.com/{path[1]}/{path[2]}/' if path else None
 
 
-def lookup_instagram(post):
-    """Return the versions of every video and photo in a public post. A photo has only a thumbnail."""
+class NoRedirects(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        return None
+
+
+def share_link(value):
+    """Return the address of a link from Instagram's share button, or None. Its code is not that of the post."""
+    if not is_url_of(INSTAGRAM_HOSTS, value):
+        return None
+    path = re.fullmatch(r'/share/((?:(?:p|reel|reels|tv)/)?[A-Za-z0-9_-]+)/?', urlsplit(value).path)
+    return f'https://www.instagram.com/share/{path[1]}/' if path else None
+
+
+def open_share_link(link, timeout):
+    """Return the address of the post behind a share link.
+
+    Instagram redirects to it, except for browsers: those get a page with a script.
+    """
+    try:
+        with urllib.request.build_opener(NoRedirects).open(link, timeout=timeout):
+            target = ''
+    except urllib.error.HTTPError as error:
+        with error:
+            target = error.headers.get('Location') or ''
+            if error.code == 429 or error.code >= 500:
+                raise LookupFailed('share link could not be opened') from None
+    except (OSError, HTTPException, ValueError):
+        raise LookupFailed('share link could not be opened') from None
+    if '/accounts/login' in target:
+        raise LookupFailed('share link was redirected to the login page')
+    post = instagram_post(urljoin(link, target))
+    if post is None:
+        raise NotAPost()
+    return post
+
+
+def lookup_instagram(post, share=None):
+    """Return the versions of every video and photo in a public post. A photo has only a thumbnail.
+
+    With share the post is the one behind that link.
+    """
+    deadline = time.monotonic() + INSTAGRAM_TIMEOUT
+    if share:
+        post = open_share_link(share, INSTAGRAM_SHARE_TIMEOUT)
     with tempfile.TemporaryDirectory(prefix='hararest-instagram-') as directory:
         data = ask_yt_dlp(post, ['--use-extractors', 'instagram', '--ignore-no-formats-error', '--socket-timeout', '6'],
-                          directory, INSTAGRAM_TIMEOUT)
+                          directory, max(deadline - time.monotonic(), 0.1))
     try:
         return {'entries': [{
             'thumbnail': entry.get('thumbnail'),
@@ -426,11 +475,6 @@ def lookup_instagram(post):
         } for entry in data.get('entries') or [data]]}
     except (TypeError, AttributeError):
         raise LookupFailed('unusable output') from None
-
-
-class NoRedirects(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, *args):
-        return None
 
 
 def open_bilibili(url, headers):
@@ -544,13 +588,15 @@ class Handler(BaseHTTPRequestHandler):
         return self.reply(200, value)
 
     def answer_instagram(self, url):
-        post = instagram_post(url)
-        if post is None:
+        post, share = instagram_post(url), share_link(url)
+        if post is None and share is None:
             return self.reply(400, {'error': 'invalid_url'})
         if not INSTAGRAM_LOCK.acquire(timeout=INSTAGRAM_WAIT):
             return self.reply(429, {'error': 'busy'})
         try:
-            value = lookup_instagram(post)
+            value = lookup_instagram(post, share)
+        except NotAPost:
+            return self.reply(422, {'error': 'not_a_post'})
         except LookupFailed as error:
             return self.reply(422, {'error': 'lookup_failed', 'detail': str(error)})
         finally:

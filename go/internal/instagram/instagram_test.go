@@ -30,6 +30,7 @@ func TestMain(m *testing.M) {
 
 const (
 	unavailable = `{"status":"fail","message":"Media Instagram tidak tersedia untuk akses publik."}`
+	notPost     = `{"status":"fail","message":"Tautan ini tidak menuju postingan Instagram. Gunakan tautan foto, video, atau reel; profil dan story tidak didukung."}`
 	broken      = `{"status":"error","message":"Gagal mengambil media Instagram. Coba lagi sebentar."}`
 	occupied    = `{"status":"error","message":"Instagram sedang sibuk. Coba lagi sebentar."}`
 	busy        = `{"status":"error","message":"Server sedang memproses banyak permintaan. Coba lagi sebentar lagi."}`
@@ -354,9 +355,9 @@ func TestNothingFound(t *testing.T) {
 		})
 	}
 	// yt-dlp is only asked for posts.
-	for _, path := range []string{"", "/", "/natgeo/", "/p/", "/p/1/2", "/stories/natgeo/123/", "/p/a%2Fb", "/p/%41", "/P/1", "/a/b/p/1", "/a%2Fb/p/1"} {
+	for _, path := range []string{"", "/", "/natgeo/", "/p/", "/p/1/2", "/stories/natgeo/123/", "/p/a%2Fb", "/p/%41", "/P/1", "/a/b/p/1", "/a%2Fb/p/1", "/share", "/share/a/b", "/share/p/1/2"} {
 		fake := &instagram{ytdlp: program{stdout: oneVideo}}
-		if status, body := fake.get(t, "https://instagram.com"+path); status != 404 || body != unavailable || len(fake.runs(t)) != 1 {
+		if status, body := fake.get(t, "https://instagram.com"+path); status != 400 || body != notPost || len(fake.runs(t)) != 1 {
 			t.Errorf("%q gave %d %s after %q", path, status, body, fake.runs(t))
 		}
 	}
@@ -387,6 +388,10 @@ func TestAsksFromHome(t *testing.T) {
 		"https://instagr.am/reel/DgCTwqAClhW/?igsh=tracking":                "/reel/DgCTwqAClhW/",
 		"https://WWW.instagram.com/p/123_-a":                                "/p/123_-a",
 		"https://www.instagram.com/marvelskies.fc/reel/CWqAgUZgCku/?igsh=1": "/reel/CWqAgUZgCku/",
+		// What the share button gives does not name the post. Home finds out which one it is.
+		"https://www.instagram.com/share/BAx_1-z?igsh=1": "/share/BAx_1-z",
+		"https://instagram.com/share/reel/BAx_1-z/":      "/share/reel/BAx_1-z/",
+		"https://www.instagram.com/share/p/BAx_1-z":      "/share/p/BAx_1-z",
 	} {
 		fake := &instagram{ytdlp: program{stdout: oneVideo}, home: &reply{200, foundAtHome}}
 		log := logged(func() {
@@ -407,7 +412,7 @@ func TestAsksFromHome(t *testing.T) {
 		t.Errorf("got %d after asking home for %q", status, fake.sent)
 	}
 	fake = &instagram{home: &reply{200, foundAtHome}}
-	if status, body := fake.get(t, "https://instagram.com/stories/natgeo/123/"); status != 404 || body != unavailable || fake.sent != nil {
+	if status, body := fake.get(t, "https://instagram.com/stories/natgeo/123/"); status != 400 || body != notPost || fake.sent != nil {
 		t.Errorf("got %d %s after asking home for %q", status, body, fake.sent)
 	}
 }
@@ -427,12 +432,13 @@ func TestAnswersFromHome(t *testing.T) {
 		log    string
 	}{
 		// What home cannot see is not public.
-		"nothing to see": {detail("Instagram sent an empty media response. Check if this post is accessible in your browser without being logged-in."), 404, unavailable, ""},
-		"for adults":     {detail("Restricted Video: You must be 18 years old or over to see this video. Use --cookies for the authentication"), 404, unavailable, ""},
-		"for followers":  {detail("This content is only available for registered users who follow this account"), 404, unavailable, ""},
-		"for some":       {detail("This content isn't available to everyone"), 404, unavailable, ""},
-		"no media":       {&reply{200, `{"entries":[{"thumbnail":null,"formats":[]}]}`}, 404, unavailable, ""},
-		"no entries":     {&reply{200, "null"}, 404, unavailable, ""},
+		"nothing to see":   {detail("Instagram sent an empty media response. Check if this post is accessible in your browser without being logged-in."), 404, unavailable, ""},
+		"for adults":       {detail("Restricted Video: You must be 18 years old or over to see this video. Use --cookies for the authentication"), 404, unavailable, ""},
+		"for followers":    {detail("This content is only available for registered users who follow this account"), 404, unavailable, ""},
+		"for some":         {detail("This content isn't available to everyone"), 404, unavailable, ""},
+		"no media":         {&reply{200, `{"entries":[{"thumbnail":null,"formats":[]}]}`}, 404, unavailable, ""},
+		"no entries":       {&reply{200, "null"}, 404, unavailable, ""},
+		"a shared profile": {&reply{422, `{"error":"not_a_post"}`}, 400, notPost, ""},
 		// Whoever asked opens the links.
 		"a foreign link":      {file("https://evil.example/a.mp4"), 503, broken, ""},
 		"a similar name":      {file("https://evilcdninstagram.com/a.mp4"), 503, broken, ""},
@@ -472,6 +478,16 @@ func TestAnswersFromHome(t *testing.T) {
 	}
 }
 
+// yt-dlp would take the code of a share link for that of a post.
+func TestShareLinkNeedsHome(t *testing.T) {
+	for name, home := range map[string]*reply{"no helper": nil, "offline": {}, "an older version": {400, `{"error":"invalid_url"}`}} {
+		fake := &instagram{ytdlp: program{stdout: oneVideo}, home: home}
+		if status, body := fake.get(t, "https://www.instagram.com/share/reel/BAx_1-z/"); status != 503 || body != broken || len(fake.runs(t)) != 1 {
+			t.Errorf("%s: got %d %s after %q, want %s", name, status, body, fake.runs(t), broken)
+		}
+	}
+}
+
 // Heroku cuts a request off after 30 seconds.
 func TestGivesUpEarlyEnough(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
@@ -499,27 +515,41 @@ func TestGivesUpEarlyEnough(t *testing.T) {
 	})
 }
 
-func TestOneExtractionAtATime(t *testing.T) {
-	fake := &instagram{script: program{wait: true}, ytdlp: program{stdout: oneVideo}}
-	server := fake.server(t, limiter.New(2, 0, time.Second))
-	first := make(chan string)
-	go func() {
-		_, body := ask(t, server, "https://instagram.com/p/123/")
-		first <- body
-	}()
-	for len(fake.runs(t)) == 0 {
-		time.Sleep(time.Millisecond)
-	}
-	if status, body := ask(t, server, "https://instagram.com/p/456/"); status != 503 || body != occupied {
-		t.Errorf("the second extraction gave %d %s, want %s", status, body, occupied)
-	}
-	fake.write(t, "go", "")
-	if body := <-first; body != videoFound {
-		t.Errorf("the first extraction gave %s, want %s", body, videoFound)
-	}
-	if status, body := ask(t, server, "https://instagram.com/p/456/"); status != 200 || body != videoFound {
-		t.Errorf("the extraction after it gave %d %s, want %s", status, body, videoFound)
-	}
+func TestOthersWaitForTheirTurn(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		working := 0
+		slow := fakeweb.Web{helperHost: func(w http.ResponseWriter, _ *http.Request) {
+			if working++; working > 1 {
+				t.Error("two lookups at once")
+			}
+			time.Sleep(10 * time.Second)
+			working--
+			_, _ = io.WriteString(w, foundAtHome)
+		}}
+		fake := &instagram{directory: t.TempDir(), home: &reply{}}
+		t.Chdir(fake.directory)
+		server, started := fake.mount(slow, limiter.New(1, 0, time.Second)), time.Now()
+		var done sync.WaitGroup
+		for number, want := range []struct {
+			after  time.Duration
+			status int
+			body   string
+		}{
+			{10 * time.Second, 200, homePost},
+			{20 * time.Second, 200, homePost},
+			{15 * time.Second, 503, occupied}, // Its answer would come too late for Heroku.
+			{0, 503, occupied},                // Enough others wait already.
+		} {
+			done.Go(func() {
+				status, body := ask(t, server, "https://instagram.com/p/123/")
+				if after := time.Since(started); after != want.after || status != want.status || body != want.body {
+					t.Errorf("request %d got %d %s after %v, want %d after %v", number+1, status, body, after, want.status, want.after)
+				}
+			})
+			synctest.Wait()
+		}
+		done.Wait()
+	})
 }
 
 func TestBusyServer(t *testing.T) {

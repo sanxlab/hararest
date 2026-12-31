@@ -448,6 +448,49 @@ class FacebookLookupTest(unittest.TestCase):
             self.assertEqual(self.request("GET", path)[0], 404)
 
 
+class FakeSite(http.server.BaseHTTPRequestHandler):
+    """Answers with what the test put into server.answer and keeps the requests."""
+
+    def do_GET(self):
+        self.server.requests.append((self.path, dict(self.headers)))
+        status, headers, body, sleep = self.server.answer
+        time.sleep(sleep)
+        try:
+            self.send_response(status)
+            for name, value in headers.items():
+                self.send_header(name, value)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+        except ConnectionError:
+            pass  # The helper gave up waiting.
+
+    def log_message(self, *args):
+        pass
+
+
+def serve(test, server):
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    test.addCleanup(thread.join)
+    test.addCleanup(server.server_close)
+    test.addCleanup(server.shutdown)
+    return server
+
+
+def fake_site(test):
+    """Every HTTPS connection of the helper ends at the returned stand-in; the rest of urllib is real."""
+    site = serve(test, http.server.ThreadingHTTPServer(("127.0.0.1", 0), FakeSite))
+    site.requests = []
+    patcher = patch.object(
+        helper.urllib.request.HTTPSHandler, "https_open",
+        lambda handler, request: handler.do_open(
+            lambda host, timeout, **_: http.client.HTTPConnection(*site.server_address, timeout=timeout), request))
+    patcher.start()
+    test.addCleanup(patcher.stop)
+    return site
+
+
 class InstagramTest(unittest.TestCase):
     REEL = "https://www.instagram.com/reel/DgCTwqAClhW/"
     PHOTO = {"id": "a", "title": "private title", "thumbnail": "https://scontent-cgk2-1.cdninstagram.com/a.jpg",
@@ -477,12 +520,9 @@ class InstagramTest(unittest.TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
         self.yt_dlp(stdout=json.dumps({"_type": "playlist", "title": "private title", "entries": [self.PHOTO, self.VIDEO]}))
-        self.server = helper.Server(("127.0.0.1", 0), helper.Handler)
-        thread = threading.Thread(target=self.server.serve_forever, daemon=True)
-        thread.start()
-        self.addCleanup(thread.join)
-        self.addCleanup(self.server.server_close)
-        self.addCleanup(self.server.shutdown)
+        self.site = fake_site(self)
+        self.site.answer = 500, {}, b"", 0
+        self.server = serve(self, helper.Server(("127.0.0.1", 0), helper.Handler))
 
     def yt_dlp(self, stdout="", stderr="", code=0, sleep=0):
         """Install a stand-in yt-dlp that records how it was called."""
@@ -531,11 +571,61 @@ class InstagramTest(unittest.TestCase):
             "https://www.facebook.com/reel/1/", "https://www.instagram.com/", "https://www.instagram.com/natgeo/",
             "https://www.instagram.com/stories/natgeo/1/", "https://www.instagram.com/p/a%2Fb/", "https://www.instagram.com/p/1/2/",
             "https://www.instagram.com/p/1 2/", "https://www.instagram.com/p/" + "a" * 3000, "", None, 5,
+            "https://www.instagram.com/share/", "https://www.instagram.com/share/a/b/", "https://www.instagram.com/share/p/1/2",
         ]:
             with self.subTest(url=url):
                 self.assertEqual(self.ask(url), (400, {"error": "invalid_url"}))
         self.assertEqual(self.ask(body="{}")[0], 400)
         self.assertFalse(self.seen.exists())
+        self.assertEqual(self.site.requests, [])
+
+    def test_finds_the_post_behind_a_share_link(self):
+        for link, asked, target in [
+            ("https://www.instagram.com/share/BAx_1-z?igsh=1", "/share/BAx_1-z/", self.REEL + "?hvrq=1"),
+            ("https://instagram.com/share/reel/BAx_1-z/", "/share/reel/BAx_1-z/", "https://instagram.com/reel/DgCTwqAClhW"),
+            ("https://www.instagram.com/share/p/BAx_1-z", "/share/p/BAx_1-z/", "/reel/DgCTwqAClhW/"),
+            ("https://www.instagram.com/share/BAx_1-z/", "/share/BAx_1-z/", "https://www.instagram.com/nat.geo_1/reel/DgCTwqAClhW/"),
+        ]:
+            with self.subTest(link=link):
+                self.site.requests.clear()
+                self.site.answer = 302, {"Location": target}, b"", 0
+                self.assertEqual(self.ask(link), (200, self.FOUND))
+                self.assertEqual(json.loads(self.seen.read_text())["argv"][-2:], ["--", self.REEL])
+                [(path, headers)] = self.site.requests
+                self.assertEqual((path, headers["Host"]), (asked, "www.instagram.com"))
+                # A browser would get a page that finds the post with a script.
+                self.assertNotIn("Mozilla", headers["User-Agent"])
+                self.assertNotIn("Cookie", headers)
+
+    def test_share_links_that_lead_to_no_post(self):
+        share = "https://www.instagram.com/share/BAx_1-z/"
+        failed = lambda detail: {"error": "lookup_failed", "detail": detail}
+        for name, answer, expected in [
+            ("unknown", (200, {}, b"<html>", 0), {"error": "not_a_post"}),
+            ("gone", (404, {}, b"", 0), {"error": "not_a_post"}),
+            ("a profile", (302, {"Location": "https://www.instagram.com/natgeo/"}, b"", 0), {"error": "not_a_post"}),
+            ("another share link", (302, {"Location": share}, b"", 0), {"error": "not_a_post"}),
+            ("another site", (302, {"Location": "https://evil.example/reel/DgCTwqAClhW/"}, b"", 0), {"error": "not_a_post"}),
+            ("a login", (302, {"Location": "https://www.instagram.com/accounts/login/?next=%2Freel%2FDgCTwqAClhW%2F"}, b"", 0),
+             failed("share link was redirected to the login page")),
+            ("too many requests", (429, {}, b"", 0), failed("share link could not be opened")),
+            ("broken", (500, {}, b"", 0), failed("share link could not be opened")),
+            ("slow", (302, {"Location": self.REEL}, b"", 1), failed("share link could not be opened")),
+        ]:
+            with self.subTest(name), patch.object(helper, "INSTAGRAM_SHARE_TIMEOUT", 0.3):
+                self.site.answer = answer
+                self.assertEqual(self.ask(share), (422, expected))
+        self.assertFalse(self.seen.exists())
+        self.assertTrue(helper.INSTAGRAM_LOCK.acquire(timeout=1))
+        helper.INSTAGRAM_LOCK.release()
+
+    def test_a_share_link_takes_no_longer_than_a_post(self):
+        self.site.answer = 302, {"Location": self.REEL}, b"", 0.6
+        self.yt_dlp(sleep=10)
+        with patch.object(helper, "INSTAGRAM_TIMEOUT", 1):
+            started = time.monotonic()
+            self.assertEqual(self.ask("https://www.instagram.com/share/BAx_1-z/")[1]["detail"], "timeout")
+        self.assertLess(time.monotonic() - started, 1.5)
 
     def test_explains_why_there_is_nothing(self):
         for name, settings, detail in [
@@ -576,51 +666,13 @@ class InstagramTest(unittest.TestCase):
         self.assertEqual(self.ask()[0], 200)
 
 
-class FakeBilibili(http.server.BaseHTTPRequestHandler):
-    """Answers with what the test put into server.answer and keeps the requests."""
-
-    def do_GET(self):
-        self.server.requests.append((self.path, dict(self.headers)))
-        status, headers, body, sleep = self.server.answer
-        time.sleep(sleep)
-        try:
-            self.send_response(status)
-            for name, value in headers.items():
-                self.send_header(name, value)
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
-        except ConnectionError:
-            pass  # The helper gave up waiting.
-
-    def log_message(self, *args):
-        pass
-
-
 class BilibiliTest(unittest.TestCase):
     VIDEO = "https://api.bilibili.com/x/web-interface/wbi/view?bvid=BV1Ak8Q6hECg"
 
-    def serve(self, server):
-        thread = threading.Thread(target=server.serve_forever, daemon=True)
-        thread.start()
-        self.addCleanup(thread.join)
-        self.addCleanup(server.server_close)
-        self.addCleanup(server.shutdown)
-        return server
-
     def setUp(self):
-        self.bilibili = self.serve(http.server.ThreadingHTTPServer(("127.0.0.1", 0), FakeBilibili))
-        self.bilibili.requests = []
+        self.bilibili = fake_site(self)
         self.answers(b'{"code":0}')
-        self.server = self.serve(helper.Server(("127.0.0.1", 0), helper.Handler))
-        # Every HTTPS connection ends at the fake; the rest of urllib is real.
-        address = self.bilibili.server_address
-        patcher = patch.object(
-            helper.urllib.request.HTTPSHandler, "https_open",
-            lambda handler, request: handler.do_open(
-                lambda host, timeout, **_: http.client.HTTPConnection(*address, timeout=timeout), request))
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        self.server = serve(self, helper.Server(("127.0.0.1", 0), helper.Handler))
 
     def answers(self, body, status=200, headers={}, sleep=0):
         self.bilibili.answer = status, headers, body, sleep
