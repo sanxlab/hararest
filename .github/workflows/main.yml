@@ -3,6 +3,9 @@ name: Main CI and Heroku deploy
 on:
   push:
     branches: [main]
+  # The same checks before a merge, without the deployment.
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -10,11 +13,11 @@ permissions:
 
 concurrency:
   group: hararest-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || github.event_name == 'pull_request'
     name: Go vet and tests, scraper tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -38,7 +41,7 @@ jobs:
   # The Node server is only built by hand, see Dockerfile.node. A failure here
   # does not stop a deployment.
   node:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || github.event_name == 'pull_request'
     name: Former Node server
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -57,7 +60,7 @@ jobs:
       - run: npm run build
 
   container:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || github.event_name == 'pull_request'
     name: Build, smoke test, and deploy container
     needs: check
     runs-on: ubuntu-latest
