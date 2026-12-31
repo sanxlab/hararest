@@ -111,7 +111,7 @@ func New(settings config.Config, helper *homehelper.Helper, client *netguard.Cli
 		web.Group{Prefix: "/api", Use: ordinary},
 		platform("youtube", videos.Routes(), from("youtube.com", "youtu.be")),
 		platform("facebook", facebook.New(client, helper, settings.YouTube.Path, processes).Routes(), from("facebook.com", "fb.watch", "fb.gg")),
-		platform("instagram", instagram.New(client, settings.YouTube.Path, settings.Python, settings.InstagramScript, processes).Routes(),
+		platform("instagram", instagram.New(client, helper, settings.YouTube.Path, settings.Python, settings.InstagramScript, processes).Routes(),
 			from("instagram.com", "instagr.am")),
 		platform("tiktok", tiktok.New(client, settings.YouTube.Path, processes).Routes(), from("tiktok.com")),
 		platform("xiaohongshu", xiaohongshu.New(client).Routes(), from("xiaohongshu.com", "xhslink.com")),

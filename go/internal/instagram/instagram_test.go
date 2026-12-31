@@ -1,7 +1,9 @@
 package instagram
 
 import (
+	"bytes"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -12,9 +14,11 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/sanxlab/hararest/go/internal/fakeweb"
+	"github.com/sanxlab/hararest/go/internal/homehelper"
 	"github.com/sanxlab/hararest/go/internal/limiter"
 	"github.com/sanxlab/hararest/go/internal/web"
 )
@@ -38,14 +42,28 @@ type program struct {
 	wait   bool   // Finish only when the file "go" exists.
 }
 
-// instagram stands in for the programs and the servers with the media.
+// instagram stands in for the programs, the servers with the media and the home
+// helper.
 type instagram struct {
 	script, ytdlp program
+	home          *reply // Of the home helper, if the owner set one up.
 
 	directory string
+	sent      []string // What the home helper was asked.
 	lock      sync.Mutex
 	measured  []string // Files whose size was asked for.
 }
+
+// reply is an answer of the home helper. Without a status it is offline.
+type reply struct {
+	status int
+	body   string
+}
+
+const (
+	helperHost = "100.64.0.1:20129"
+	token      = "fixture-token-0123456789-0123456789-0123456"
+)
 
 func (i *instagram) path(name string) string { return filepath.Join(i.directory, name) }
 
@@ -98,12 +116,40 @@ func (i *instagram) server(t *testing.T, processes *limiter.Limiter) http.Handle
 		}
 	}
 	t.Chdir(i.directory) // The script can be given relative to the working directory.
-	client := fakeweb.Web{"cdn.example.com": media, "127.0.0.1": media}.Client()
+	internet := fakeweb.Web{"cdn.example.com": media, "127.0.0.1": media}
+	if i.home != nil && i.home.status != 0 {
+		internet[helperHost] = func(w http.ResponseWriter, r *http.Request) {
+			body, _ := io.ReadAll(r.Body)
+			i.sent = append(i.sent, r.Method+" "+r.URL.Path+" "+r.Header.Get("Content-Type")+" "+string(body))
+			w.WriteHeader(i.home.status)
+			_, _ = io.WriteString(w, i.home.body)
+		}
+	}
+	return i.mount(internet, processes)
+}
+
+func (i *instagram) mount(internet fakeweb.Web, processes *limiter.Limiter) http.Handler {
+	settings := map[string]string{}
+	if i.home != nil {
+		settings = map[string]string{"HOME_HELPER_URL": "http://" + helperHost, "HOME_HELPER_TOKEN": token}
+	}
+	helper := homehelper.New(func(name string) string { return settings[name] })
+	helper.HTTP = internet.HTTP()
+	client := internet.Client()
 	return web.NewServer(web.Group{
 		Prefix: "/api/instagram",
 		Use:    []web.Middleware{web.ValidateQuery, web.PublicURL(client, "instagram.com", "instagr.am")},
-		Routes: New(client, i.path("yt-dlp"), i.path("python"), "snapinsta.py", processes).Routes(),
+		Routes: New(client, helper, i.path("yt-dlp"), i.path("python"), "snapinsta.py", processes).Routes(),
 	})
+}
+
+// logged returns what the server logs while do runs.
+func logged(do func()) string {
+	var log bytes.Buffer
+	defer slog.SetDefault(slog.Default())
+	slog.SetDefault(slog.New(slog.NewTextHandler(&log, nil)))
+	do()
+	return log.String()
 }
 
 func ask(t *testing.T, handler http.Handler, address string) (status int, body string) {
@@ -251,6 +297,10 @@ func TestBestVersionOfEveryEntry(t *testing.T) {
 		"album":                {`{"url":"https://cdn.example.com/ignored","ext":"jpg","entries":[` + version("1", "jpeg", 1, 1, "") + `,null,{"formats":null},` + version("2", "mp4", 1, 1, "") + `,` + version("3", "png", 1, 1, "") + `]}`, "1 3", "2"},
 		"twenty entries":       {`{"entries":[` + strings.Repeat(version("1", "jpg", 1, 1, "")+",", 19) + version("2", "mp4", 1, 1, "") + `]}`, strings.TrimSpace(strings.Repeat("1 ", 19)), "2"},
 		"no entries mentioned": {`{"entries":null,"url":"https://cdn.example.com/own","ext":"jpg","filesize":-5}`, "own", ""},
+		// A video that never had a sound looks like the half of a stream, except for its container.
+		"a video without sound": {`{"url":"https://cdn.example.com/stream","ext":"mp4","container":"mp4_dash","acodec":"none","width":9,"height":9,"formats":[` +
+			version("own", "mp4", 0, 0, `,"acodec":"none"`) + `,` + version("dark", "mp4", 9, 9, `,"acodec":"none","vcodec":"none"`) + `,` +
+			version("stream", "mp4", 9, 9, `,"acodec":"none","container":"mp4_dash"`) + `]}`, "", "own"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			list := func(names string) string {
@@ -304,12 +354,149 @@ func TestNothingFound(t *testing.T) {
 		})
 	}
 	// yt-dlp is only asked for posts.
-	for _, path := range []string{"", "/", "/natgeo/", "/p/", "/p/1/2", "/x/p/1", "/stories/natgeo/123/", "/p/a%2Fb", "/p/%41", "/P/1"} {
+	for _, path := range []string{"", "/", "/natgeo/", "/p/", "/p/1/2", "/stories/natgeo/123/", "/p/a%2Fb", "/p/%41", "/P/1", "/a/b/p/1", "/a%2Fb/p/1"} {
 		fake := &instagram{ytdlp: program{stdout: oneVideo}}
 		if status, body := fake.get(t, "https://instagram.com"+path); status != 404 || body != unavailable || len(fake.runs(t)) != 1 {
 			t.Errorf("%q gave %d %s after %q", path, status, body, fake.runs(t))
 		}
 	}
+}
+
+const (
+	foundAtHome = `{"entries":[
+		{"thumbnail":"https://scontent-cgk2-1.cdninstagram.com/photo.jpg?a=1&b=2","formats":[]},
+		{"thumbnail":"https://scontent-cgk2-1.cdninstagram.com/cover.jpg","formats":[
+			{"url":"https://scontent-cgk2-1.cdninstagram.com/sound.m4a","ext":"m4a","protocol":"https","container":"m4a_dash","vcodec":"none","acodec":"mp4a.40.5"},
+			{"url":"https://scontent-cgk2-1.cdninstagram.com/video.mp4","ext":"mp4","protocol":"https","container":null,"width":null,"height":null,"vcodec":null,"acodec":null},
+			{"url":"https://scontent-cgk2-1.cdninstagram.com/again.mp4","ext":"mp4","protocol":"https"},
+			{"url":"https://scontent-cgk2-1.cdninstagram.com/stream.mp4","ext":"mp4","protocol":"https","container":"mp4_dash","width":1080,"height":1920,"vcodec":"vp09","acodec":"none"}]},
+		{"thumbnail":"https://scontent-cgk2-1.cdninstagram.com/cover2.jpg","formats":[
+			{"url":"https://scontent.xx.fbcdn.net/silent.mp4","ext":"mp4","protocol":"https","acodec":"none"},
+			{"url":"https://scontent.xx.fbcdn.net/stream.mp4","ext":"mp4","protocol":"https","container":"mp4_dash","width":720,"height":1280,"acodec":"none"}]},
+		{"thumbnail":"https://scontent-cgk2-1.cdninstagram.com/cover3.jpg","formats":[
+			{"url":"https://scontent.xx.fbcdn.net/half.mp4","ext":"mp4","protocol":"https","container":"mp4_dash","acodec":"none"}]}]}`
+	homePost = `{"status":"success","data":{"thumbnail":"https://scontent-cgk2-1.cdninstagram.com/photo.jpg?a=1&b=2","photos":[` +
+		`{"url":"https://scontent-cgk2-1.cdninstagram.com/photo.jpg?a=1&b=2","size":0,"fSize":"0 B"}],"videos":[` +
+		`{"url":"https://scontent-cgk2-1.cdninstagram.com/video.mp4","size":0,"fSize":"0 B"},` +
+		`{"url":"https://scontent.xx.fbcdn.net/silent.mp4","size":0,"fSize":"0 B"}]}}`
+)
+
+// Instagram refuses Heroku, so the owner's home asks for the post.
+func TestAsksFromHome(t *testing.T) {
+	for link, page := range map[string]string{
+		"https://instagr.am/reel/DgCTwqAClhW/?igsh=tracking":                "/reel/DgCTwqAClhW/",
+		"https://WWW.instagram.com/p/123_-a":                                "/p/123_-a",
+		"https://www.instagram.com/marvelskies.fc/reel/CWqAgUZgCku/?igsh=1": "/reel/CWqAgUZgCku/",
+	} {
+		fake := &instagram{ytdlp: program{stdout: oneVideo}, home: &reply{200, foundAtHome}}
+		log := logged(func() {
+			if status, body := fake.get(t, link); status != 200 || body != homePost {
+				t.Errorf("got  %d %s\nwant     %s", status, body, homePost)
+			}
+		})
+		if want := []string{`POST /instagram application/json {"url":"https://www.instagram.com` + page + `"}`}; !slices.Equal(fake.sent, want) {
+			t.Errorf("the helper got %q, want %q", fake.sent, want)
+		}
+		if runs := fake.runs(t); len(runs) != 1 || runs[0][0] != "python" || log != "" {
+			t.Errorf("started %q and logged %s", runs, log)
+		}
+	}
+	// The script is quicker, and home is not asked for what is no post.
+	fake := &instagram{script: program{stdout: `{"status":"ok","media_links":[{"url":"https://cdn.example.com/1.mp4"}]}`}, home: &reply{200, foundAtHome}}
+	if status, _ := fake.get(t, "https://instagram.com/p/123/"); status != 200 || fake.sent != nil {
+		t.Errorf("got %d after asking home for %q", status, fake.sent)
+	}
+	fake = &instagram{home: &reply{200, foundAtHome}}
+	if status, body := fake.get(t, "https://instagram.com/stories/natgeo/123/"); status != 404 || body != unavailable || fake.sent != nil {
+		t.Errorf("got %d %s after asking home for %q", status, body, fake.sent)
+	}
+}
+
+func TestAnswersFromHome(t *testing.T) {
+	const failed = `msg="Instagram home lookup failed" `
+	detail := func(text string) *reply {
+		return &reply{422, fmt.Sprintf(`{"error":"lookup_failed","detail":%q}`, "ERROR: [Instagram] 123: "+text)}
+	}
+	file := func(link string) *reply {
+		return &reply{200, fmt.Sprintf(`{"entries":[{"formats":[{"url":%q,"ext":"mp4","protocol":"https"}]}]}`, link)}
+	}
+	for name, tt := range map[string]struct {
+		home   *reply
+		status int
+		body   string
+		log    string
+	}{
+		// What home cannot see is not public.
+		"nothing to see": {detail("Instagram sent an empty media response. Check if this post is accessible in your browser without being logged-in."), 404, unavailable, ""},
+		"for adults":     {detail("Restricted Video: You must be 18 years old or over to see this video. Use --cookies for the authentication"), 404, unavailable, ""},
+		"for followers":  {detail("This content is only available for registered users who follow this account"), 404, unavailable, ""},
+		"for some":       {detail("This content isn't available to everyone"), 404, unavailable, ""},
+		"no media":       {&reply{200, `{"entries":[{"thumbnail":null,"formats":[]}]}`}, 404, unavailable, ""},
+		"no entries":     {&reply{200, "null"}, 404, unavailable, ""},
+		// Whoever asked opens the links.
+		"a foreign link":      {file("https://evil.example/a.mp4"), 503, broken, ""},
+		"a similar name":      {file("https://evilcdninstagram.com/a.mp4"), 503, broken, ""},
+		"an insecure link":    {file("http://scontent.cdninstagram.com/a.mp4"), 503, broken, ""},
+		"a foreign photo":     {&reply{200, `{"entries":[{"thumbnail":"https://evil.example/a.jpg"}]}`}, 503, broken, ""},
+		"too many entries":    {&reply{200, `{"entries":[` + strings.Repeat("{},", 20) + `{}]}`}, 503, broken, ""},
+		"a link to no server": {file("https://%zz"), 503, broken, ""},
+		// Without an answer about the post, this server tries by itself.
+		"offline":          {&reply{}, 200, videoFound, failed + "error=request_failed"},
+		"broken":           {&reply{500, "{}"}, 200, videoFound, failed + "error=request_failed"},
+		"garbage":          {&reply{200, "<html>"}, 200, videoFound, failed + "error=request_failed"},
+		"an older version": {&reply{404, `{"error":"not_found"}`}, 200, videoFound, failed + "status=404 error=not_found"},
+		"busy":             {&reply{429, `{"error":"busy"}`}, 200, videoFound, failed + "status=429 error=busy"},
+		"slow":             {&reply{422, `{"error":"lookup_failed","detail":"timeout"}`}, 200, videoFound, failed + "status=422 error=lookup_failed detail=timeout"},
+		"refused, too": {detail("The webpage request was redirected to the login page. You have exceeded the rate-limit for accessing posts anonymously"), 200, videoFound,
+			failed + `status=422 error=lookup_failed detail="ERROR: [Instagram] 123: The webpage request was redirected to the login page.`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			fake := &instagram{ytdlp: program{stdout: oneVideo}, home: tt.home}
+			log := logged(func() {
+				if status, body := fake.get(t, "https://instagram.com/p/123/"); status != tt.status || body != tt.body {
+					t.Errorf("got %d %s, want %d %s", status, body, tt.status, tt.body)
+				}
+			})
+			if !strings.Contains(log, tt.log) || (tt.log == "" && strings.Contains(log, failed)) || strings.Contains(log, token) || strings.Contains(log, helperHost) {
+				t.Errorf("logged %s\nwant %s", log, tt.log)
+			}
+			if own := len(fake.runs(t)) == 2; own != (tt.log != "") {
+				t.Errorf("started %q", fake.runs(t))
+			}
+		})
+	}
+	// Without a helper there is nothing to warn about.
+	fake := &instagram{ytdlp: program{stdout: oneVideo}}
+	if log := logged(func() { fake.get(t, "https://instagram.com/p/123/") }); log != "" {
+		t.Errorf("logged %s", log)
+	}
+}
+
+// Heroku cuts a request off after 30 seconds.
+func TestGivesUpEarlyEnough(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		silent := fakeweb.Web{helperHost: func(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() }}
+		fake := &instagram{directory: t.TempDir(), home: &reply{}}
+		t.Chdir(fake.directory)
+		waited := func(processes *limiter.Limiter) time.Duration {
+			started := time.Now()
+			if status, body := ask(t, fake.mount(silent, processes), "https://instagram.com/p/123/"); status != 503 || body != broken {
+				t.Errorf("got %d %s, want %s", status, body, broken)
+			}
+			return time.Since(started)
+		}
+		if got := waited(limiter.New(1, 0, time.Second)); got != 16*time.Second {
+			t.Errorf("waited %v for home, want 16 s", got)
+		}
+		fake.write(t, "snapinsta.py", "")
+		processes, done := limiter.New(1, 5, time.Minute), make(chan struct{})
+		go processes.Do(t.Context(), func() error { <-done; return nil })
+		synctest.Wait()
+		if got := waited(processes); got != 28*time.Second {
+			t.Errorf("waited %v for a free place, want 28 s", got)
+		}
+		close(done)
+	})
 }
 
 func TestOneExtractionAtATime(t *testing.T) {

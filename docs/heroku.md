@@ -173,6 +173,19 @@ ssh ihsan@192.168.0.5 systemctl --user restart hararest-home-helper
 Jika helper mati atau belum diperbarui, Hararest bertanya langsung ke Bilibili dan
 menulis `Bilibili home lookup failed` di log.
 
+### Instagram
+
+Instagram menolak alamat Heroku. Hararest mencoba skrip SnapInsta dulu, lalu home helper
+(`POST /instagram`) membuka postingan publik itu dengan yt-dlp, **tanpa akun dan tanpa
+cookies**. Yang kembali hanya link media di server Instagram; filenya diunduh langsung.
+Tidak ada Config Var tambahan, tetapi helper versi lama belum mengenal endpoint ini.
+Pasang dengan perintah yang sama seperti untuk Bilibili di atas.
+
+Jika helper mati atau belum diperbarui, Hararest menjalankan yt-dlp sendiri dan menulis
+`Instagram home lookup failed` di log. Cara itu biasanya ditolak. Pesan `redirected to
+the login page` di log berarti Instagram meminta login: alamat rumah sedang dibatasi,
+atau postingannya tidak publik.
+
 ### Opsi B: Config Var base64
 File lokal dyno bersifat sementara. Mengunggah cookie ke satu dyno lewat terminal
 tidak membuatnya tersedia setelah restart/deploy atau pada dyno lain. Cookie

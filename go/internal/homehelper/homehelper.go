@@ -1,5 +1,5 @@
 // Package homehelper talks to the private helper on the owner's home server,
-// which serves lyrics, cookies and Facebook lookups.
+// which serves lyrics and cookies, and looks up what Heroku does not get to see.
 package homehelper
 
 import (
