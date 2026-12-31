@@ -79,7 +79,8 @@ func Run(ctx context.Context, command Command) (Output, error) {
 
 	err := process.Run()
 	output := Output{stdout.kept.Bytes(), stderr.kept.Bytes()}
-	if err == nil {
+	// A program can finish well before it is stopped, but its output is cut off.
+	if err == nil && !errors.Is(context.Cause(timed), ErrTooMuchOutput) {
 		return output, nil
 	}
 	failure := &Error{Output: output, Err: err, ExitCode: -1, Missing: errors.Is(err, os.ErrNotExist) || errors.Is(err, exec.ErrNotFound)}
