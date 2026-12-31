@@ -122,6 +122,16 @@ func TestLogsWhyADownloadFailed(t *testing.T) {
 		{"echo 'ERROR: Failed to download thumbnail' >&2; exit 1", map[string]any{"reason": "cover_failed", "exitCode": 1.0}},
 		{"echo 'ERROR: ffmpeg exited with code 1' >&2; exit 1", map[string]any{"reason": "postprocessing_failed", "exitCode": 1.0}},
 		{"echo 'ERROR: Connection timed out' >&2; exit 1", map[string]any{"reason": "network_timeout", "exitCode": 1.0}},
+		{"echo 'ERROR: [download] Got error: 5000 bytes read, 95000 more expected. Giving up after 2 retries' >&2; exit 1", map[string]any{"reason": "connection_lost", "exitCode": 1.0}},
+		{`echo "ERROR: ('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))" >&2; exit 1`, map[string]any{"reason": "connection_lost", "exitCode": 1.0}},
+		{"echo 'ERROR: [Errno 104] Connection reset by peer' >&2; exit 1", map[string]any{"reason": "connection_lost", "exitCode": 1.0}},
+		{"echo 'ERROR: Did not get any data blocks' >&2; exit 1", map[string]any{"reason": "connection_lost", "exitCode": 1.0}},
+		{"echo 'ERROR: [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol' >&2; exit 1", map[string]any{"reason": "connection_lost", "exitCode": 1.0}},
+		{"echo 'ERROR: Failed to establish a new connection: [Errno 111] Connection refused' >&2; exit 1", map[string]any{"reason": "connection_failed", "exitCode": 1.0}},
+		{"echo 'ERROR: Failed to resolve rr1.googlevideo.com' >&2; exit 1", map[string]any{"reason": "connection_failed", "exitCode": 1.0}},
+		{`echo "ERROR: Video unavailable. This content isn't available, try again later. The current session has been rate-limited" >&2; exit 1`, map[string]any{"reason": "rate_limited", "exitCode": 1.0}},
+		{"echo 'ERROR: [youtube] Private video' >&2; exit 1", map[string]any{"reason": "video_unavailable", "exitCode": 1.0}},
+		{"echo 'ERROR: [youtube] This video is not available' >&2; exit 1", map[string]any{"reason": "video_unavailable", "exitCode": 1.0}},
 		{"echo '" + secrets + "' >&2; exit 2", map[string]any{"reason": "extractor_failed", "exitCode": 2.0}},
 		{"kill -9 $$", map[string]any{"reason": "process_killed"}},
 	} {
@@ -184,23 +194,25 @@ func TestLogsWhatIsMissing(t *testing.T) {
 
 func TestStalledDownloadsAskForARestart(t *testing.T) {
 	restarts := 0
-	s := setup(t, `if [ -e "$0.well" ]; then printf video > "$(file mp4)"; file mp4; exit; fi
-echo "ERROR: $(cat "$0.problem")" >&2; exit 1`, func(o *Options) { o.Settings.StallRestartAfter, o.Restart = 2, func() { restarts++ } })
+	s := setup(t, `echo "ERROR: $(cat "$0.problem")" >&2; exit 1`, func(o *Options) {
+		o.Settings.StallRestartAfter, o.Restart = 2, func() { restarts++ }
+	})
 	s.stalls.started = s.stalls.started.Add(-11 * 60e9)
-	attempt := func(problem string) {
+	attempt := func(link, problem string) {
 		t.Helper()
 		if err := os.WriteFile(s.settings.Path+".problem", []byte(problem), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		_, _ = s.DownloadVideo(t.Context(), video, "", Download{})
+		_, _ = s.DownloadVideo(t.Context(), link, "", Download{})
 	}
-	attempt("Connection timed out")
-	attempt("Private video") // Says nothing about the connection.
+	attempt(video, "Connection timed out")
+	attempt("https://youtu.be/BaW_jenozKc", "Private video") // Says nothing about the connection.
+	attempt(videoPage, "Connection timed out")               // The first video again.
 	if restarts != 0 {
-		t.Fatal("asked for a restart after one stall")
+		t.Fatal("asked for a restart although only one video stalled")
 	}
-	attempt("Connection timed out")
+	attempt("https://youtu.be/BaW_jenozKc", "[download] Got error: 5000 bytes read, 95000 more expected. Giving up after 2 retries")
 	if restarts != 1 {
-		t.Errorf("asked for %d restarts after two stalls, want 1", restarts)
+		t.Errorf("asked for %d restarts after two videos stalled, want 1", restarts)
 	}
 }

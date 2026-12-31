@@ -20,6 +20,7 @@ import (
 	"github.com/sanxlab/hararest/go/internal/homehelper"
 	"github.com/sanxlab/hararest/go/internal/instagram"
 	"github.com/sanxlab/hararest/go/internal/jobs"
+	"github.com/sanxlab/hararest/go/internal/keepawake"
 	"github.com/sanxlab/hararest/go/internal/limiter"
 	"github.com/sanxlab/hararest/go/internal/netguard"
 	"github.com/sanxlab/hararest/go/internal/nsfw"
@@ -47,6 +48,7 @@ type App struct {
 	youtube *youtube.Service
 	player  *player.Service
 	cai     *cai.Service
+	bot     string // Its address, if there is one.
 }
 
 // New builds the server. restart asks for a graceful restart of the process.
@@ -65,7 +67,7 @@ func New(settings config.Config, helper *homehelper.Helper, client *netguard.Cli
 	})
 	songs := player.New(videos, settings.PlayerPublicURL)
 	chats := cai.New(settings.CAIToken, queue)
-	app := &App{queue: queue, youtube: videos, player: songs, cai: chats}
+	app := &App{queue: queue, youtube: videos, player: songs, cai: chats, bot: settings.RPGUpstreamURL}
 
 	limit := func(max int, message string) web.Middleware {
 		return web.RateLimit{Max: max, Window: time.Minute, Message: message, Clients: clients}.Middleware()
@@ -109,7 +111,7 @@ func New(settings config.Config, helper *homehelper.Helper, client *netguard.Cli
 		web.Group{Prefix: "/api", Use: ordinary},
 		platform("youtube", videos.Routes(), from("youtube.com", "youtu.be")),
 		platform("facebook", facebook.New(client, helper, settings.YouTube.Path, processes).Routes(), from("facebook.com", "fb.watch", "fb.gg")),
-		platform("instagram", instagram.New(client, settings.YouTube.Path, settings.Python, settings.InstagramScript, processes).Routes(),
+		platform("instagram", instagram.New(client, helper, settings.YouTube.Path, settings.Python, settings.InstagramScript, processes).Routes(),
 			from("instagram.com", "instagr.am")),
 		platform("tiktok", tiktok.New(client, settings.YouTube.Path, processes).Routes(), from("tiktok.com")),
 		platform("xiaohongshu", xiaohongshu.New(client).Routes(), from("xiaohongshu.com", "xhslink.com")),
@@ -141,8 +143,14 @@ func New(settings config.Config, helper *homehelper.Helper, client *netguard.Cli
 
 func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) { a.handler.ServeHTTP(w, r) }
 
-// Start begins the background work.
-func (a *App) Start() { a.youtube.Start() }
+// Start begins the background work. The visits to the bot end with ctx, the rest
+// with Close.
+func (a *App) Start(ctx context.Context) {
+	a.youtube.Start()
+	if a.bot != "" {
+		go keepawake.Visit(ctx, &http.Client{}, a.bot)
+	}
+}
 
 // Interrupt ends what would keep connections open for long. Requests that are
 // being answered may finish.

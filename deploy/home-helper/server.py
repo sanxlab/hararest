@@ -1,4 +1,4 @@
-"""Private Hararest home helper: lyrics, YouTube cookies, Facebook and Bilibili lookups.
+"""Private Hararest home helper: lyrics, YouTube cookies, Facebook, Instagram and Bilibili lookups.
 
 Endpoints (all require ``Authorization: Bearer <HOME_HELPER_TOKEN>``):
   GET /health            -> {"ok": true, "cookies": bool}
@@ -7,6 +7,8 @@ Endpoints (all require ``Authorization: Bearer <HOME_HELPER_TOKEN>``):
   PUT /cookies           -> save yt-dlp rotated cookies (requires matching If-Match ETag)
   POST /facebook         -> video and photo links for {"url": ...}, looked up with the
                             Facebook account whose cookies stay here (no endpoint returns them)
+  POST /instagram        -> video and photo links of the public post {"url": ...}, looked up without an
+                            account, because Instagram refuses Heroku
   POST /bilibili         -> what Bilibili answers to {"url": ..., "headers": {...}}, because it refuses
                             data centers; status and redirect are in Upstream-Status and Upstream-Location
 
@@ -49,6 +51,11 @@ FACEBOOK_FORMAT_FIELDS = ('format_id', 'ext', 'url', 'height', 'vcodec', 'acodec
 # HOME_LOOKUP_TIMEOUT_MS in src/modules/facebook/facebook.service.ts.
 FACEBOOK_WAIT = 4
 FACEBOOK_TIMEOUT = 16
+INSTAGRAM_HOSTS = ('instagram.com',)
+INSTAGRAM_FORMAT_FIELDS = ('url', 'ext', 'protocol', 'container', 'width', 'height', 'vcodec', 'acodec', 'filesize')
+# Together they must stay below homeTimeout in go/internal/instagram/home.go.
+INSTAGRAM_WAIT = 1
+INSTAGRAM_TIMEOUT = 14
 BILIBILI_HOSTS = ('bilibili.com',)
 BILIBILI_HEADERS = ('Accept', 'Cookie', 'Referer', 'User-Agent')
 MAX_BILIBILI_BYTES = 5 * 1024 * 1024
@@ -60,6 +67,7 @@ BILIBILI_SLOTS = threading.BoundedSemaphore(4)
 LYRICS_LOCK = threading.Lock()
 COOKIES_LOCK = threading.Lock()
 FACEBOOK_LOCK = threading.Lock()
+INSTAGRAM_LOCK = threading.Lock()
 if len(TOKEN) < 32:
     raise SystemExit('helper token too short')
 
@@ -259,6 +267,25 @@ def read_videos(items):
     return {item['id'] for item in walk(items) if item.get('__typename') == 'Video' and item.get('id')}
 
 
+def ask_yt_dlp(url, options, directory, timeout):
+    """Run yt-dlp in directory and return what it says about url."""
+    try:
+        result = subprocess.run(
+            [sys.executable, str(YTDLP_PATH), '--ignore-config', '--no-cache-dir', '--no-playlist', '--skip-download',
+             *options, '--dump-single-json', '--', url],
+            env={'PATH': os.environ.get('PATH', os.defpath), 'HOME': str(directory)},
+            cwd=directory, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        raise LookupFailed('timeout') from None
+    if result.returncode != 0:
+        error = re.search(r'^ERROR:.*$', result.stderr.decode('utf-8', 'replace'), re.MULTILINE)
+        raise LookupFailed(error[0][:300] if error else 'no error line')
+    try:
+        return json.loads(result.stdout)
+    except ValueError:
+        raise LookupFailed('unusable output') from None
+
+
 def lookup_videos(url, owned, jar, timeout):
     """Run yt-dlp and return the videos whose id is in owned.
 
@@ -267,20 +294,9 @@ def lookup_videos(url, owned, jar, timeout):
     """
     # yt-dlp does not know /<user>/posts/<title>/<id>, but the title is optional.
     url = re.sub(r'(/posts/)[^/?]+/(\d+)', r'\1\2', url)
+    data = ask_yt_dlp(url, ['--use-extractors', 'facebook.*', '--socket-timeout', '10', '--retries', '1', '--cookies', str(jar)],
+                      jar.parent, timeout)
     try:
-        result = subprocess.run(
-            [sys.executable, str(YTDLP_PATH), '--ignore-config', '--no-cache-dir', '--use-extractors', 'facebook.*',
-             '--no-playlist', '--skip-download', '--socket-timeout', '10', '--retries', '1',
-             '--cookies', str(jar), '--dump-single-json', '--', url],
-            env={'PATH': os.environ.get('PATH', os.defpath), 'HOME': str(jar.parent)},
-            cwd=jar.parent, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=timeout)
-    except subprocess.TimeoutExpired:
-        raise LookupFailed('timeout') from None
-    if result.returncode != 0:
-        error = re.search(r'^ERROR:.*$', result.stderr.decode('utf-8', 'replace'), re.MULTILINE)
-        raise LookupFailed(error[0][:300] if error else 'no error line')
-    try:
-        data = json.loads(result.stdout)
         videos = [video for video in data.get('entries') or [data] if video.get('id') in owned]
         if not videos:
             raise LookupFailed(NOTHING_FOUND)
@@ -288,7 +304,7 @@ def lookup_videos(url, owned, jar, timeout):
         return {'thumbnail': videos[0].get('thumbnail'),
                 'formats': [{key: item.get(key) for key in FACEBOOK_FORMAT_FIELDS}
                             for video in videos for item in video['formats']]}
-    except (ValueError, KeyError, TypeError, AttributeError):
+    except (KeyError, TypeError, AttributeError):
         raise LookupFailed('unusable output') from None
 
 
@@ -390,6 +406,28 @@ def lookup_facebook(url, cookies):
                 'images': images, 'photoCount': count}
 
 
+def instagram_post(value):
+    """Return the address of the post that a link points at, or None."""
+    if not is_url_of(INSTAGRAM_HOSTS, value):
+        return None
+    path = re.fullmatch(r'/(p|reel|reels|tv)/([A-Za-z0-9_-]+)/?', urlsplit(value).path)
+    return f'https://www.instagram.com/{path[1]}/{path[2]}/' if path else None
+
+
+def lookup_instagram(post):
+    """Return the versions of every video and photo in a public post. A photo has only a thumbnail."""
+    with tempfile.TemporaryDirectory(prefix='hararest-instagram-') as directory:
+        data = ask_yt_dlp(post, ['--use-extractors', 'instagram', '--ignore-no-formats-error', '--socket-timeout', '6'],
+                          directory, INSTAGRAM_TIMEOUT)
+    try:
+        return {'entries': [{
+            'thumbnail': entry.get('thumbnail'),
+            'formats': [{key: item.get(key) for key in INSTAGRAM_FORMAT_FIELDS} for item in entry.get('formats') or []],
+        } for entry in data.get('entries') or [data]]}
+    except (TypeError, AttributeError):
+        raise LookupFailed('unusable output') from None
+
+
 class NoRedirects(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *args):
         return None
@@ -473,7 +511,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.authorized():
             return self.reply(401, {'error': 'unauthorized'})
-        if self.path not in ('/facebook', '/bilibili'):
+        if self.path not in ('/facebook', '/instagram', '/bilibili'):
             return self.reply(404, {'error': 'not_found'})
         try:
             length = int(self.headers.get('Content-Length', ''))
@@ -488,6 +526,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(400, {'error': 'invalid_request'})
         if self.path == '/bilibili':
             return self.answer_bilibili(url, question.get('headers'))
+        if self.path == '/instagram':
+            return self.answer_instagram(url)
         if not is_facebook_url(url):
             return self.reply(400, {'error': 'invalid_url'})
         cookies = read_facebook_cookies()
@@ -501,6 +541,20 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(422, {'error': 'lookup_failed', 'detail': str(error)})
         finally:
             FACEBOOK_LOCK.release()
+        return self.reply(200, value)
+
+    def answer_instagram(self, url):
+        post = instagram_post(url)
+        if post is None:
+            return self.reply(400, {'error': 'invalid_url'})
+        if not INSTAGRAM_LOCK.acquire(timeout=INSTAGRAM_WAIT):
+            return self.reply(429, {'error': 'busy'})
+        try:
+            value = lookup_instagram(post)
+        except LookupFailed as error:
+            return self.reply(422, {'error': 'lookup_failed', 'detail': str(error)})
+        finally:
+            INSTAGRAM_LOCK.release()
         return self.reply(200, value)
 
     def answer_bilibili(self, url, headers):

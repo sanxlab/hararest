@@ -1,4 +1,4 @@
-"""Offline tests for the Facebook and Bilibili lookups on the private home helper."""
+"""Offline tests for the Facebook, Instagram and Bilibili lookups on the private home helper."""
 
 import base64
 import http.client
@@ -446,6 +446,134 @@ class FacebookLookupTest(unittest.TestCase):
         self.assertEqual((status, json.loads(body)), (200, {"ok": True, "cookies": False, "facebook": True}))
         for path in ["/facebook", "/facebook-cookies.txt", "/facebook/cookies"]:
             self.assertEqual(self.request("GET", path)[0], 404)
+
+
+class InstagramTest(unittest.TestCase):
+    REEL = "https://www.instagram.com/reel/DgCTwqAClhW/"
+    PHOTO = {"id": "a", "title": "private title", "thumbnail": "https://scontent-cgk2-1.cdninstagram.com/a.jpg",
+             "thumbnails": [{"url": "https://scontent-cgk2-1.cdninstagram.com/small.jpg"}]}
+    VIDEO = {"id": "b", "thumbnail": "https://scontent-cgk2-1.cdninstagram.com/b.jpg", "formats": [
+        {"format_id": "1", "ext": "mp4", "url": "https://scontent-cgk2-1.cdninstagram.com/b.mp4", "protocol": "https",
+         "vcodec": None, "acodec": None, "http_headers": {"Referer": "https://www.instagram.com/"}},
+        {"format_id": "dash-1v", "ext": "mp4", "url": "https://scontent-cgk2-1.cdninstagram.com/v.mp4", "protocol": "https",
+         "container": "mp4_dash", "width": 720, "height": 1280, "vcodec": "avc1.4d401f", "acodec": "none", "filesize": 7},
+    ]}
+    FOUND = {"entries": [
+        {"thumbnail": "https://scontent-cgk2-1.cdninstagram.com/a.jpg", "formats": []},
+        {"thumbnail": "https://scontent-cgk2-1.cdninstagram.com/b.jpg", "formats": [
+            {"url": "https://scontent-cgk2-1.cdninstagram.com/b.mp4", "ext": "mp4", "protocol": "https", "container": None,
+             "width": None, "height": None, "vcodec": None, "acodec": None, "filesize": None},
+            {"url": "https://scontent-cgk2-1.cdninstagram.com/v.mp4", "ext": "mp4", "protocol": "https", "container": "mp4_dash",
+             "width": 720, "height": 1280, "vcodec": "avc1.4d401f", "acodec": "none", "filesize": 7},
+        ]},
+    ]}
+
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.seen = self.root / "seen.json"
+        patcher = patch.object(helper, "YTDLP_PATH", self.root / "yt-dlp")
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.yt_dlp(stdout=json.dumps({"_type": "playlist", "title": "private title", "entries": [self.PHOTO, self.VIDEO]}))
+        self.server = helper.Server(("127.0.0.1", 0), helper.Handler)
+        thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(thread.join)
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+
+    def yt_dlp(self, stdout="", stderr="", code=0, sleep=0):
+        """Install a stand-in yt-dlp that records how it was called."""
+        (self.root / "yt-dlp").write_text(
+            "import json, os, sys, time\n"
+            f"json.dump({{'argv': sys.argv[1:], 'env': dict(os.environ), 'cwd': os.getcwd()}}, open({str(self.seen)!r}, 'w'))\n"
+            f"time.sleep({sleep})\n"
+            f"sys.stdout.write({stdout!r})\n"
+            f"sys.stderr.write({stderr!r})\n"
+            f"sys.exit({code})\n"
+        )
+
+    def ask(self, url=REEL, token=TOKEN, body=None):
+        connection = http.client.HTTPConnection(*self.server.server_address, timeout=20)
+        self.addCleanup(connection.close)
+        connection.request("POST", "/instagram", body=json.dumps({"url": url}) if body is None else body,
+                           headers={"Authorization": f"Bearer {token}"})
+        response = connection.getresponse()
+        return response.status, json.loads(response.read())
+
+    def test_returns_only_the_fields_hararest_needs(self):
+        self.assertEqual(self.ask(), (200, self.FOUND))
+        self.yt_dlp(stdout=json.dumps(self.VIDEO))  # A post with a single video is not a list.
+        self.assertEqual(self.ask(), (200, {"entries": self.FOUND["entries"][1:]}))
+
+    def test_looks_as_a_visitor_and_opens_nothing_but_the_post(self):
+        for link in [self.REEL, "https://instagram.com/reel/DgCTwqAClhW?igsh=tracking#x"]:
+            with self.subTest(link=link):
+                self.assertEqual(self.ask(link)[0], 200)
+                seen = json.loads(self.seen.read_text())
+                self.assertEqual(seen["argv"][-2:], ["--", self.REEL])
+                self.assertEqual(seen["argv"][seen["argv"].index("--use-extractors") + 1], "instagram")
+                self.assertIn("--ignore-config", seen["argv"])
+                # yt-dlp calls a photo a post without video formats.
+                self.assertIn("--ignore-no-formats-error", seen["argv"])
+                self.assertFalse([item for item in seen["argv"] if "cookies" in item])
+                self.assertEqual(seen["env"]["HOME"], seen["cwd"])
+                self.assertFalse(Path(seen["cwd"]).exists())
+                self.assertNotIn(TOKEN, seen["env"].values())
+
+    def test_rejects_anything_but_an_instagram_post(self):
+        self.assertEqual(self.ask(token="x" * 43)[0], 401)
+        for url in [
+            "http://www.instagram.com/reel/1/", "https://192.168.0.5/p/1/", "https://instagram.com.evil.example/p/1/",
+            "https://evilinstagram.com/p/1/", "https://user:pass@www.instagram.com/p/1/", "https://www.instagram.com:8443/p/1/",
+            "https://www.facebook.com/reel/1/", "https://www.instagram.com/", "https://www.instagram.com/natgeo/",
+            "https://www.instagram.com/stories/natgeo/1/", "https://www.instagram.com/p/a%2Fb/", "https://www.instagram.com/p/1/2/",
+            "https://www.instagram.com/p/1 2/", "https://www.instagram.com/p/" + "a" * 3000, "", None, 5,
+        ]:
+            with self.subTest(url=url):
+                self.assertEqual(self.ask(url), (400, {"error": "invalid_url"}))
+        self.assertEqual(self.ask(body="{}")[0], 400)
+        self.assertFalse(self.seen.exists())
+
+    def test_explains_why_there_is_nothing(self):
+        for name, settings, detail in [
+            ("refused", {"stderr": "WARNING: noise\nERROR: [Instagram] 1: Instagram sent an empty media response.\n", "code": 1},
+             "ERROR: [Instagram] 1: Instagram sent an empty media response."),
+            ("no reason", {"code": 1}, "no error line"),
+            ("nothing", {}, "unusable output"),
+            ("not JSON", {"stdout": "<html>"}, "unusable output"),
+            ("null", {"stdout": "null"}, "unusable output"),
+            ("odd entries", {"stdout": '{"entries": [5]}'}, "unusable output"),
+            ("odd formats", {"stdout": '{"formats": 5}'}, "unusable output"),
+        ]:
+            with self.subTest(name):
+                self.yt_dlp(**settings)
+                self.assertEqual(self.ask(), (422, {"error": "lookup_failed", "detail": detail}))
+
+    def test_stops_a_lookup_that_hangs(self):
+        self.yt_dlp(sleep=10)
+        with patch.object(helper, "INSTAGRAM_TIMEOUT", 0.5):
+            started = time.monotonic()
+            self.assertEqual(self.ask(), (422, {"error": "lookup_failed", "detail": "timeout"}))
+        self.assertLess(time.monotonic() - started, 3)
+
+    def test_runs_one_lookup_at_a_time_next_to_other_work(self):
+        self.yt_dlp(stdout=json.dumps(self.VIDEO), sleep=1)
+        first = []
+        thread = threading.Thread(target=lambda: first.append(self.ask()[0]))
+        thread.start()
+        deadline = time.monotonic() + 5
+        while not self.seen.exists() and time.monotonic() < deadline:
+            time.sleep(0.01)
+        self.assertTrue(helper.FACEBOOK_LOCK.acquire(blocking=False))
+        helper.FACEBOOK_LOCK.release()
+        with patch.object(helper, "INSTAGRAM_WAIT", 0.1):
+            self.assertEqual(self.ask(), (429, {"error": "busy"}))
+        thread.join()
+        self.assertEqual(first, [200])
+        self.assertEqual(self.ask()[0], 200)
 
 
 class FakeBilibili(http.server.BaseHTTPRequestHandler):

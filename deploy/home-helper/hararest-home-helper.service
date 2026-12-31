@@ -1,5 +1,5 @@
 [Unit]
-Description=Hararest private home helper (lyrics, YouTube cookies, Facebook and Bilibili lookups)
+Description=Hararest private home helper (lyrics, YouTube cookies, Facebook, Instagram and Bilibili lookups)
 After=network-online.target
 
 [Service]

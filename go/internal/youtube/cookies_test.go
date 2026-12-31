@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -288,13 +289,14 @@ func TestRunsWithoutHomeHelper(t *testing.T) {
 
 func TestStallGuard(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		restarts := 0
+		restarts, videos := 0, 0
 		guard := func(threshold int) *stallGuard {
 			return &stallGuard{threshold: threshold, started: time.Now(), restart: func() { restarts++ }}
 		}
 		fail := func(g *stallGuard, times int) {
 			for range times {
-				g.failed(stalled)
+				videos++
+				g.failed(stalled, strconv.Itoa(videos))
 			}
 		}
 		disabled, young := guard(0), guard(3)
@@ -312,7 +314,7 @@ func TestStallGuard(t *testing.T) {
 		if restarts != 1 {
 			t.Errorf("%d restarts, want one", restarts)
 		}
-		log.expect(t, "YouTube downloads keep stalling; restarting the process to recover", map[string]any{"consecutiveTimeouts": 6.0})
+		log.expect(t, "YouTube downloads keep stalling; restarting the process to recover", map[string]any{"consecutiveFailures": 6.0})
 
 		restarts = 0
 		well := guard(3)
@@ -320,13 +322,32 @@ func TestStallGuard(t *testing.T) {
 		fail(well, 2)
 		well.succeeded()
 		fail(well, 2)
-		well.failed("extractor_failed")
+		well.failed("extractor_failed", "private")
 		if restarts != 0 {
 			t.Error("a success did not end the streak")
 		}
 		fail(well, 1)
 		if restarts != 1 {
 			t.Error("another failure ended the streak")
+		}
+
+		// Some videos never download anywhere. A restart does not change that.
+		restarts = 0
+		stubborn, single := guard(3), guard(1)
+		time.Sleep(minUptime)
+		for range 5 {
+			stubborn.failed(lost, "broken")
+		}
+		if restarts != 0 {
+			t.Error("one broken video restarted the process")
+		}
+		stubborn.failed(lost, "another")
+		if restarts != 1 {
+			t.Error("a second video did not count")
+		}
+		single.failed(lost, "any")
+		if restarts != 2 {
+			t.Error("a limit of one failure needs more than one")
 		}
 	})
 }

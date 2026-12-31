@@ -3,29 +3,37 @@ package instagram
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"path/filepath"
 	"sync"
+	"time"
 
 	"github.com/sanxlab/hararest/go/internal/apperr"
+	"github.com/sanxlab/hararest/go/internal/homehelper"
 	"github.com/sanxlab/hararest/go/internal/limiter"
 	"github.com/sanxlab/hararest/go/internal/netguard"
 	"github.com/sanxlab/hararest/go/internal/web"
 )
 
+// patience ends a lookup before Heroku cuts the request off, which is after 30 s.
+const patience = 28 * time.Second
+
 // Service answers /api/instagram.
 type Service struct {
 	client                *netguard.Client
+	helper                *homehelper.Helper
 	ytdlp, python, script string
 	processes             *limiter.Limiter
 	extracting            sync.Mutex // Held by the only extraction that may run at a time.
 }
 
-// New returns a service that runs script with the program python, and the
-// program ytdlp when that finds nothing, both within the limits of processes.
-func New(client *netguard.Client, ytdlp, python, script string, processes *limiter.Limiter) *Service {
+// New returns a service that runs script with the program python. When that
+// finds nothing it asks helper, and then the program ytdlp. The programs stay
+// within the limits of processes.
+func New(client *netguard.Client, helper *homehelper.Helper, ytdlp, python, script string, processes *limiter.Limiter) *Service {
 	script, _ = filepath.Abs(script) // Without a working directory there is no script either.
-	return &Service{client: client, ytdlp: ytdlp, python: python, script: script, processes: processes}
+	return &Service{client: client, helper: helper, ytdlp: ytdlp, python: python, script: script, processes: processes}
 }
 
 // Routes are the endpoints below /api/instagram.
@@ -77,8 +85,17 @@ func (s *Service) lookup(ctx context.Context, address string) (*post, error) {
 		return nil, apperr.New(503, "Instagram sedang sibuk. Coba lagi sebentar.")
 	}
 	defer s.extracting.Unlock()
+	ctx, cancel := context.WithTimeout(ctx, patience)
+	defer cancel()
 	if links := s.askSnapInsta(ctx, address); len(links) > 0 {
 		return s.measure(ctx, links), nil
 	}
-	return s.askYtDlp(ctx, address)
+	page := postPage(address)
+	if page == "" {
+		return nil, errUnavailable
+	}
+	if found, err := s.askHome(ctx, page); !errors.Is(err, errNoAnswer) {
+		return found, err
+	}
+	return s.askYtDlp(ctx, page)
 }

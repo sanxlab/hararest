@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -222,23 +223,27 @@ func TestEvictsFinishedChatsBeforeOlderDownloads(t *testing.T) {
 func TestShowsOnlySafeErrors(t *testing.T) {
 	service(t, nil, func(t *testing.T, jobs *Service) {
 		for name, tt := range map[string]struct {
-			err  error
-			want string
+			err    error
+			want   string
+			status int
 		}{
-			"client error":   {apperr.New(422, "Lagu terlalu panjang."), "Lagu terlalu panjang."},
-			"server error":   {apperr.New(503, "internal address 10.0.0.1"), "Gagal menyiapkan media. Coba lagi nanti."},
-			"other error":    {errors.New("--cookies /private/path"), "Gagal menyiapkan media. Coba lagi nanti."},
-			"Lens challenge": {apperr.New(503, "Google Lens requires additional verification"), "Google Lens requires additional verification"},
+			"client error":   {apperr.New(422, "Lagu terlalu panjang."), "Lagu terlalu panjang.", 422},
+			"server error":   {apperr.New(503, "internal address 10.0.0.1"), "Gagal menyiapkan media. Coba lagi nanti.", 503},
+			"other error":    {errors.New("--cookies /private/path"), "Gagal menyiapkan media. Coba lagi nanti.", 500},
+			"Lens challenge": {apperr.New(503, "Google Lens requires additional verification"), "Google Lens requires additional verification", 503},
 		} {
 			job := submit(t, jobs, name, func(context.Context) (Result, error) { return nil, tt.err })
 			synctest.Wait()
-			if failed := expectState(t, jobs, job.ID, Failed); failed.Error != tt.want {
-				t.Errorf("%s: error = %q, want %q", name, failed.Error, tt.want)
+			failed, _ := json.Marshal(expectState(t, jobs, job.ID, Failed))
+			if want := fmt.Sprintf(`"error":%q,"errorStatus":%d}`, tt.want, tt.status); !strings.HasSuffix(string(failed), want) {
+				t.Errorf("%s: %s, want it to end with %s", name, failed, want)
 			}
 		}
 		job := submit(t, jobs, "panic", func(context.Context) (Result, error) { panic("boom") })
 		synctest.Wait()
-		expectState(t, jobs, job.ID, Failed)
+		if failed := expectState(t, jobs, job.ID, Failed); failed.ErrorStatus != 500 {
+			t.Errorf("a panic has status %d, want 500", failed.ErrorStatus)
+		}
 	})
 }
 
@@ -256,8 +261,8 @@ func TestDeadlineCancelsWorkButKeepsItsSlot(t *testing.T) {
 		expectState(t, jobs, job.ID, Processing)
 		time.Sleep(jobs.limits.Timeout)
 		synctest.Wait()
-		if failed := expectState(t, jobs, job.ID, Failed); signal.Err() == nil || !strings.Contains(failed.Error, "batas waktu 9 menit") {
-			t.Errorf("after the deadline: %v, %q", signal.Err(), failed.Error)
+		if failed := expectState(t, jobs, job.ID, Failed); signal.Err() == nil || !strings.Contains(failed.Error, "batas waktu 9 menit") || failed.ErrorStatus != 504 {
+			t.Errorf("after the deadline: %v, %q with status %d", signal.Err(), failed.Error, failed.ErrorStatus)
 		}
 		next := submit(t, jobs, "next", value("next"))
 		synctest.Wait()

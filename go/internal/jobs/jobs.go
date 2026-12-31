@@ -110,6 +110,7 @@ type Snapshot struct {
 	PollAfterMs int    `json:"pollAfterMs"`
 	Result      any    `json:"result,omitempty"`
 	Error       string `json:"error,omitempty"`
+	ErrorStatus int    `json:"errorStatus,omitempty"` // The HTTP status Error stands for.
 }
 
 type task struct {
@@ -123,6 +124,7 @@ type task struct {
 	work                 Work
 	result               Result
 	err                  string
+	status               int // Of err.
 	readers              int
 	working, removed     bool
 }
@@ -276,7 +278,7 @@ func (s *Service) Close() {
 func (j *task) snapshot() Snapshot {
 	snapshot := Snapshot{
 		ID: j.id, State: j.state, CreatedAt: web.ISOTime(j.created), ExpiresAt: web.ISOTime(j.expires),
-		PollAfterMs: 3000, Error: j.err,
+		PollAfterMs: 3000, Error: j.err, ErrorStatus: j.status,
 	}
 	if j.state == Queued {
 		snapshot.PollAfterMs = 5000
@@ -382,10 +384,10 @@ func (s *Service) run(job *task, work Work) {
 		s.dispose(job)
 	case err != nil:
 		s.dispose(job)
-		s.finish(job, Failed, publicError(err))
-		slog.Warn("Background media job failed", "lane", job.lane, "status", apperr.Status(err))
+		s.finish(job, Failed, publicError(err), apperr.Status(err))
+		slog.Warn("Background media job failed", "lane", job.lane, "status", job.status)
 	default:
-		s.finish(job, Ready, "")
+		s.finish(job, Ready, "", 0)
 	}
 }
 
@@ -410,8 +412,8 @@ func publicError(err error) string {
 }
 
 // finish settles a job; its result, if any, now lives for TTL.
-func (s *Service) finish(job *task, state State, message string) {
-	job.state, job.err = state, message
+func (s *Service) finish(job *task, state State, message string, status int) {
+	job.state, job.err, job.status = state, message, status
 	job.expires = time.Now().Add(s.limits.TTL)
 	job.timer.Reset(s.limits.TTL)
 }
@@ -425,7 +427,7 @@ func (s *Service) expire(job *task) {
 	if job.state == Queued || job.state == Processing {
 		job.cancel()
 		job.work = nil
-		s.finish(job, Failed, "Penyiapan melewati batas waktu 9 menit (termasuk antrean). Silakan coba lagi.")
+		s.finish(job, Failed, "Penyiapan melewati batas waktu 9 menit (termasuk antrean). Silakan coba lagi.", 504)
 		return
 	}
 	s.remove(job)

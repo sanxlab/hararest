@@ -16,6 +16,8 @@ RPG_GATEWAY_SECRET=<secret acak yang sama dengan bot>
 
 Gunakan origin HTTPS aplikasi **bot**, tanpa path `/rpg/api`. Jangan isi upstream dengan domain Hararest sendiri. Generate secret sekali (`openssl rand -hex 32`) dan simpan pada kedua aplikasi lewat Config Vars. Jangan commit secret ke repository.
 
+Hararest membuka `RPG_UPSTREAM_URL/health` saat mulai, lalu setiap 10 menit. Dyno Eco tidur setelah 30 menit tanpa request web, dan bot yang tidur tidak membalas WhatsApp. Panggilan ini tidak membawa secret. Satu dyno yang menyala sebulan penuh memakai 744 dari 1.000 jam Eco per akun, jadi jangan jalankan dyno Eco lain sepanjang hari di akun yang sama. Jika bot tidak menjawab, Hararest menulis `The bot did not answer` di log.
+
 ## Config Vars Kotonehara
 
 ```dotenv

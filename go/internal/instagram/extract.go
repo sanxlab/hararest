@@ -7,6 +7,7 @@ import (
 	"os"
 	"regexp"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -21,7 +22,7 @@ var (
 	errFailed      = apperr.New(502, "Gagal mengambil media Instagram. Coba lagi sebentar.")
 
 	photoLink = regexp.MustCompile(`(?i)photo|\.jpe?g|\.png|\.webp`)
-	postPath  = regexp.MustCompile(`^/(?:p|reel|reels|tv)/[A-Za-z0-9_-]+/?$`)
+	postPath  = regexp.MustCompile(`^(?:/[A-Za-z0-9_.]+)?(/(?:p|reel|reels|tv)/[A-Za-z0-9_-]+/?)$`)
 	httpLink  = regexp.MustCompile(`^https?://`)
 	// yt-dlp's wording for posts that not everyone can see.
 	restricted = regexp.MustCompile(`(?i)private|login required|not available to everyone|can't be seen by certain audiences|content isn't available`)
@@ -43,6 +44,20 @@ func decode(data []byte, target any) error {
 		return nil
 	}
 	return err
+}
+
+// postPage is the address of the post that a link points at, or "". A link can
+// name the author before the post.
+func postPage(address string) string {
+	link, err := netguard.ParseURL(address)
+	if err != nil {
+		return ""
+	}
+	path := postPath.FindStringSubmatch(link.EscapedPath())
+	if path == nil {
+		return ""
+	}
+	return "https://www.instagram.com" + path[1]
 }
 
 type link struct{ URL, Text, Title string }
@@ -82,42 +97,69 @@ func (s *Service) measure(ctx context.Context, links []link) *post {
 // entry is a post, or one photo or video of an album.
 type entry struct {
 	version
-	Formats []version
+	Formats   []version
+	Thumbnail string
 }
 
 type version struct {
-	URL, Ext, Protocol, VCodec, ACodec string
-	Width, Height                      float64
-	Filesize                           int64
+	URL, Ext, Protocol, Container, VCodec, ACodec string
+	Width, Height                                 float64
+	Filesize                                      int64
 }
 
-// complete says whether the version is a single file with everything in it: no
-// stream, and no video without its sound.
-func (v version) complete() bool {
+// single says whether the version is one file that shows something: no stream.
+func (v version) single() bool {
 	return httpLink.MatchString(v.URL) && slices.Contains([]string{"mp4", "jpg", "jpeg", "png", "webp"}, v.Ext) &&
-		slices.Contains([]string{"", "http", "https"}, v.Protocol) &&
-		(v.Ext != "mp4" || (v.VCodec != "none" && v.ACodec != "none"))
+		slices.Contains([]string{"", "http", "https"}, v.Protocol) && !strings.HasSuffix(v.Container, "_dash") &&
+		(v.Ext != "mp4" || v.VCodec != "none")
 }
 
-// best is the largest complete version. Without one it has no URL.
+// silent says that the version has no sound. That can be all there is, because
+// some videos never had any.
+func (v version) silent() bool { return v.Ext == "mp4" && v.ACodec == "none" }
+
+// best is the largest single file, with sound if possible. Without one it has no
+// URL. What has no versions at all is a photo, and its thumbnail the full size.
 func (e entry) best() (best version) {
+	if e.URL == "" && len(e.Formats) == 0 {
+		return version{URL: e.Thumbnail, Ext: "jpg"}
+	}
 	for _, candidate := range append([]version{e.version}, e.Formats...) {
-		if candidate.complete() && (best.URL == "" || candidate.Width*candidate.Height > best.Width*best.Height) {
+		larger := candidate.Width*candidate.Height > best.Width*best.Height
+		if candidate.single() && (best.URL == "" || best.silent() && !candidate.silent() || best.silent() == candidate.silent() && larger) {
 			best = candidate
 		}
 	}
 	return best
 }
 
-// askYtDlp reads public metadata only: no cookies, login or private downloader.
-func (s *Service) askYtDlp(ctx context.Context, address string) (*post, error) {
-	link, err := netguard.ParseURL(address)
-	if err != nil || !postPath.MatchString(link.EscapedPath()) {
+// gather makes a post of entries. check refuses links that nobody should open.
+func gather(entries []entry, check func(link string) error) (*post, error) {
+	if len(entries) > 20 {
+		return nil, errFailed
+	}
+	found := newPost()
+	for _, item := range entries {
+		best := item.best()
+		if best.URL == "" {
+			continue
+		}
+		if check(best.URL) != nil {
+			return nil, errFailed
+		}
+		found.add(best.Ext != "mp4", best.URL, max(best.Filesize, 0))
+	}
+	if len(found.Photos)+len(found.Videos) == 0 {
 		return nil, errUnavailable
 	}
+	return found, nil
+}
+
+// askYtDlp reads public metadata only: no cookies, login or private downloader.
+func (s *Service) askYtDlp(ctx context.Context, page string) (*post, error) {
 	output, err := s.run(ctx, s.ytdlp,
 		"--ignore-config", "--skip-download", "--dump-single-json", "--no-playlist", "--socket-timeout", "5", "--retries", "0",
-		"--no-warnings", "--", "https://www.instagram.com"+link.EscapedPath(),
+		"--no-warnings", "--", page,
 	)
 	var info struct {
 		entry
@@ -128,25 +170,14 @@ func (s *Service) askYtDlp(ctx context.Context, address string) (*post, error) {
 		return nil, err
 	case err != nil && restricted.Match(output.Stderr):
 		return nil, errUnavailable
-	case err != nil || decode(output.Stdout, &info) != nil || len(info.Entries) > 20:
+	case err != nil || decode(output.Stdout, &info) != nil:
 		return nil, errFailed
 	}
 	if info.Entries == nil {
 		info.Entries = []entry{info.entry}
 	}
-	found := newPost()
-	for _, item := range info.Entries {
-		best := item.best()
-		if best.URL == "" {
-			continue
-		}
-		if _, err := s.client.AssertPublic(ctx, best.URL, nil); err != nil {
-			return nil, errFailed
-		}
-		found.add(best.Ext != "mp4", best.URL, max(best.Filesize, 0))
-	}
-	if len(found.Photos)+len(found.Videos) == 0 {
-		return nil, errUnavailable
-	}
-	return found, nil
+	return gather(info.Entries, func(link string) error {
+		_, err := s.client.AssertPublic(ctx, link, nil)
+		return err
+	})
 }

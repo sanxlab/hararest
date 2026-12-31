@@ -20,6 +20,8 @@ import (
 const (
 	needsVerification = "youtube_verification_required"
 	stalled           = "network_timeout"
+	lost              = "connection_lost"
+	unreachable       = "connection_failed"
 )
 
 // symptom is a fixed label for something yt-dlp printed. The log gets only
@@ -41,6 +43,10 @@ var (
 		{needsVerification, regexp.MustCompile(`(?i)sign in|confirm you.re not a bot|login required|cookies.*(?:expired|invalid)`)},
 		{"upstream_http_error", httpStatus},
 		{stalled, regexp.MustCompile(`(?i)timed? out|timeout|ETIMEDOUT`)},
+		{lost, regexp.MustCompile(`(?i)more expected|connection (?:aborted|broken|reset)|did not get any data blocks|unexpected_eof|eof occurred`)},
+		{unreachable, regexp.MustCompile(`(?i)connection refused|failed to resolve|network is unreachable|no route to host`)},
+		{"rate_limited", regexp.MustCompile(`(?i)rate-limited|try again later`)},
+		{"video_unavailable", regexp.MustCompile(`(?i)private video|video (?:is )?(?:not available|unavailable)|has been removed|members-only`)},
 		{"format_unavailable", regexp.MustCompile(`(?i)requested format.*not available|no video formats`)},
 		{"cover_failed", regexp.MustCompile(`(?i)thumbnail|image data|invalid image`)},
 		{"postprocessing_failed", regexp.MustCompile(`(?i)ffmpeg|ffprobe|postprocessing`)},
