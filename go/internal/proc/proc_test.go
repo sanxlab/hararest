@@ -65,6 +65,12 @@ func TestRunReportsFailures(t *testing.T) {
 	if got := failure(loud); !errors.Is(got, ErrTooMuchOutput) {
 		t.Errorf("a loud program gave %+v", got)
 	}
+	// Here the shell is gone when the output comes, so nothing is left to stop.
+	finished := shell(`(sleep 0.1; head -c 5000 /dev/zero) &`)
+	finished.MaxOutput = 1000
+	if got := failure(finished); !errors.Is(got, ErrTooMuchOutput) || len(got.Stdout) != 1000 {
+		t.Errorf("a loud program that had finished gave %+v", got)
+	}
 }
 
 // yt-dlp starts FFmpeg; stopping only yt-dlp would leave FFmpeg running.
