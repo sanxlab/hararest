@@ -49,7 +49,7 @@ Rollback hanya sementara: push berikutnya ke `main` merilis versi Go lagi.
    | `BILIBILI_SESSDATA` | Nilai SESSDATA saja, tanpa `SESSDATA=` atau header Cookie |
    | `YTDLP_COOKIES_BASE64` | Isi file cookies YouTube format Netscape yang di-base64 |
    | `YTDLP_POT_PROVIDER_URL` | Opsional: URL server PO token yang bisa diakses dari Heroku |
-   | `YTDLP_STALL_RESTART_AFTER` | Opsional: jumlah download YouTube berturut-turut yang macet (timeout) sebelum Hararest restart sendiri. Default `3`, `0` untuk mematikan |
+   | `YTDLP_STALL_RESTART_AFTER` | Opsional: jumlah download YouTube berturut-turut yang macet atau terputus sebelum Hararest restart sendiri, dari minimal dua video berbeda. Default `3`, `0` untuk mematikan |
    | `BRAVE_SEARCH_API_KEY` | API key Brave bila memakai fitur pencarian |
    | `TRUST_PROXY_HOPS` | `1`, untuk membaca IP client melalui router Heroku. Jika domain diproksikan Cloudflare, tetap `1`: rate limit otomatis memakai `CF-Connecting-IP` hanya bila hop tersebut berasal dari rentang IP Cloudflare. Jangan pakai `2`, karena domain herokuapp.com masih bisa diakses langsung dan `X-Forwarded-For` dapat dipalsukan |
    | `REQUIRE_CLOUDFLARE` | `1` agar hanya trafik dari IP Cloudflare yang dilayani; akses langsung ke `*.herokuapp.com` ditolak kecuali `/health`. Bot dan player sudah memakai domain publik. Kosongkan untuk menonaktifkan seluruh kunci origin tanpa redeploy |

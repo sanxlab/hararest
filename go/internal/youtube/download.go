@@ -109,7 +109,7 @@ func (s *Service) download(ctx context.Context, url string, options Download, ho
 	}
 	reason, details := diagnose(ctx, err)
 	slog.Error("YTDL download failed", append(details, "reason", reason, "format", how.format)...)
-	s.stalls.failed(reason)
+	s.stalls.failed(reason, page)
 	return "", apperr.New(500, "Failed to download media.")
 }
 
