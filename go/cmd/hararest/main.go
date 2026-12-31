@@ -60,7 +60,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	service.Start()
+	service.Start(ctx)
 	slog.Info("Server running", "port", settings.Port, "environment", settings.Environment)
 
 	failed := make(chan error, 1)
